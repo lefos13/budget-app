@@ -78,7 +78,10 @@ export function BudgetOverviewCard() {
   };
 
   return (
-    <div className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-7 shadow-sm">
+    <div
+      data-test="budget-overview"
+      className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-7 shadow-sm"
+    >
       {/* Top Banner: Main Pacing Gauge & Daily Spend Allowance */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-zinc-100 dark:border-zinc-800">
         <div className="space-y-1.5">
@@ -98,10 +101,13 @@ export function BudgetOverviewCard() {
           </div>
 
           <div className="flex items-baseline gap-3 flex-wrap">
-            <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-900 dark:text-white tabular-nums">
+            <h2
+              data-test="budget-spent"
+              className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-900 dark:text-white tabular-nums"
+            >
               {formatCurrency(usedThisMonth, currency)}
             </h2>
-            <span className="text-sm font-semibold text-zinc-500 tabular-nums">
+            <span data-test="budget-target" className="text-sm font-semibold text-zinc-500 tabular-nums">
               {interpolate(t('budget.spentOfTarget'), { target: formatCurrency(effectiveBudget, currency) })}
             </span>
           </div>
@@ -269,7 +275,10 @@ export function BudgetOverviewCard() {
             </p>
             <TrendingUp className="w-3.5 h-3.5 text-zinc-400" />
           </div>
-          <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1.5 tabular-nums">
+          <p
+            data-test="budget-remaining"
+            className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1.5 tabular-nums"
+          >
             {formatCurrency(projection.remaining, currency)}
           </p>
           <p className="text-meta text-zinc-500 mt-0.5">
@@ -285,7 +294,10 @@ export function BudgetOverviewCard() {
             </p>
             <Calendar className="w-3.5 h-3.5 text-amber-500" />
           </div>
-          <p className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-1.5 tabular-nums">
+          <p
+            data-test="budget-still-due"
+            className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 mt-1.5 tabular-nums"
+          >
             {formatCurrency(stillDue, currency)}
           </p>
           <p className="text-meta text-zinc-500 mt-0.5">{t.budget.stillDueHint}</p>
@@ -314,6 +326,7 @@ export function BudgetOverviewCard() {
             />
           </div>
           <p
+            data-test="budget-free-to-spend"
             className={`text-lg sm:text-xl font-black mt-1.5 tabular-nums ${
               projection.isOverBudget ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'
             }`}
