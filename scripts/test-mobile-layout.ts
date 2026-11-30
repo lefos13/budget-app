@@ -17,12 +17,11 @@ import { lockScroll, unlockScroll } from '../src/lib/scroll-lock';
 const ROOT = path.resolve(__dirname, '..');
 
 const MIGRATED_LISTS = [
-  'src/components/unpaid-bills-banner.tsx',
+  'src/app/(app)/payments/page.tsx',
   'src/components/upcoming-bills-card.tsx',
   'src/components/calendar/bills-list-view.tsx',
   'src/app/(app)/expenses/page.tsx',
   'src/components/recent-expenses-card.tsx',
-  'src/components/urgent-reminders-banner.tsx',
   'src/components/calendar/day-agenda-drawer.tsx',
   'src/components/recurring/recurring-payments-section.tsx',
 ];

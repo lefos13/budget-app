@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -34,8 +34,18 @@ import { useDisposition, type DispositionChoice } from '@/components/savings/dis
  * Payments (Πληρωμές): every unsettled bill, subscription and pending one-off planned expense,
  * filtered by the upcoming-payments read model. Settling sends bills to the paid-bill endpoint and
  * one-off payments to "mark as spent", which keeps the savings-funded split on the server.
+ *
+ * The filter lives in `?view=`, so old Alerts/Recurring links land straight on it.
  */
 export default function PaymentsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+      <PaymentsScreen />
+    </Suspense>
+  );
+}
+
+function PaymentsScreen() {
   const { walletData, isLoading, refreshWallet, showToast, currentUser } = useApp();
   const { t, dateLocale } = useTranslation();
   const searchParams = useSearchParams();
