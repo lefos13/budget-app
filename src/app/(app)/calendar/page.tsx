@@ -159,7 +159,7 @@ export default function CalendarPage() {
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
           <Link
-            href="/recurring"
+            href="/payments?view=repeating"
             className="min-h-11 sm:min-h-0 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all shadow-xs"
           >
             <span>{t('bills.goToRecurring')}</span>

@@ -8,7 +8,10 @@ import {
   safeNextPath,
   authHref,
   shouldRedirectAuthedAwayFrom,
+  isMonthScopedPath,
+  NAV_GROUPS,
 } from '../src/lib/navigation';
+import { LEGACY_PAYMENT_VIEWS, paymentsViewFromQuery } from '../src/lib/upcoming-payments';
 
 type Mode = 'mock' | 'normal';
 const view = (pathname: string, authMode: Mode, isAuthLoading: boolean, hasUser: boolean) => {
@@ -131,6 +134,30 @@ function run() {
   assert.equal(authHref('login', 'https://evil.com'), '/login');
   assert.equal(authHref('forgot-password', '/expenses'), '/forgot-password?next=%2Fexpenses');
   console.log('✓ Test 8: authHref keeps a safe next and the email');
+
+  // Payments replaced Alerts and Recurring in the registry; their old URLs redirect with a filter.
+  const navHrefs = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href));
+  assert.equal(navHrefs.includes('/payments'), true);
+  assert.equal(navHrefs.includes('/alerts'), false);
+  assert.equal(navHrefs.includes('/recurring'), false);
+  assert.equal(navHrefs.filter((href) => href === '/payments').length, 1);
+  const paymentsItem = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.href === '/payments')!;
+  assert.equal(paymentsItem.labelKey, 'payments');
+  assert.equal(paymentsItem.monthScoped, true, 'Payments follows the month bar');
+  assert.equal(paymentsItem.mobileBar, true);
+  assert.equal(NAV_GROUPS.some((group) => group.id === 'month' && group.items.some((item) => item.href === '/payments')), true);
+  assert.equal(isMonthScopedPath('/payments'), true);
+  assert.equal(isMonthScopedPath('/alerts'), false);
+  assert.equal(isMonthScopedPath('/recurring'), false);
+  console.log('✓ Test 9: the registry lists Payments (month-scoped, bottom bar) and drops Alerts/Recurring');
+
+  assert.deepEqual(LEGACY_PAYMENT_VIEWS, { '/alerts': 'overdue', '/recurring': 'repeating' });
+  assert.equal(paymentsViewFromQuery('overdue'), 'overdue');
+  assert.equal(paymentsViewFromQuery('repeating'), 'repeating');
+  assert.equal(paymentsViewFromQuery('month'), 'month');
+  assert.equal(paymentsViewFromQuery(null), 'month');
+  assert.equal(paymentsViewFromQuery('bogus'), 'month');
+  console.log('✓ Test 10: legacy URLs map to the matching filter and unknown views fall back to the month');
 
   console.log('\n🎉 All navigation tests passed!');
 }

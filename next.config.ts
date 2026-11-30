@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { LANDING_SESSION_COOKIE, shouldRewriteRootToLanding } from "./src/lib/landing-routing";
+import { LEGACY_PAYMENT_VIEWS } from "./src/lib/upcoming-payments";
 
 const nextConfig: NextConfig = {
   // Self-contained server.js + traced node_modules, so production ships a small artifact
@@ -16,7 +17,15 @@ const nextConfig: NextConfig = {
    * signed-in users get the dashboard. A stale cookie still falls back to the client-side landing.
    */
   async redirects() {
-    return [{ source: "/el", destination: "/", permanent: true }];
+    return [
+      { source: "/el", destination: "/", permanent: true },
+      // Alerts and Recurring became filters of the Payments screen: old links keep working.
+      ...Object.entries(LEGACY_PAYMENT_VIEWS).map(([source, view]) => ({
+        source,
+        destination: `/payments?view=${view}`,
+        permanent: true,
+      })),
+    ];
   },
   async rewrites() {
     if (!shouldRewriteRootToLanding(process.env)) return [];

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Layers, Bell, CreditCard, PiggyBank, Calendar, Repeat, Users } from 'lucide-react';
+import { Layers, CreditCard, PiggyBank, Calendar, Users, Receipt } from 'lucide-react';
 
 export type NavGroupId = 'month' | 'recurring' | 'manage';
 
@@ -9,6 +9,7 @@ export interface NavItem {
   href: string;
   labelKey:
     | 'overview'
+    | 'payments'
     | 'alerts'
     | 'expenses'
     | 'savings'
@@ -32,17 +33,10 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: 'groupMonth',
     items: [
       { href: '/', labelKey: 'overview', icon: Layers, monthScoped: true, mobileBar: true },
-      { href: '/alerts', labelKey: 'alerts', icon: Bell, monthScoped: true, mobileBar: false },
+      { href: '/payments', labelKey: 'payments', icon: Receipt, monthScoped: true, mobileBar: true },
       { href: '/expenses', labelKey: 'expenses', icon: CreditCard, monthScoped: true, mobileBar: true },
       { href: '/savings', labelKey: 'savings', icon: PiggyBank, monthScoped: true, mobileBar: true },
       { href: '/calendar', labelKey: 'calendar', icon: Calendar, monthScoped: true, mobileBar: true },
-    ],
-  },
-  {
-    id: 'recurring',
-    labelKey: 'groupRecurring',
-    items: [
-      { href: '/recurring', labelKey: 'recurring', icon: Repeat, monthScoped: false, mobileBar: true },
     ],
   },
   {

@@ -67,11 +67,11 @@ function run() {
   const barItems = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.mobileBar);
   assert.deepEqual(
     barItems.map((i) => el.navShort[i.labelKey as keyof typeof el.navShort]),
-    ['Αρχική', 'Έξοδα', 'Κουμπαράς', 'Ημερολόγιο', 'Πάγιες']
+    ['Αρχική', 'Πληρωμές', 'Έξοδα', 'Κουμπαράς', 'Ημερολόγιο']
   );
   assert.deepEqual(
     barItems.map((i) => en.navShort[i.labelKey as keyof typeof en.navShort]),
-    ['Home', 'Expenses', 'Savings', 'Calendar', 'Recurring']
+    ['Home', 'Payments', 'Expenses', 'Savings', 'Calendar']
   );
   assert.doesNotMatch(read('src/components/sidebar.tsx'), /\.split\(' '\)\[0\]/);
   console.log('✓ Test 2: bottom bar uses dedicated short labels');
