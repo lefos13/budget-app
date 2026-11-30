@@ -1,9 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 import { Layers, CreditCard, PiggyBank, Calendar, Users, Receipt } from 'lucide-react';
 
-export type NavGroupId = 'month' | 'recurring' | 'manage';
+export type NavGroupId = 'month' | 'manage';
 
-export type NavGroupLabelKey = 'groupMonth' | 'groupRecurring' | 'groupManage';
+export type NavGroupLabelKey = 'groupMonth' | 'groupManage';
 
 export interface NavItem {
   href: string;
