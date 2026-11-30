@@ -64,7 +64,7 @@ export function MonthProjectionBreakdown({ summary, currency }: { summary: Month
       <div className="border-t border-zinc-200 dark:border-zinc-800 my-1.5" />
       <div className="flex items-center justify-between text-xs sm:text-sm py-1.5">
         <span className="font-bold text-zinc-900 dark:text-white">{t.projection.remaining}</span>
-        <span className="font-bold tabular-nums text-zinc-900 dark:text-white">{fmt(projection.remaining)}</span>
+        <span data-test="budget-remaining" className="font-bold tabular-nums text-zinc-900 dark:text-white">{fmt(projection.remaining)}</span>
       </div>
 
       {/* Still due this month */}
@@ -112,7 +112,8 @@ export function MonthProjectionBreakdown({ summary, currency }: { summary: Month
       <div className="flex items-center justify-between text-xs sm:text-sm py-1.5">
         <span className="font-bold text-zinc-900 dark:text-white">{t.projection.freeToSpend}</span>
         <span
-          className={`font-black text-sm sm:text-base tabular-nums ${
+          data-test="breakdown-result"
+          className={`font-black text-sm sm:text-base tabular-nums whitespace-nowrap ${
             projection.isOverBudget ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
           }`}
         >
