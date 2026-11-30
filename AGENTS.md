@@ -49,6 +49,9 @@ The application supports two execution flows, toggleable in the sidebar / settin
 ---
 
 ## 4. Business Logic & Domain Rules
+- **Dates (one rule)**: bill due dates, planned-expense dates, expense dates and paid dates are **calendar dates** — a day without a time. They are stored at **UTC midnight** and are read, grouped, formatted and compared **only** through `src/lib/calendar-date.ts`. Never slice an ISO string (`toISOString().slice(0, 10)`) or read `getUTC*` on a domain date, in a screen, a route or a helper. "Today" is `userTodayCalendarDateKey()` (the browser's calendar date; the wallet API takes and echoes it as `today`), never the server clock.
+- **Overdue (one rule)**: `displayInvoiceStatus` / `isCalendarDateOverdue` — due calendar date **before today** and not settled. The stored `status` is only trusted for `PAID`; `OVERDUE` and `PENDING` are never read for display. A bill due today is never overdue, on any screen.
+- **Date normalisation (deploy step)**: `pnpm db:normalize-dates` (`scripts/normalize-domain-dates.ts`) rewrites any legacy local-midnight due/paid/expected/expense date to UTC midnight of its Europe/Athens calendar date, logs counts per table and is idempotent (a second run reports 0). Run it after the pre-deploy database backup; recurrence roll-forward and import normalise on their own.
 - **Wallets & Memberships**:
   - Wallets have members with roles: `OWNER`, `MEMBER`, `VIEWER`.
   - Only `OWNER` can edit wallet budget targets or delete the wallet.
