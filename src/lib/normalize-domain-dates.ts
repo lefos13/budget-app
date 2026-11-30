@@ -36,12 +36,11 @@ interface TableSpec {
   table: string;
   field: DateField;
   model: 'invoiceBill' | 'plannedExpense' | 'expense';
-  nullable?: boolean;
 }
 
 const TABLES: TableSpec[] = [
   { table: 'invoiceBill', field: 'dueDate', model: 'invoiceBill' },
-  { table: 'invoiceBill', field: 'paidAt', model: 'invoiceBill', nullable: true },
+  { table: 'invoiceBill', field: 'paidAt', model: 'invoiceBill' },
   { table: 'plannedExpense', field: 'expectedDate', model: 'plannedExpense' },
   { table: 'expense', field: 'date', model: 'expense' },
 ];
