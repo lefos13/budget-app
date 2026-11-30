@@ -2,6 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import {
+  displayInvoiceStatus,
+  isValidCalendarDateKey,
+  isCalendarDateOverdue,
+  parseCalendarDateInput,
+  toCalendarDateKey,
+  todayCalendarDateKey,
+  type CalendarDate,
+} from '@/lib/calendar-date';
+
+function resolveToday(req: NextRequest): CalendarDate {
+  const param = new URL(req.url).searchParams.get('today');
+  return isValidCalendarDateKey(param) ? param : todayCalendarDateKey();
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -28,22 +42,20 @@ export async function GET(req: NextRequest) {
       orderBy: { dueDate: 'asc' },
     });
 
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // Stored status is returned as-is; `overdue` is the one date rule. Filtering by OVERDUE/PENDING
+    // uses that same rule so a bill due today can never be returned as overdue.
+    const today = resolveToday(req);
+    const rows = invoices.map((inv) => ({
+      ...inv,
+      overdue: isCalendarDateOverdue(inv.dueDate, today, inv.status === 'PAID'),
+    }));
 
-    const updatedInvoices = invoices.map((inv) => {
-      const due = new Date(inv.dueDate);
-      if (inv.status === 'PENDING' && due < today) {
-        return { ...inv, status: 'OVERDUE' };
-      }
-      return inv;
-    });
+    const filtered =
+      status && status !== 'ALL'
+        ? rows.filter((inv) => displayInvoiceStatus(inv, today) === status.toUpperCase())
+        : rows;
 
-    const filtered = status && status !== 'ALL'
-      ? updatedInvoices.filter((i) => i.status === status)
-      : updatedInvoices;
-
-    return NextResponse.json({ invoices: filtered });
+    return NextResponse.json({ invoices: filtered, today });
   } catch (error) {
     console.error('Error fetching invoices:', error);
     return NextResponse.json({ error: 'Failed to fetch invoices' }, { status: 500 });
@@ -77,10 +89,11 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedType = type && type.toUpperCase() === 'SUBSCRIPTION' ? 'SUBSCRIPTION' : 'BILL';
-    const due = new Date(dueDate);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const initialStatus = due < today ? 'OVERDUE' : 'PENDING';
+    const due = parseCalendarDateInput(dueDate);
+    if (!due) {
+      return NextResponse.json({ error: 'Invalid due date' }, { status: 400 });
+    }
+    const initialStatus = displayInvoiceStatus({ dueDate: due, status: 'PENDING' }, todayCalendarDateKey());
 
     const invoice = await prisma.invoiceBill.create({
       data: {
@@ -108,7 +121,7 @@ export async function POST(req: NextRequest) {
         walletId,
         userId: user.id,
         action: normalizedType === 'SUBSCRIPTION' ? 'SUBSCRIPTION_ADDED' : 'BILL_ADDED',
-        details: `${user.name} added upcoming ${normalizedType.toLowerCase()} "${invoice.title}" (€${invoice.amount.toFixed(2)}) due ${invoice.dueDate.toISOString().slice(0, 10)}`,
+        details: `${user.name} added upcoming ${normalizedType.toLowerCase()} "${invoice.title}" (€${invoice.amount.toFixed(2)}) due ${toCalendarDateKey(invoice.dueDate)}`,
       },
     });
 

@@ -8,9 +8,10 @@ import confetti from 'canvas-confetti';
 import { useApp, InvoiceItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatRelativeDueDate, formatDate } from '@/lib/formatters';
+import { formatCurrency, formatRelativeDueDate } from '@/lib/formatters';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import { getUrgentBills, isInvoiceOverdue } from '@/lib/bill-alerts';
-import { compareMonthKeys, getCurrentMonthKey, formatMonthKey } from '@/lib/month';
+import { compareCalendarDates, monthKeyOfCalendarDate, toCalendarDateKey } from '@/lib/calendar-date';
 import { ItemRow, RowPrimaryAction } from '@/components/ui/item-row';
 import { CardHeader } from '@/components/ui/card-header';
 
@@ -23,7 +24,8 @@ export function UrgentRemindersBanner() {
 
   if (!walletData || !walletData.invoices) return null;
 
-  const urgentBills = getUrgentBills(walletData.invoices);
+  const today = walletData.today;
+  const urgentBills = getUrgentBills(walletData.invoices, today);
 
   if (urgentBills.length === 0) return null;
 
@@ -33,13 +35,12 @@ export function UrgentRemindersBanner() {
     try {
       setPayingId(bill.id);
 
-      const due = new Date(bill.dueDate);
-      const billMonthKey = formatMonthKey(due.getFullYear(), due.getMonth());
-      const isPastMonth = compareMonthKeys(billMonthKey, getCurrentMonthKey()) < 0;
+      const billMonthKey = monthKeyOfCalendarDate(bill.dueDate);
+      const isPastMonth = compareCalendarDates(billMonthKey, today.slice(0, 7)) < 0;
 
       const payload = isPastMonth
         ? JSON.stringify({
-            paidDate: due.toISOString().slice(0, 10),
+            paidDate: toCalendarDateKey(bill.dueDate),
           })
         : undefined;
 
@@ -78,7 +79,7 @@ export function UrgentRemindersBanner() {
     }
   };
 
-  const overdueCount = urgentBills.filter((b) => isInvoiceOverdue(b.dueDate) || b.status === 'OVERDUE').length;
+  const overdueCount = urgentBills.filter((b) => isInvoiceOverdue(b.dueDate, today)).length;
   const displayedItems = showAll ? urgentBills : urgentBills.slice(0, 5);
 
   return (
@@ -150,7 +151,7 @@ export function UrgentRemindersBanner() {
       {/* Urgent bills list. No nested scroll area on phones; scrolls from sm. */}
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:max-h-[32rem] sm:overflow-y-auto sm:pr-1">
         {displayedItems.map((bill) => {
-          const { text: relativeText, isOverdue } = formatRelativeDueDate(bill.dueDate, t);
+          const { text: relativeText, isOverdue } = formatRelativeDueDate(bill.dueDate, t, today);
           const isPaying = payingId === bill.id;
 
           return (
@@ -160,7 +161,7 @@ export function UrgentRemindersBanner() {
               title={bill.title}
               titleText={bill.title}
               amount={formatCurrency(bill.amount, walletData.wallet.currency)}
-              meta={<span>{formatDate(bill.dueDate, 'MMM d', dateLocale)}</span>}
+              meta={<span>{formatCalendarDate(bill.dueDate, 'MMM d', dateLocale)}</span>}
               status={
                 <span
                   className={`text-chip font-bold px-1.5 py-0.5 rounded-md ${

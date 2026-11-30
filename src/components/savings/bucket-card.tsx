@@ -5,6 +5,7 @@ import { ArrowRightLeft, CalendarClock, Check, Pencil, PiggyBank, Plus, Unlink, 
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import type { SavingsBucketView, SavingsExpense } from './use-savings';
 
 interface BucketCardProps {
@@ -124,7 +125,7 @@ export function BucketCard({
                 <p className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
                   <CalendarClock className="w-3 h-3" />
                   {interpolate(t('savings.nextDue'), {
-                    date: formatDate(bucket.nextDueDate, 'MMM yyyy', dateLocale),
+                    date: formatCalendarDate(bucket.nextDueDate, 'MMM yyyy', dateLocale),
                   })}
                 </p>
               )}
@@ -211,7 +212,7 @@ export function BucketCard({
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">{e.title}</p>
                 <p className="text-xs text-zinc-500 mt-0.5">
-                  {formatDate(e.expectedDate, 'MMM d, yyyy', dateLocale)}
+                  {formatCalendarDate(e.expectedDate, 'MMM d, yyyy', dateLocale)}
                   {' · '}
                   {e.isTrackingActive === false && e.trackFromMonth
                     ? interpolate(t('savings.startsIn'), {

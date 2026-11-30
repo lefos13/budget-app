@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
-import { isValidMonthKey, getMonthBounds } from '@/lib/month';
+import { isValidMonthKey } from '@/lib/month';
+import {
+  addDaysToCalendarDateKey,
+  calendarDateKeyToUtcDate,
+  isCalendarDateInMonth,
+  monthCalendarDateBounds,
+  parseCalendarDateInput,
+} from '@/lib/calendar-date';
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,16 +40,22 @@ export async function GET(req: NextRequest) {
     }
 
     const where: Prisma.PlannedExpenseWhereInput = { walletId };
+    let monthFilter: string | null = null;
 
     if (month !== null) {
       if (!isValidMonthKey(month)) {
         return NextResponse.json({ error: 'Invalid month' }, { status: 400 });
       }
-      const { start, end } = getMonthBounds(month);
-      where.expectedDate = { gte: start, lte: end };
+      // One day either side, then filter by calendar date (legacy local-midnight rows included).
+      const { start, end } = monthCalendarDateBounds(month);
+      where.expectedDate = {
+        gte: new Date(calendarDateKeyToUtcDate(start)!.getTime() - 86_400_000),
+        lte: new Date(calendarDateKeyToUtcDate(addDaysToCalendarDateKey(end, 1))!.getTime() + 86_400_000),
+      };
+      monthFilter = month;
     }
 
-    const plannedExpenses = await prisma.plannedExpense.findMany({
+    const plannedInWindow = await prisma.plannedExpense.findMany({
       where,
       include: {
         category: true,
@@ -51,6 +64,9 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { expectedDate: 'asc' },
     });
+    const plannedExpenses = monthFilter
+      ? plannedInWindow.filter((entry) => isCalendarDateInMonth(entry.expectedDate, monthFilter!))
+      : plannedInWindow;
 
     return NextResponse.json({ plannedExpenses });
   } catch (error) {
@@ -134,12 +150,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid expected date' }, { status: 400 });
     }
 
-    const parsedExpectedDate =
-      typeof expectedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(expectedDate.trim())
-        ? new Date(`${expectedDate.trim()}T00:00:00.000Z`)
-        : new Date(expectedDate);
-
-    if (isNaN(parsedExpectedDate.getTime())) {
+    const parsedExpectedDate = parseCalendarDateInput(
+      expectedDate instanceof Date ? expectedDate.toISOString() : expectedDate
+    );
+    if (!parsedExpectedDate) {
       return NextResponse.json({ error: 'Invalid expected date' }, { status: 400 });
     }
 

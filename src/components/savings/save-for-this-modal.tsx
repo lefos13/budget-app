@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import {
   getCurrentMonthKey,
   getMonthKey,
@@ -116,7 +117,7 @@ export function SaveForThisModal({ planned, buckets, onClose, onLinked }: SaveFo
       description={interpolate(t('savings.saveForThisSubtitle'), {
         title: planned.title,
         amount: formatCurrency(planned.amount, currency),
-        date: formatDate(planned.expectedDate, 'MMM yyyy', dateLocale),
+        date: formatCalendarDate(planned.expectedDate, 'MMM yyyy', dateLocale),
       })}
       icon={
         <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-800/60">

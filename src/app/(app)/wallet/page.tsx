@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useApp, CategoryWithSpent } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
+import { userTodayCalendarDateKey } from '@/lib/calendar-date';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { ImportWalletModal } from '@/components/modals/import-wallet-modal';
 import { PendingInvitesBanner } from '@/components/pending-invites-banner';
@@ -155,7 +156,7 @@ export default function WalletPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = userTodayCalendarDateKey();
       const cleanName = walletData.wallet.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
       a.download = `aura-wallet-${cleanName}-${dateStr}.json`;
       document.body.appendChild(a);

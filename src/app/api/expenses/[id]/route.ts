@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { getCurrentUser } from '@/lib/session';
 
 export async function PATCH(
@@ -95,11 +96,9 @@ export async function PATCH(
       }
 
       parsedDate =
-        typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
-          ? new Date(`${date.trim()}T00:00:00.000Z`)
-          : new Date(date);
+        parseCalendarDateInput(typeof date === 'string' ? date : date.toISOString()) ?? undefined;
 
-      if (isNaN(parsedDate.getTime())) {
+      if (!parsedDate) {
         return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
       }
     }

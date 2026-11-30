@@ -2,7 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { Prisma } from '@prisma/client';
-import { isValidMonthKey, getMonthBounds } from '@/lib/month';
+import { isValidMonthKey } from '@/lib/month';
+import {
+  addDaysToCalendarDateKey,
+  calendarDateKeyToUtcDate,
+  isCalendarDateInMonth,
+  monthCalendarDateBounds,
+  parseCalendarDateInput,
+  toCalendarDate,
+} from '@/lib/calendar-date';
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,13 +26,20 @@ export async function GET(req: NextRequest) {
     }
 
     const where: Prisma.ExpenseWhereInput = { walletId };
+    let monthFilter: string | null = null;
 
     if (month !== null) {
       if (!isValidMonthKey(month)) {
         return NextResponse.json({ error: 'Invalid month' }, { status: 400 });
       }
-      const { start, end } = getMonthBounds(month);
-      where.date = { gte: start, lte: end };
+      // Query one day either side and filter by calendar date, so legacy local-midnight rows at a
+      // month boundary still land in the month the user picked.
+      const { start, end } = monthCalendarDateBounds(month);
+      where.date = {
+        gte: new Date(calendarDateKeyToUtcDate(start)!.getTime() - 86_400_000),
+        lte: new Date(calendarDateKeyToUtcDate(addDaysToCalendarDateKey(end, 1))!.getTime() + 86_400_000),
+      };
+      monthFilter = month;
     }
 
     if (categoryId && categoryId !== 'all') {
@@ -34,15 +49,18 @@ export async function GET(req: NextRequest) {
       where.title = { contains: search.trim() };
     }
 
-    const expenses = await prisma.expense.findMany({
+    const expensesInWindow = await prisma.expense.findMany({
       where,
       include: {
         category: true,
         user: true,
       },
       orderBy: { date: 'desc' },
-      take: limit,
     });
+    const expenses = (monthFilter
+      ? expensesInWindow.filter((expense) => isCalendarDateInMonth(expense.date, monthFilter!))
+      : expensesInWindow
+    ).slice(0, limit);
 
     return NextResponse.json({ expenses });
   } catch (error) {
@@ -72,7 +90,7 @@ export async function POST(req: NextRequest) {
         categoryId: categoryId || null,
         title: title.trim(),
         amount: parseFloat(amount),
-        date: date ? new Date(date) : new Date(),
+        date: (date ? parseCalendarDateInput(date) : null) ?? toCalendarDate(new Date()),
         notes: notes ? notes.trim() : null,
         isRecurring: !!isRecurring,
       },

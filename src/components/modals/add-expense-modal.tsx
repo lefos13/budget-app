@@ -17,6 +17,7 @@ import {
   addMonthsToKey,
   compareMonthKeys,
 } from '@/lib/month';
+import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date';
 import { canLinkToSavings } from '@/lib/savings';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
@@ -80,7 +81,7 @@ function AddExpenseModalDialog() {
   });
   const [date, setDate] = useState(() => {
     if (editingExpense) return toDateKey(new Date(editingExpense.date));
-    if (editingPlannedExpense) return new Date(editingPlannedExpense.expectedDate).toISOString().slice(0, 10);
+    if (editingPlannedExpense) return toCalendarDateKey(editingPlannedExpense.expectedDate);
     if (modalInitialDate) return modalInitialDate;
     const initialKind = modalInitialExpenseKind ?? 'ACTUAL';
     if (initialKind === 'PLANNED') {
@@ -91,7 +92,7 @@ function AddExpenseModalDialog() {
         }
       }
     }
-    return toDateKey(new Date());
+    return userTodayCalendarDateKey();
   });
   const [notes, setNotes] = useState(() => {
     if (editingExpense) return editingExpense.notes ?? '';
@@ -311,7 +312,7 @@ function AddExpenseModalDialog() {
             title: title.trim(),
             amount: parseFloat(amount),
             categoryId: categoryId || null,
-            date: new Date(date).toISOString(),
+            date: toCalendarDateKey(date),
             notes: notes.trim() || null,
             isRecurring,
           }),

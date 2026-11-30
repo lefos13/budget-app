@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
-import { isValidMonthKey, getCurrentMonthKey, getMonthBounds } from '@/lib/month';
+import { isValidMonthKey } from '@/lib/month';
 import { monthlyEquivalent, pickSeriesOccurrences } from '@/lib/recurrence';
 import { computeMonthProjection } from '@/lib/month-projection';
 import { computeSavingsMonth, round2 } from '@/lib/savings';
 import { loadSavingsInputs } from '@/lib/savings-server';
 import { sumBonusForMonth } from '@/lib/month-bonus';
+import {
+  addDaysToCalendarDateKey,
+  calendarDateKeyToUtcDate,
+  displayInvoiceStatus,
+  isCalendarDateInMonth,
+  isCalendarDateOverdue,
+  isValidCalendarDateKey,
+  monthCalendarDateBounds,
+  todayCalendarDateKey,
+  type CalendarDate,
+} from '@/lib/calendar-date';
 
 export async function GET(
   req: NextRequest,
@@ -50,21 +61,29 @@ export async function GET(
     const membership = wallet.members.find((m) => m.userId === user.id);
     const userRole = membership ? membership.role : 'VIEWER';
 
-    // Effective month and bounds
+    // Effective month and calendar-date window. "Today" comes from the client (the user's timezone),
+    // falling back to the household timezone; the server clock never decides the day.
     const { searchParams } = new URL(req.url);
     const monthParam = searchParams.get('month');
-    const effectiveMonth = monthParam && isValidMonthKey(monthParam) ? monthParam : getCurrentMonthKey();
-    const { start: startOfMonth, end: endOfMonth } = getMonthBounds(effectiveMonth);
-    const now = new Date();
+    const todayParam = searchParams.get('today');
+    const today: CalendarDate = isValidCalendarDateKey(todayParam) ? todayParam : todayCalendarDateKey();
+    const effectiveMonth = monthParam && isValidMonthKey(monthParam) ? monthParam : today.slice(0, 7);
+    const { start: monthStartKey, end: monthEndKey } = monthCalendarDateBounds(effectiveMonth);
+    // Query one day either side and filter by calendar date, so a legacy local-midnight row at a month
+    // boundary still lands in the month the user picked.
+    const windowStart = new Date(calendarDateKeyToUtcDate(monthStartKey)!.getTime() - 86_400_000);
+    const windowEnd = new Date(
+      calendarDateKeyToUtcDate(addDaysToCalendarDateKey(monthEndKey, 1))!.getTime() + 86_400_000
+    );
 
     // Fetch this month's expenses (variable expenses + one-off paid bills)
     // Subscriptions NEVER create Expense records and do not pollute this query.
-    const expenses = await prisma.expense.findMany({
+    const expensesInWindow = await prisma.expense.findMany({
       where: {
         walletId: id,
         date: {
-          gte: startOfMonth,
-          lte: endOfMonth,
+          gte: windowStart,
+          lte: windowEnd,
         },
       },
       include: {
@@ -73,6 +92,7 @@ export async function GET(
       },
       orderBy: { date: 'desc' },
     });
+    const expenses = expensesInWindow.filter((exp) => isCalendarDateInMonth(exp.date, effectiveMonth));
 
     // Only the part of an expense NOT covered by savings counts against the month (savings-funded share
     // was already budgeted through the monthly deposits).
@@ -102,23 +122,22 @@ export async function GET(
       orderBy: { dueDate: 'asc' },
     });
 
-    // Mark bills as OVERDUE if dueDate is past and status is PENDING
-    const updatedInvoices = invoices.map((inv) => {
-      if (inv.status === 'PENDING' && new Date(inv.dueDate) < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-        return { ...inv, status: 'OVERDUE' };
-      }
-      return inv;
-    });
+    // Stored status is returned as-is; `overdue` is the one date rule.
+    const updatedInvoices = invoices.map((inv) => ({
+      ...inv,
+      overdue: isCalendarDateOverdue(inv.dueDate, today, inv.status === 'PAID'),
+    }));
 
-    const pendingCount = updatedInvoices.filter((i) => i.status === 'PENDING' || i.status === 'OVERDUE').length;
-    const overdueCount = updatedInvoices.filter((i) => i.status === 'OVERDUE').length;
-    const paidCount = updatedInvoices.filter((i) => i.status === 'PAID').length;
+    // Derived from the one date rule; stored OVERDUE is never read for display.
+    const pendingCount = updatedInvoices.filter((i) => displayInvoiceStatus(i, today) !== 'PAID').length;
+    const overdueCount = updatedInvoices.filter((i) => displayInvoiceStatus(i, today) === 'OVERDUE').length;
+    const paidCount = updatedInvoices.filter((i) => displayInvoiceStatus(i, today) === 'PAID').length;
 
     // Subscriptions summary metrics: one occurrence per series (paying rolls a subscription forward into a new row)
     const subscriptions = pickSeriesOccurrences(
       updatedInvoices.filter((i) => i.type === 'SUBSCRIPTION'),
-      startOfMonth,
-      endOfMonth
+      monthStartKey,
+      monthEndKey
     );
     const bills = updatedInvoices.filter((i) => i.type !== 'SUBSCRIPTION');
 
@@ -127,14 +146,14 @@ export async function GET(
       0
     );
 
-    const plannedExpenses = await prisma.plannedExpense.findMany({
+    const plannedInWindow = await prisma.plannedExpense.findMany({
       where: {
         walletId: id,
         OR: [
           {
             expectedDate: {
-              gte: startOfMonth,
-              lte: endOfMonth,
+              gte: windowStart,
+              lte: windowEnd,
             },
           },
           {
@@ -149,6 +168,9 @@ export async function GET(
       },
       orderBy: { expectedDate: 'asc' },
     });
+    const plannedExpenses = plannedInWindow.filter(
+      (pe) => isCalendarDateInMonth(pe.expectedDate, effectiveMonth) || (pe.savingsBucketId && pe.status === 'PENDING')
+    );
 
     const linkedExpenses = await prisma.expense.findMany({
       where: {
@@ -180,7 +202,7 @@ export async function GET(
     }));
 
     const { inputs: savingsInputs } = await loadSavingsInputs(prisma, id);
-    const savingsMonth = computeSavingsMonth(savingsInputs, effectiveMonth, now);
+    const savingsMonth = computeSavingsMonth(savingsInputs, effectiveMonth, new Date());
 
     const bonuses = await prisma.monthBonus.findMany({
       where: { walletId: id, monthKey: effectiveMonth },
@@ -225,6 +247,7 @@ export async function GET(
       userRole,
       currentUser: user,
       month: effectiveMonth,
+      today,
       monthExpenses: expenses,
       plannedExpenses,
       metrics: {
@@ -242,7 +265,7 @@ export async function GET(
         paidCount,
         subscriptionCount: subscriptions.length,
         monthlySubscriptionsTotal: Math.round(monthlySubscriptionsTotal * 100) / 100,
-        pendingBillsCount: bills.filter((b) => b.status === 'PENDING' || b.status === 'OVERDUE').length,
+        pendingBillsCount: bills.filter((b) => displayInvoiceStatus(b, today) !== 'PAID').length,
         projection,
       },
       categories: categorySpending,

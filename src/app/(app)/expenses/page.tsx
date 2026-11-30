@@ -23,6 +23,7 @@ import { useApp, ExpenseItem, PlannedExpenseItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCalendarDate, monthKeyOfCalendarDate, toCalendarDateKey } from '@/lib/calendar-date';
 import { getCurrentMonthKey, compareMonthKeys } from '@/lib/month';
 import { canLinkToSavings } from '@/lib/savings';
 import { SaveForThisModal } from '@/components/savings/save-for-this-modal';
@@ -204,7 +205,7 @@ export default function ExpensesPage() {
     if (realizingPlannedId && !choice) return false;
     setRealizingPlannedId(p.id);
     try {
-      const expectedDateIso = new Date(p.expectedDate).toISOString().slice(0, 10);
+      const expectedDateIso = toCalendarDateKey(p.expectedDate);
       const expectedMonth = expectedDateIso.slice(0, 7);
       const currentRealMonth = getCurrentMonthKey();
       const isBeforeCurrentMonth = compareMonthKeys(expectedMonth, currentRealMonth) < 0;
@@ -264,7 +265,7 @@ export default function ExpensesPage() {
     const futureSavings: PlannedExpenseItem[] = [];
 
     for (const p of plannedExpenses) {
-      const expMonth = new Date(p.expectedDate).toISOString().slice(0, 7);
+      const expMonth = monthKeyOfCalendarDate(p.expectedDate);
       if (expMonth === selectedMonth) {
         thisMonth.push(p);
       } else if (p.savingsBucketId && p.status === 'PENDING') {
@@ -381,7 +382,7 @@ export default function ExpensesPage() {
           meta={
             <>
               <span>
-                {formatDate(p.expectedDate, variant === 'future' ? 'MMM d, yyyy' : 'MMM d', dateLocale)}
+                {formatCalendarDate(p.expectedDate, variant === 'future' ? 'MMM d, yyyy' : 'MMM d', dateLocale)}
               </span>
               {p.notes && <span className="italic text-zinc-500 break-words">&quot;{p.notes}&quot;</span>}
             </>
@@ -815,7 +816,7 @@ export default function ExpensesPage() {
                   }
                   meta={
                     <>
-                      <span>{formatDate(exp.date, 'MMM d, yyyy', dateLocale)}</span>
+                      <span>{formatCalendarDate(exp.date, 'MMM d, yyyy', dateLocale)}</span>
                       <span className="text-zinc-600 dark:text-zinc-300 font-semibold">{exp.user?.name}</span>
                       {exp.category && (
                         <span

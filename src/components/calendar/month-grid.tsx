@@ -13,14 +13,15 @@ import {
   endOfWeek,
   eachDayOfInterval,
   isSameMonth,
-  isSameDay,
   format,
 } from 'date-fns';
-import { useApp, InvoiceItem } from '@/context/AppContext';
+import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { toDateKey, parseMonthKey } from '@/lib/month';
+import { displayInvoiceStatus, toCalendarDateKey } from '@/lib/calendar-date';
+import { getMonthBills, groupByCalendarDate } from '@/lib/bill-alerts';
 import { DayAgendaDrawer } from './day-agenda-drawer';
 
 export function MonthGrid({
@@ -62,44 +63,28 @@ export function MonthGrid({
 
   const days = eachDayOfInterval({ start: startDate, end: endDate });
 
-  // Invoices map by date string YYYY-MM-DD
-  const invoicesByDate: Record<string, InvoiceItem[]> = {};
-  walletData.invoices.forEach((inv) => {
-    if (typeFilter === 'BILL' && inv.type === 'SUBSCRIPTION') return;
-    if (typeFilter === 'SUBSCRIPTION' && inv.type !== 'SUBSCRIPTION') return;
-    if (statusFilter !== 'ALL' && inv.status !== statusFilter) return;
-    const key = new Date(inv.dueDate).toISOString().slice(0, 10);
-    if (!invoicesByDate[key]) invoicesByDate[key] = [];
-    invoicesByDate[key].push(inv);
+  const today = walletData.today;
+
+  // One date rule: due dates, expense dates and the month's stats all come from the shared helper.
+  const visibleInvoices = walletData.invoices.filter((inv) => {
+    if (typeFilter === 'BILL' && inv.type === 'SUBSCRIPTION') return false;
+    if (typeFilter === 'SUBSCRIPTION' && inv.type !== 'SUBSCRIPTION') return false;
+    if (statusFilter !== 'ALL' && displayInvoiceStatus(inv, today) !== statusFilter) return false;
+    return true;
   });
+  const invoicesByDate = groupByCalendarDate(visibleInvoices);
 
-  // Calculate monthly calendar stats
-  const targetYear = parsedMonth?.year ?? currentDate.getFullYear();
-  const targetMonthIndex = parsedMonth?.monthIndex ?? currentDate.getMonth();
+  const monthStats = getMonthBills(walletData.invoices, selectedMonth, today);
+  const pendingCount = monthStats.pendingCount;
+  const overdueCount = monthStats.overdueCount;
+  const paidCount = monthStats.paidCount;
+  const pendingSum = monthStats.pendingTotal;
+  const overdueSum = monthStats.overdueTotal;
+  const paidSum = monthStats.paidTotal;
 
-  const allInvoicesThisMonth = walletData.invoices.filter((inv) => {
-    const d = new Date(inv.dueDate);
-    return d.getUTCFullYear() === targetYear && d.getUTCMonth() === targetMonthIndex;
-  });
-  const pendingCount = allInvoicesThisMonth.filter((i) => i.status === 'PENDING').length;
-  const overdueCount = allInvoicesThisMonth.filter((i) => i.status === 'OVERDUE').length;
-  const paidCount = allInvoicesThisMonth.filter((i) => i.status === 'PAID').length;
-
-  const pendingSum = allInvoicesThisMonth
-    .filter((i) => i.status === 'PENDING')
-    .reduce((s, i) => s + i.amount, 0);
-  const overdueSum = allInvoicesThisMonth
-    .filter((i) => i.status === 'OVERDUE')
-    .reduce((s, i) => s + i.amount, 0);
-  const paidSum = allInvoicesThisMonth
-    .filter((i) => i.status === 'PAID')
-    .reduce((s, i) => s + i.amount, 0);
-
-  // Keying rule: Day cells and expenses use local toDateKey() to avoid timezone shift;
-  // invoice dueDates are UTC-midnight date-only values keyed by ISO date slice.
   const expenseSumByDate: Record<string, number> = {};
   (walletData.monthExpenses || []).forEach((exp) => {
-    const key = toDateKey(new Date(exp.date));
+    const key = toCalendarDateKey(exp.date);
     expenseSumByDate[key] = (expenseSumByDate[key] || 0) + exp.amount;
   });
 
@@ -115,7 +100,7 @@ export function MonthGrid({
   };
 
   const weekDays = days.slice(0, 7).map((day) => ({
-    key: day.toISOString(),
+    key: toDateKey(day),
     label: format(day, 'EEE', { locale: dateLocale }),
   }));
 
@@ -128,7 +113,7 @@ export function MonthGrid({
             {t('monthGrid.totalMonthBills')}
           </p>
           <p className="text-base sm:text-lg font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums">
-            {formatBillsCount(allInvoicesThisMonth.length)}
+            {formatBillsCount(monthStats.items.length)}
           </p>
           <p className="text-meta text-zinc-500 font-medium tabular-nums">
             {interpolate(t('monthGrid.amountTotal'), { amount: formatCurrency(pendingSum + overdueSum + paidSum, currency) })}
@@ -199,13 +184,14 @@ export function MonthGrid({
           {days.map((day) => {
             const dateStr = toDateKey(day);
             const isCurrentMonth = isSameMonth(day, monthStart);
-            const isToday = isSameDay(day, new Date());
-            const bills = invoicesByDate[dateStr] || [];
+            const isToday = dateStr === today;
+            const bills = invoicesByDate.get(dateStr) || [];
             const dayExpenseSum = expenseSumByDate[dateStr] || 0;
+            const statuses = bills.map((b) => displayInvoiceStatus(b, today));
 
-            const hasOverdue = bills.some((b) => b.status === 'OVERDUE');
-            const hasPending = bills.some((b) => b.status === 'PENDING');
-            const allPaid = bills.length > 0 && bills.every((b) => b.status === 'PAID');
+            const hasOverdue = statuses.includes('OVERDUE');
+            const hasPending = statuses.includes('PENDING');
+            const allPaid = bills.length > 0 && statuses.every((s) => s === 'PAID');
 
             return (
               <div
@@ -239,8 +225,9 @@ export function MonthGrid({
                 {/* Bill Events Badges */}
                 <div className="mt-1.5 space-y-1 overflow-hidden flex-1">
                   {bills.slice(0, 2).map((bill) => {
-                    const isPaid = bill.status === 'PAID';
-                    const isOverdue = bill.status === 'OVERDUE';
+                    const billStatus = displayInvoiceStatus(bill, today);
+                    const isPaid = billStatus === 'PAID';
+                    const isOverdue = billStatus === 'OVERDUE';
 
                     return (
                       <React.Fragment key={bill.id}>
@@ -253,7 +240,7 @@ export function MonthGrid({
                               ? 'bg-rose-500'
                               : 'bg-amber-500'
                           }`}
-                          title={`${bill.title} - ${formatCurrency(bill.amount, currency)} (${getStatusLabel(bill.status)})`}
+                          title={`${bill.title} - ${formatCurrency(bill.amount, currency)} (${getStatusLabel(billStatus)})`}
                         />
                         {/* Desktop full badge */}
                         <div
@@ -264,7 +251,7 @@ export function MonthGrid({
                               ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
                               : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
                           }`}
-                          title={`${bill.title} - ${formatCurrency(bill.amount, currency)} (${getStatusLabel(bill.status)})`}
+                          title={`${bill.title} - ${formatCurrency(bill.amount, currency)} (${getStatusLabel(billStatus)})`}
                         >
                           <span className="truncate">{bill.title}</span>
                           <span className="shrink-0 ml-1 font-bold tabular-nums">

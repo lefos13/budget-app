@@ -8,7 +8,8 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { formatCurrency, formatDate } from '@/lib/formatters';
-import { getCurrentMonthKey, getMonthBounds, toDateKey } from '@/lib/month';
+import { getCurrentMonthKey, getMonthBounds } from '@/lib/month';
+import { monthCalendarDateBounds } from '@/lib/calendar-date';
 
 interface DepositModalProps {
   bucket: { id: string; name: string };
@@ -46,7 +47,7 @@ export function DepositModal({ bucket, suggestedAmount, onClose, onDone }: Depos
         credentials: 'include',
         body: JSON.stringify({
           amount: parseFloat(amount),
-          ...(isCurrentMonth ? {} : { date: toDateKey(getMonthBounds(selectedMonth).end) }),
+          ...(isCurrentMonth ? {} : { date: monthCalendarDateBounds(selectedMonth).end }),
         }),
       });
       const json = await res.json().catch(() => ({}));
