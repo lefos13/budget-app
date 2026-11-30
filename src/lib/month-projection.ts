@@ -1,4 +1,8 @@
-import { getMonthBounds } from './month';
+import {
+  compareCalendarDates,
+  monthCalendarDateBounds,
+  toCalendarDateKey,
+} from './calendar-date';
 
 export interface ProjectionBillInput {
   type: string;
@@ -62,11 +66,14 @@ export interface MonthProjection {
   overBy: number;
 }
 
-function toTime(val: Date | string | null | undefined): number | null {
+/** Calendar date key of a stored domain date, or null when empty/invalid. */
+function toKey(val: Date | string | null | undefined): string | null {
   if (val === null || val === undefined || val === '') return null;
-  const d = val instanceof Date ? val : new Date(val);
-  const time = d.getTime();
-  return Number.isNaN(time) ? null : time;
+  try {
+    return toCalendarDateKey(val);
+  } catch {
+    return null;
+  }
 }
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
@@ -81,15 +88,13 @@ const round2 = (x: number): number => Math.round(x * 100) / 100;
  * overBy = Math.max(0, -projectedRemaining)
  */
 export function computeMonthProjection(input: MonthProjectionInput): MonthProjection {
-  const { start, end } = getMonthBounds(input.monthKey);
-  const startMs = start.getTime();
-  const endMs = end.getTime();
+  const { start, end } = monthCalendarDateBounds(input.monthKey);
 
   let plannedPending = 0;
   for (const item of input.planned ?? []) {
     if (item.status === 'PENDING') {
-      const expMs = toTime(item.expectedDate);
-      if (expMs !== null && expMs >= startMs && expMs <= endMs) {
+      const expectedKey = toKey(item.expectedDate);
+      if (expectedKey !== null && compareCalendarDates(expectedKey, start) >= 0 && compareCalendarDates(expectedKey, end) <= 0) {
         plannedPending += Math.max(0, item.amount - (item.fundedAmount ?? 0));
       }
     }
@@ -102,48 +107,50 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
   let carryOverSubscriptions = 0;
 
   for (const bill of input.bills ?? []) {
-    const dueMs = toTime(bill.dueDate);
-    if (dueMs === null || dueMs > endMs) {
+    const dueKey = toKey(bill.dueDate);
+    if (dueKey === null || compareCalendarDates(dueKey, end) > 0) {
       continue;
     }
+    const inMonth = compareCalendarDates(dueKey, start) >= 0;
+    const beforeMonth = compareCalendarDates(dueKey, start) < 0;
 
     if (bill.type === 'SUBSCRIPTION') {
-      const paidAtMs = toTime(bill.paidAt);
-      const isUnpaidAsOfE = bill.status !== 'PAID' || (paidAtMs !== null && paidAtMs > endMs);
-      if (dueMs >= startMs && dueMs <= endMs) {
+      const paidAtKey = toKey(bill.paidAt);
+      const isUnpaidAsOfE = bill.status !== 'PAID' || (paidAtKey !== null && compareCalendarDates(paidAtKey, end) > 0);
+      if (inMonth) {
         if (isUnpaidAsOfE) {
           subscriptionsDue += bill.amount;
         } else {
           subscriptionsPaid += bill.amount;
         }
-      } else if (dueMs < startMs) {
+      } else if (beforeMonth) {
         if (isUnpaidAsOfE) {
           carryOverSubscriptions += bill.amount;
-        } else if (paidAtMs !== null && paidAtMs >= startMs) {
+        } else if (paidAtKey !== null && compareCalendarDates(paidAtKey, start) >= 0) {
           // Paid late: it uses the budget of the month it was paid in
           subscriptionsPaid += bill.amount;
         }
       }
     } else {
       // One-off bill (type !== 'SUBSCRIPTION')
-      const linkedExpenseMs = toTime(bill.linkedExpenseDate);
+      const linkedExpenseKey = toKey(bill.linkedExpenseDate);
       let isPaidAsOfE = false;
 
-      if (linkedExpenseMs !== null) {
-        isPaidAsOfE = linkedExpenseMs <= endMs;
+      if (linkedExpenseKey !== null) {
+        isPaidAsOfE = compareCalendarDates(linkedExpenseKey, end) <= 0;
       } else {
         if (bill.status === 'PAID') {
-          const paidAtMs = toTime(bill.paidAt);
-          isPaidAsOfE = paidAtMs === null || paidAtMs <= endMs;
+          const paidAtKey = toKey(bill.paidAt);
+          isPaidAsOfE = paidAtKey === null || compareCalendarDates(paidAtKey, end) <= 0;
         } else {
           isPaidAsOfE = false;
         }
       }
 
       if (!isPaidAsOfE) {
-        if (dueMs >= startMs && dueMs <= endMs) {
+        if (inMonth) {
           billsDue += bill.amount;
-        } else if (dueMs < startMs) {
+        } else if (beforeMonth) {
           carryOverBills += bill.amount;
         }
       }

@@ -59,21 +59,14 @@ function run() {
     assert.equal(apr30.toISOString(), '2026-04-30T00:00:00.000Z');
     console.log('✓ Test 8: MONTHLY clamps Mar 31 to Apr 30');
 
-    // 9. input UTC-midnight stays UTC-midnight (and non-midnight time-of-day is preserved)
-    const utcMidnight = new Date('2026-05-10T00:00:00.000Z');
-    const resMidnight = addRecurrenceInterval(utcMidnight, 'MONTHLY');
-    assert.ok(resMidnight);
-    assert.equal(resMidnight.getUTCHours(), 0);
-    assert.equal(resMidnight.getUTCMinutes(), 0);
-    assert.equal(resMidnight.getUTCSeconds(), 0);
-    assert.equal(resMidnight.getUTCMilliseconds(), 0);
-    assert.equal(resMidnight.toISOString(), '2026-06-10T00:00:00.000Z');
-
-    const utcTime = new Date('2026-01-31T15:45:30.500Z');
-    const resTime = addRecurrenceInterval(utcTime, 'MONTHLY');
-    assert.ok(resTime);
-    assert.equal(resTime.toISOString(), '2026-02-28T15:45:30.500Z');
-    console.log('✓ Test 9: Input UTC-midnight stays UTC-midnight and UTC time-of-day is strictly preserved');
+    // 9. A roll-forward always produces a UTC-midnight calendar date; time-of-day is not a domain value
+    assert.equal(addRecurrenceInterval(new Date('2026-05-10T00:00:00.000Z'), 'MONTHLY')?.toISOString(), '2026-06-10T00:00:00.000Z');
+    assert.equal(addRecurrenceInterval(new Date('2026-01-31T15:45:30.500Z'), 'MONTHLY')?.toISOString(), '2026-02-28T00:00:00.000Z');
+    // A legacy Athens-midnight row (stored 2026-11-30T22:00Z) is Dec 1, so its next monthly occurrence is Jan 1.
+    assert.equal(addRecurrenceInterval(new Date('2026-11-30T22:00:00.000Z'), 'MONTHLY')?.toISOString(), '2027-01-01T00:00:00.000Z');
+    assert.equal(addRecurrenceInterval(new Date('2026-01-31T22:00:00.000Z'), 'MONTHLY')?.toISOString(), '2026-03-01T00:00:00.000Z');
+    assert.equal(addRecurrenceInterval('2026-12-31', 'QUARTERLY')?.toISOString(), '2027-03-31T00:00:00.000Z');
+    console.log('✓ Test 9: roll-forward produces UTC-midnight calendar dates, including legacy local-midnight input');
 
     // 10. unknown interval -> null
     assert.equal(addRecurrenceInterval(new Date('2026-01-01T00:00:00.000Z'), 'unknown'), null);
@@ -165,7 +158,7 @@ function run() {
       occ('s-gym-a', 'Gym', '2026-08-05', 'PAID', 25),
       occ('s-gym-b', 'Gym', '2026-10-20', 'PENDING', 20),
     ];
-    const oct = pickSeriesOccurrences(rows, new Date(2026, 9, 1), new Date(2026, 9, 31, 23, 59, 59, 999));
+    const oct = pickSeriesOccurrences(rows, '2026-10-01', '2026-10-31');
     assert.deepEqual(
       oct.map((r) => `${r.seriesId}@${r.dueDate.toISOString().slice(0, 10)}`),
       ['s-gym-a@2026-08-05', 's-ai@2026-10-01', 's-gym-b@2026-10-20', 's-water@2026-11-14'],
@@ -173,7 +166,7 @@ function run() {
     );
     const total = oct.reduce((s, r) => s + monthlyEquivalent(r.amount, r.recurrenceInterval), 0);
     assert.equal(Math.round(total * 100) / 100, 95, 'Monthly cost counts each series once (40 + 30/3 + 25 + 20)');
-    const nov = pickSeriesOccurrences(rows, new Date(2026, 10, 1), new Date(2026, 10, 30, 23, 59, 59, 999));
+    const nov = pickSeriesOccurrences(rows, '2026-11-01', '2026-11-30');
     const novAi = nov.filter((r) => r.seriesId === 's-ai');
     assert.equal(novAi.length, 1, 'Renamed occurrence stays in its series');
     assert.equal(novAi[0].title, 'AI Pro', 'Nov view shows the pending (renamed) Nov occurrence');
@@ -244,6 +237,45 @@ function run() {
     );
 
     console.log('✓ Test 13: pickNextOccurrences selects earliest unpaid or latest paid per series, handles overdue, isolates seriesId, and orders by dueDate');
+
+    // 14. Calendar feed: all-day values use the calendar date, and status uses the one overdue rule
+    const feedBills: IcsBillItem[] = [
+      {
+        id: 'feed-legacy',
+        seriesId: 'series-legacy',
+        title: 'Legacy local midnight',
+        amount: 10,
+        currency: 'EUR',
+        dueDate: '2026-07-31T21:00:00.000Z', // Athens midnight of Aug 1
+        status: 'PENDING',
+        type: 'BILL',
+      },
+      {
+        id: 'feed-future',
+        seriesId: 'series-future',
+        title: 'Future bill',
+        amount: 15,
+        currency: 'EUR',
+        dueDate: '2026-09-10',
+        status: 'PENDING',
+        type: 'BILL',
+      },
+      {
+        id: 'feed-overdue',
+        seriesId: 'series-overdue',
+        title: 'Unpaid yesterday',
+        amount: 20,
+        currency: 'EUR',
+        dueDate: '2026-08-31',
+        status: 'PENDING',
+        type: 'BILL',
+      },
+    ];
+    const feed = generateIcsCalendar('Household', feedBills, '2026-09-01');
+    assert.match(feed, /UID:bill-feed-legacy@aurabudget\.app[\s\S]*DTSTART;VALUE=DATE:20260801/, 'legacy local-midnight date feeds as its calendar day');
+    assert.match(feed, / \[OVERDUE\] Unpaid yesterday/, 'an unpaid past bill is overdue in the feed');
+    assert.match(feed, / \[DUE\] Future bill/, 'a future bill stays due');
+    console.log('✓ Test 14: calendar feed uses calendar dates and the shared overdue rule');
 
     console.log('\n🎉 All recurrence & ICS unit tests passed successfully!\n');
   } catch (err) {

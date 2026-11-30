@@ -1,3 +1,12 @@
+import {
+  calendarDateKeyToUtcDate,
+  displayInvoiceStatus,
+  formatCalendarDateValue,
+  todayCalendarDateKey,
+  toCalendarDateKey,
+  type CalendarDate,
+} from './calendar-date';
+
 export interface IcsBillItem {
   id: string;
   seriesId: string;
@@ -17,17 +26,11 @@ export interface IcsBillItem {
 
 export function generateIcsCalendar(
   walletName: string,
-  bills: IcsBillItem[]
+  bills: IcsBillItem[],
+  today: CalendarDate = todayCalendarDateKey()
 ): string {
   const formatDateUtc = (d: Date) => {
     return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  };
-
-  const formatDateValue = (d: Date) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}${month}${day}`;
   };
 
   const cleanText = (str: string) => {
@@ -62,7 +65,7 @@ export function generateIcsCalendar(
     );
     if (!isRecurring) continue;
 
-    const dueTime = new Date(bill.dueDate).getTime();
+    const dueTime = calendarDateKeyToUtcDate(toCalendarDateKey(bill.dueDate))!.getTime();
     const currentMax = seriesLatestDueTime.get(bill.seriesId);
 
     if (currentMax === undefined || dueTime > currentMax) {
@@ -72,11 +75,12 @@ export function generateIcsCalendar(
   }
 
   for (const bill of bills) {
-    const statusPrefix = bill.status === 'PAID' ? '✓ [PAID] ' : bill.status === 'OVERDUE' ? '⚠️ [OVERDUE] ' : '📅 [DUE] ';
+    const displayStatus = displayInvoiceStatus(bill, today);
+    const statusPrefix = displayStatus === 'PAID' ? '✓ [PAID] ' : displayStatus === 'OVERDUE' ? '⚠️ [OVERDUE] ' : '📅 [DUE] ';
     const summary = `${statusPrefix}${bill.title} (${bill.currency} ${bill.amount.toFixed(2)})`;
-    const dtstart = formatDateValue(new Date(bill.dueDate));
+    const dtstart = formatCalendarDateValue(bill.dueDate);
 
-    let desc = `Amount: ${bill.currency} ${bill.amount.toFixed(2)}\\nStatus: ${bill.status}`;
+    let desc = `Amount: ${bill.currency} ${bill.amount.toFixed(2)}\\nStatus: ${displayStatus}`;
     if (bill.categoryName) desc += `\\nCategory: ${bill.categoryName}`;
     if (bill.invoiceNumber) desc += `\\nInvoice #: ${bill.invoiceNumber}`;
     if (bill.notes) desc += `\\nNotes: ${bill.notes}`;
@@ -88,13 +92,15 @@ export function generateIcsCalendar(
     lines.push(`DTEND;VALUE=DATE:${dtstart}`);
     lines.push(`SUMMARY:${cleanText(summary)}`);
     lines.push(`DESCRIPTION:${desc}`);
-    lines.push(`STATUS:${bill.status === 'PAID' ? 'CANCELLED' : 'CONFIRMED'}`);
+    lines.push(`STATUS:${displayStatus === 'PAID' ? 'CANCELLED' : 'CONFIRMED'}`);
 
     // If bill is recurring, add RRULE ONLY on the row with the latest dueDate in its series
     // (only recurring rows are registered in seriesLatestBillId)
     if (seriesLatestBillId.get(bill.seriesId) === bill.id) {
       if (bill.recurrenceInterval === 'MONTHLY') {
         lines.push('RRULE:FREQ=MONTHLY');
+      } else if (bill.recurrenceInterval === 'QUARTERLY') {
+        lines.push('RRULE:FREQ=MONTHLY;INTERVAL=3');
       } else if (bill.recurrenceInterval === 'WEEKLY') {
         lines.push('RRULE:FREQ=WEEKLY');
       } else if (bill.recurrenceInterval === 'YEARLY') {
@@ -103,7 +109,7 @@ export function generateIcsCalendar(
     }
 
     // Add Alarms if not paid
-    if (bill.status !== 'PAID') {
+    if (displayStatus !== 'PAID') {
       const reminderDays = bill.reminderDaysBefore || 3;
       // 1st alarm: X days before
       lines.push('BEGIN:VALARM');

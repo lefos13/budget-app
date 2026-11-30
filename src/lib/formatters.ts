@@ -2,6 +2,12 @@ import { format, parseISO } from 'date-fns';
 import type { Locale } from 'date-fns';
 import { el as elLocale, enUS } from 'date-fns/locale';
 import type { TranslationFunction } from './i18n/translator';
+import {
+  daysBetweenCalendarDates,
+  toCalendarDateKey,
+  userTodayCalendarDateKey,
+  type CalendarDate,
+} from './calendar-date';
 
 import { en } from './i18n/dictionaries/en';
 
@@ -31,21 +37,15 @@ export function formatDate(
 
 export function formatRelativeDueDate(
   date: Date | string,
-  t?: TranslationFunction
+  t?: TranslationFunction,
+  today: CalendarDate = userTodayCalendarDateKey()
 ): {
   text: string;
   isOverdue: boolean;
   isImminent: boolean;
 } {
-  const d = typeof date === 'string' ? parseISO(date) : date;
-  const now = new Date();
-
-  // Reset hours for day comparisons
-  const dDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const nowDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-  const diffTime = dDay.getTime() - nowDay.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  // Both sides are calendar dates, so a stored time-of-day or DST cannot move the day.
+  const diffDays = daysBetweenCalendarDates(toCalendarDateKey(date), today);
 
   if (!t) {
     if (diffDays < 0) {
