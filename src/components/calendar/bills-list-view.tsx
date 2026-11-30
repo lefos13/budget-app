@@ -13,8 +13,14 @@ import {
 import { useApp, InvoiceItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatDate } from '@/lib/formatters';
-import { getMonthBounds } from '@/lib/month';
+import { formatCurrency } from '@/lib/formatters';
+import {
+  compareCalendarDates,
+  displayInvoiceStatus,
+  formatCalendarDate,
+  isCalendarDateInMonth,
+  toCalendarDateKey,
+} from '@/lib/calendar-date';
 import { ItemRow, RowPrimaryAction, IconButton } from '@/components/ui/item-row';
 
 export function BillsListView({
@@ -33,14 +39,9 @@ export function BillsListView({
 
   const filteredBills = useMemo(() => {
     if (!walletData) return [];
-    const { start, end } = getMonthBounds(selectedMonth);
-    const startMs = start.getTime();
-    const endMs = end.getTime();
+    const today = walletData.today;
 
-    let list = walletData.invoices.filter((i) => {
-      const dueMs = new Date(i.dueDate).getTime();
-      return dueMs >= startMs && dueMs <= endMs;
-    });
+    let list = walletData.invoices.filter((i) => isCalendarDateInMonth(i.dueDate, selectedMonth));
 
     // Filter by type
     if (typeFilter === 'BILL') {
@@ -51,7 +52,7 @@ export function BillsListView({
 
     // Filter by status
     if (statusFilter !== 'ALL') {
-      list = list.filter((i) => i.status === statusFilter);
+      list = list.filter((i) => displayInvoiceStatus(i, today) === statusFilter);
     }
 
     // Filter by search
@@ -66,13 +67,14 @@ export function BillsListView({
     }
 
     // Sort by dueDate
-    list.sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
+    list.sort((a, b) => compareCalendarDates(toCalendarDateKey(a.dueDate), toCalendarDateKey(b.dueDate)));
 
     return list;
   }, [walletData, selectedMonth, typeFilter, statusFilter, search]);
 
   if (!walletData) return null;
   const currency = walletData.wallet.currency;
+  const today = walletData.today;
 
   const handlePay = async (bill: InvoiceItem) => {
     try {
@@ -148,8 +150,9 @@ export function BillsListView({
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
           {filteredBills.map((inv) => {
             const isSub = inv.type === 'SUBSCRIPTION';
-            const isPaid = inv.status === 'PAID';
-            const isOverdue = inv.status === 'OVERDUE';
+            const invStatus = displayInvoiceStatus(inv, today);
+            const isPaid = invStatus === 'PAID';
+            const isOverdue = invStatus === 'OVERDUE';
             const isPaying = payingId === inv.id;
             const isDeleting = deletingId === inv.id;
 
@@ -200,7 +203,7 @@ export function BillsListView({
                 meta={
                   <>
                     <span>
-                      {t('bills.dueColon')} {formatDate(inv.dueDate, 'MMM d, yyyy', dateLocale)}
+                      {t('bills.dueColon')} {formatCalendarDate(inv.dueDate, 'MMM d, yyyy', dateLocale)}
                     </span>
                     {inv.invoiceNumber && <span className="font-mono">#{inv.invoiceNumber}</span>}
                   </>

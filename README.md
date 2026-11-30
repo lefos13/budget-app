@@ -46,7 +46,7 @@ Pushing to `main` runs `.github/workflows/deploy-production.yml`. All of it happ
 2. `next build` with `output: "standalone"` and `NEXT_PUBLIC_AUTH_MODE=normal`.
 3. Assemble the release: standalone server, `.next/static`, `public`, `prisma/` and `deploy/`, plus a pinned Prisma CLI in `migrator/`.
 4. Smoke test: boot the release in production mode and check that register/session work, and that `/api/users` and `x-user-id` access are rejected.
-5. Ship it to the droplet. `deploy/deploy-release.sh` backs up the database, runs `prisma migrate deploy`, swaps the `current` symlink, reloads PM2 (`budget-app`), and checks the health URL.
+5. Ship it to the droplet. `deploy/deploy-release.sh` backs up the database, runs `prisma migrate deploy`, normalises legacy domain dates to UTC midnight (`deploy/normalize-domain-dates.mjs`, idempotent, logs per-table counts), swaps the `current` symlink, reloads PM2 (`budget-app`), and checks the health URL.
 
 Production runs with mock auth disabled. When `NODE_ENV=production`, the server ignores `x-user-id`, never falls back to a default user, returns 404 for `/api/users`, and refuses to sign sessions without `AUTH_SECRET`.
 

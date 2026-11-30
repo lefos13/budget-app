@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { generateIcsCalendar } from '@/lib/ics-generator';
+import { todayCalendarDateKey } from '@/lib/calendar-date';
 
 /**
  * Read-only bills feed for calendar apps. They cannot send cookies, so access is a per-member
@@ -54,7 +55,7 @@ export async function GET(
       reminderDaysBefore: inv.reminderDaysBefore,
     }));
 
-    const icsContent = generateIcsCalendar(wallet.name, bills);
+    const icsContent = generateIcsCalendar(wallet.name, bills, todayCalendarDateKey());
 
     return new NextResponse(icsContent, {
       status: 200,

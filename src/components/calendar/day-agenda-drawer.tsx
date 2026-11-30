@@ -8,6 +8,8 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { toDateKey } from '@/lib/month';
+import { displayInvoiceStatus, toCalendarDateKey } from '@/lib/calendar-date';
+import { getBillsOnCalendarDate } from '@/lib/bill-alerts';
 import { Dialog } from '@/components/ui/dialog';
 import { ItemRow, RowPrimaryAction, IconButton } from '@/components/ui/item-row';
 
@@ -34,15 +36,11 @@ export function DayAgendaDrawer({
   const dateStr = toDateKey(selectedDate);
   const currency = walletData.wallet.currency;
 
-  // Filter bills due on this date (invoices matched with the UTC ISO slice of dueDate)
-  const billsOnDate = walletData.invoices.filter((inv) => {
-    return new Date(inv.dueDate).toISOString().slice(0, 10) === dateStr;
-  });
-
-  // Filter expenses on this date (expenses source = walletData.monthExpenses, matched with toDateKey)
-  const expensesOnDate = (walletData.monthExpenses || []).filter((exp) => {
-    return toDateKey(new Date(exp.date)) === dateStr;
-  });
+  const today = walletData.today;
+  const billsOnDate = getBillsOnCalendarDate(walletData.invoices, dateStr);
+  const expensesOnDate = (walletData.monthExpenses || []).filter(
+    (exp) => toCalendarDateKey(exp.date) === dateStr
+  );
 
   const totalBillsAmount = billsOnDate.reduce((sum, b) => sum + b.amount, 0);
   const totalExpensesAmount = expensesOnDate.reduce((sum, e) => sum + e.amount, 0);
@@ -123,8 +121,9 @@ export function DayAgendaDrawer({
             <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 divide-y divide-zinc-100 dark:divide-zinc-800/80 overflow-hidden">
               {billsOnDate.map((bill) => {
                 const isPaying = payingId === bill.id;
-                const isPaid = bill.status === 'PAID';
-                const isOverdue = bill.status === 'OVERDUE';
+                const billStatus = displayInvoiceStatus(bill, today);
+                const isPaid = billStatus === 'PAID';
+                const isOverdue = billStatus === 'OVERDUE';
 
                 return (
                   <ItemRow

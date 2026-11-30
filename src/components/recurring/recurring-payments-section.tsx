@@ -15,7 +15,8 @@ import {
 import { useApp, type InvoiceItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency } from '@/lib/formatters';
+import { displayInvoiceStatus, formatCalendarDate } from '@/lib/calendar-date';
 import { isRecurringInvoice, monthlyEquivalent, pickNextOccurrences } from '@/lib/recurrence';
 import { ItemRow, RowPrimaryAction, IconButton } from '@/components/ui/item-row';
 
@@ -28,6 +29,7 @@ export function RecurringPaymentsSection({ onAddSubscription }: { onAddSubscript
   if (!walletData) return null;
 
   const currency = walletData.wallet.currency;
+  const today = walletData.today;
 
   // Each payment rolls a recurring item forward into a new row: show one next occurrence per series.
   const recurring = pickNextOccurrences(walletData.invoices.filter(isRecurringInvoice));
@@ -92,8 +94,9 @@ export function RecurringPaymentsSection({ onAddSubscription }: { onAddSubscript
   const renderRow = (sub: InvoiceItem) => {
     const isPaying = payingId === sub.id;
     const isDeleting = deletingId === sub.id;
-    const isPaid = sub.status === 'PAID';
-    const isOverdue = sub.status === 'OVERDUE';
+    const subStatus = displayInvoiceStatus(sub, today);
+    const isPaid = subStatus === 'PAID';
+    const isOverdue = subStatus === 'OVERDUE';
     const isSub = sub.type === 'SUBSCRIPTION';
 
     return (
@@ -137,7 +140,7 @@ export function RecurringPaymentsSection({ onAddSubscription }: { onAddSubscript
             <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             <span>{t('bills.nextColon')} </span>
             <strong className="text-zinc-800 dark:text-zinc-200 font-semibold">
-              {formatDate(sub.dueDate, 'MMM d, yyyy', dateLocale)}
+              {formatCalendarDate(sub.dueDate, 'MMM d, yyyy', dateLocale)}
             </strong>
           </span>
         }

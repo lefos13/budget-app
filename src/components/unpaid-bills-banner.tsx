@@ -5,12 +5,9 @@ import { Clock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useApp, InvoiceItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
-import { formatCurrency, formatDate } from '@/lib/formatters';
-import {
-  getCurrentMonthKey,
-  compareMonthKeys,
-  formatMonthKey,
-} from '@/lib/month';
+import { formatCurrency } from '@/lib/formatters';
+import { formatCalendarDate, monthKeyOfCalendarDate, toCalendarDateKey } from '@/lib/calendar-date';
+import { compareMonthKeys } from '@/lib/month';
 import { getUnpaidForMonth, isInvoiceOverdue } from '@/lib/bill-alerts';
 import { interpolate } from '@/lib/i18n/translator';
 import { ItemRow, RowPrimaryAction } from '@/components/ui/item-row';
@@ -28,6 +25,7 @@ export function UnpaidBillsBanner({ alwaysRender = false }: { alwaysRender?: boo
   const currency = walletData.wallet?.currency || 'EUR';
   const isViewer = walletData.userRole === 'VIEWER';
 
+  const today = walletData.today;
   const { monthItems, carryOverItems, monthTotal, carryOverTotal } = getUnpaidForMonth(
     walletData.invoices,
     selectedMonth
@@ -37,24 +35,19 @@ export function UnpaidBillsBanner({ alwaysRender = false }: { alwaysRender?: boo
     return null;
   }
 
-  const earliestDue = carryOverItems.length > 0 ? new Date(carryOverItems[0].dueDate) : null;
-  const earliestMonthKey = earliestDue
-    ? formatMonthKey(earliestDue.getUTCFullYear(), earliestDue.getUTCMonth())
-    : null;
+  const earliestMonthKey =
+    carryOverItems.length > 0 ? monthKeyOfCalendarDate(carryOverItems[0].dueDate) : null;
 
   const displayedItems = showAll ? monthItems : monthItems.slice(0, 5);
-
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 
   const handlePay = async (bill: InvoiceItem) => {
     try {
       setPayingId(bill.id);
-      const isPastMonth = compareMonthKeys(selectedMonth, getCurrentMonthKey()) < 0;
+      const isPastMonth = compareMonthKeys(selectedMonth, today.slice(0, 7)) < 0;
 
       const payload = isPastMonth
         ? JSON.stringify({
-            paidDate: new Date(bill.dueDate).toISOString().slice(0, 10),
+            paidDate: toCalendarDateKey(bill.dueDate),
           })
         : undefined;
 
@@ -139,9 +132,7 @@ export function UnpaidBillsBanner({ alwaysRender = false }: { alwaysRender?: boo
         ) : (
           displayedItems.map((bill) => {
             const isPaying = payingId === bill.id;
-            const dueTime = new Date(bill.dueDate).getTime();
-            const isOverdue =
-              dueTime < startOfToday || isInvoiceOverdue(bill.dueDate) || bill.status === 'OVERDUE';
+            const isOverdue = isInvoiceOverdue(bill.dueDate, today);
 
             return (
               <ItemRow
@@ -173,7 +164,7 @@ export function UnpaidBillsBanner({ alwaysRender = false }: { alwaysRender?: boo
                     )}
                   </>
                 }
-                meta={<span className="font-medium">{formatDate(bill.dueDate, 'MMM d', dateLocale)}</span>}
+                meta={<span className="font-medium">{formatCalendarDate(bill.dueDate, 'MMM d', dateLocale)}</span>}
                 status={
                   isOverdue ? (
                     <span className="text-chip font-bold px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-900/60">

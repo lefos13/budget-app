@@ -1,29 +1,32 @@
+import {
+  addDaysToCalendarDateKey,
+  calendarDateKeyFromParts,
+  calendarDateKeyToUtcDate,
+  calendarDateParts,
+  compareCalendarDates,
+  daysInCalendarMonth,
+  toCalendarDateKey,
+} from './calendar-date';
+
 /**
- * Recurrence utilities for Aura Budget invoices and bills.
- * Pure date calculations operating strictly in UTC to remain independent of process timezone.
+ * Recurrence utilities for Aura Budget upcoming payments.
+ * Domain dates are calendar dates stored at UTC midnight; every result is normalised back to that
+ * form, so a roll-forward never carries a legacy time-of-day into a new row.
  */
 
-export function addRecurrenceInterval(date: Date, interval: string): Date | null {
-  if (!date || !(date instanceof Date) || isNaN(date.getTime())) {
+export function addRecurrenceInterval(date: Date | string, interval: string): Date | null {
+  if (!date || (typeof date !== 'string' && !(date instanceof Date))) {
     return null;
   }
-
   if (typeof interval !== 'string') {
     return null;
   }
 
   const normalized = interval.trim().toUpperCase();
-
-  const year = date.getUTCFullYear();
-  const month = date.getUTCMonth();
-  const day = date.getUTCDate();
-  const hours = date.getUTCHours();
-  const minutes = date.getUTCMinutes();
-  const seconds = date.getUTCSeconds();
-  const ms = date.getUTCMilliseconds();
+  const { year, monthIndex, day } = calendarDateParts(date);
 
   if (normalized === 'WEEKLY') {
-    return new Date(Date.UTC(year, month, day + 7, hours, minutes, seconds, ms));
+    return calendarDateKeyToUtcDate(addDaysToCalendarDateKey(toCalendarDateKey(date), 7));
   }
 
   let monthsToAdd: number;
@@ -37,15 +40,14 @@ export function addRecurrenceInterval(date: Date, interval: string): Date | null
     return null;
   }
 
-  const totalMonth = month + monthsToAdd;
+  const totalMonth = monthIndex + monthsToAdd;
   const targetYear = year + Math.floor(totalMonth / 12);
   const targetMonth = ((totalMonth % 12) + 12) % 12;
-
-  // Day 0 of the following month in UTC yields the last day of targetMonth
-  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  // Day 0 of the following month yields the last day of the target month.
+  const daysInTargetMonth = daysInCalendarMonth(targetYear, targetMonth);
   const targetDay = Math.min(day, daysInTargetMonth);
 
-  return new Date(Date.UTC(targetYear, targetMonth, targetDay, hours, minutes, seconds, ms));
+  return calendarDateKeyToUtcDate(calendarDateKeyFromParts(targetYear, targetMonth, targetDay));
 }
 
 export interface RecurringOccurrence {
@@ -76,6 +78,11 @@ export function monthlyEquivalent(amount: number, interval: string | null | unde
   }
 }
 
+/** Calendar-date ordering of an occurrence; a legacy time-of-day cannot move it across a day. */
+function dueKey(inv: Pick<RecurringOccurrence, 'dueDate'>): string {
+  return toCalendarDateKey(inv.dueDate);
+}
+
 /** Groups rows by `seriesId`; each series' rows are sorted by due date ascending. */
 function groupSeries<T extends RecurringOccurrence>(invoices: T[]): T[][] {
   const series = new Map<string, T[]>();
@@ -85,12 +92,8 @@ function groupSeries<T extends RecurringOccurrence>(invoices: T[]): T[][] {
     else series.set(inv.seriesId, [inv]);
   }
   const groups = [...series.values()];
-  for (const rows of groups) rows.sort((a, b) => dueMs(a) - dueMs(b));
+  for (const rows of groups) rows.sort((a, b) => compareCalendarDates(dueKey(a), dueKey(b)));
   return groups;
-}
-
-function dueMs(inv: Pick<RecurringOccurrence, 'dueDate'>): number {
-  return new Date(inv.dueDate).getTime();
 }
 
 /** Earliest unpaid row of a date-sorted, non-empty series, else its latest row. */
@@ -105,22 +108,29 @@ function pickNextFromSeries<T extends RecurringOccurrence>(rows: T[]): T {
 export function pickNextOccurrences<T extends RecurringOccurrence>(invoices: T[]): T[] {
   return groupSeries(invoices)
     .map(pickNextFromSeries)
-    .sort((a, b) => dueMs(a) - dueMs(b));
+    .sort((a, b) => compareCalendarDates(dueKey(a), dueKey(b)));
 }
 
 /**
  * Paying a recurring invoice rolls it forward into a new row, so one series (shared `seriesId`) is stored as
- * many rows. Collapses each series to the single occurrence relevant for the [monthStart, monthEnd] window:
- * the earliest unpaid occurrence due in the window, else the last one due in the window, else the earliest
- * unpaid occurrence overall, else the latest occurrence. Result is ordered by due date.
+ * many rows. Collapses each series to the single occurrence relevant for the month window: the earliest unpaid
+ * occurrence due in the window, else the last one due in the window, else the earliest unpaid occurrence
+ * overall, else the latest occurrence. Result is ordered by due date.
  */
-export function pickSeriesOccurrences<T extends RecurringOccurrence>(invoices: T[], monthStart: Date, monthEnd: Date): T[] {
-  const startMs = monthStart.getTime();
-  const endMs = monthEnd.getTime();
+export function pickSeriesOccurrences<T extends RecurringOccurrence>(
+  invoices: T[],
+  monthStart: Date | string,
+  monthEnd: Date | string
+): T[] {
+  const startKey = toCalendarDateKey(monthStart);
+  const endKey = toCalendarDateKey(monthEnd);
   return groupSeries(invoices)
     .map((rows) => {
-      const inMonth = rows.filter((r) => dueMs(r) >= startMs && dueMs(r) <= endMs);
+      const inMonth = rows.filter((r) => {
+        const key = dueKey(r);
+        return compareCalendarDates(key, startKey) >= 0 && compareCalendarDates(key, endKey) <= 0;
+      });
       return pickNextFromSeries(inMonth.length > 0 ? inMonth : rows);
     })
-    .sort((a, b) => dueMs(a) - dueMs(b));
+    .sort((a, b) => compareCalendarDates(dueKey(a), dueKey(b)));
 }

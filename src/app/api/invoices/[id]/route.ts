@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import {
+  displayInvoiceStatus,
+  parseCalendarDateInput,
+  toCalendarDateKey,
+} from '@/lib/calendar-date';
 
 export async function PATCH(
   req: NextRequest,
@@ -74,16 +79,17 @@ export async function PATCH(
       }
     }
 
-    // Validate dueDate
+    // Validate dueDate: it is a calendar date, stored at UTC midnight
     let parsedDueDate: Date | undefined;
     if (dueDate !== undefined) {
       if (typeof dueDate !== 'string' && !(dueDate instanceof Date)) {
         return NextResponse.json({ error: 'Invalid due date' }, { status: 400 });
       }
-      parsedDueDate = new Date(dueDate);
-      if (isNaN(parsedDueDate.getTime())) {
+      const parsed = parseCalendarDateInput(dueDate instanceof Date ? dueDate.toISOString() : dueDate);
+      if (!parsed) {
         return NextResponse.json({ error: 'Invalid due date' }, { status: 400 });
       }
+      parsedDueDate = parsed;
     }
 
     // Validate type
@@ -193,7 +199,9 @@ export async function PATCH(
       finalStatus = 'PAID';
       if (invoice.type !== 'SUBSCRIPTION') {
         const isAmountChanged = numAmount !== undefined && Math.abs(numAmount - invoice.amount) > 0.0001;
-        const isDueDateChanged = parsedDueDate !== undefined && parsedDueDate.getTime() !== invoice.dueDate.getTime();
+        const isDueDateChanged =
+          parsedDueDate !== undefined &&
+          toCalendarDateKey(parsedDueDate) !== toCalendarDateKey(invoice.dueDate);
         const isTypeChanged = upperType !== undefined && upperType !== invoice.type;
 
         if (isAmountChanged || isDueDateChanged || isTypeChanged) {
@@ -206,9 +214,7 @@ export async function PATCH(
         }
       }
     } else {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      finalStatus = targetDueDate < today ? 'OVERDUE' : 'PENDING';
+      finalStatus = displayInvoiceStatus({ dueDate: targetDueDate, status: 'PENDING' });
     }
 
     const finalTitle = title !== undefined ? (title as string).trim() : invoice.title;

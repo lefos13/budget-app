@@ -6,7 +6,8 @@ import { CreditCard, ChevronRight, Plus, Trash2, Pencil } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency } from '@/lib/formatters';
+import { formatCalendarDate } from '@/lib/calendar-date';
 import { FromSavingsBadge } from '@/components/savings/from-savings-badge';
 import { ItemRow, IconButton } from '@/components/ui/item-row';
 import { CardHeader } from '@/components/ui/card-header';
@@ -102,7 +103,7 @@ export function RecentExpensesCard() {
                   meta={
                     <>
                       <span>
-                        {formatDate(exp.date, 'MMM d', dateLocale)} · {exp.user?.name.split(' ')[0]}
+                        {formatCalendarDate(exp.date, 'MMM d', dateLocale)} · {exp.user?.name.split(' ')[0]}
                       </span>
                       {exp.category && (
                         <span

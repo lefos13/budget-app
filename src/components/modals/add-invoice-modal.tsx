@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { toDateKey } from '@/lib/month';
+import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date';
 
 export function AddInvoiceModal({ initialDate }: { initialDate?: string }) {
   const { isAddInvoiceOpen } = useApp();
@@ -43,9 +43,9 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
   const [amount, setAmount] = useState(() => (editingInvoice ? String(editingInvoice.amount) : ''));
   const [dueDate, setDueDate] = useState(() => {
     if (editingInvoice) {
-      return new Date(editingInvoice.dueDate).toISOString().slice(0, 10);
+      return toCalendarDateKey(editingInvoice.dueDate);
     }
-    return modalInitialDate || initialDate || toDateKey(new Date());
+    return modalInitialDate || initialDate || userTodayCalendarDateKey();
   });
   const [categoryId, setCategoryId] = useState(() => editingInvoice?.categoryId ?? '');
   const [invoiceNumber, setInvoiceNumber] = useState(() => editingInvoice?.invoiceNumber ?? '');
@@ -83,7 +83,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
             title: title.trim(),
             amount: parseFloat(amount),
             type,
-            dueDate: new Date(dueDate).toISOString(),
+            dueDate: toCalendarDateKey(dueDate),
             categoryId: categoryId || null,
             invoiceNumber: invoiceNumber.trim() || null,
             notes: notes.trim() || null,
@@ -113,7 +113,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
             title: title.trim(),
             amount: parseFloat(amount),
             type,
-            dueDate: new Date(dueDate).toISOString(),
+            dueDate: toCalendarDateKey(dueDate),
             categoryId: categoryId || null,
             invoiceNumber: invoiceNumber.trim() || null,
             notes: notes.trim() || null,

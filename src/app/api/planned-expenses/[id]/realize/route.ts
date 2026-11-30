@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
-import { toDateKey } from '@/lib/month';
+import { parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
 import {
   closeBucketIfEmpty,
   getBucketBalance,
@@ -98,26 +98,14 @@ export async function POST(
         return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
       }
       const trimmedDate = body.date.trim();
-      if (!trimmedDate) {
+      const parsedDate = trimmedDate ? parseCalendarDateInput(trimmedDate) : null;
+      if (!parsedDate) {
         return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
       }
-      const parsedDate = new Date(trimmedDate);
-      if (isNaN(parsedDate.getTime())) {
-        return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
-      }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
-        const [y, m, d] = trimmedDate.split('-').map(Number);
-        if (
-          parsedDate.getUTCFullYear() !== y ||
-          parsedDate.getUTCMonth() + 1 !== m ||
-          parsedDate.getUTCDate() !== d
-        ) {
-          return NextResponse.json({ error: 'Invalid date' }, { status: 400 });
-        }
-      }
+      // Expenses are calendar dates: store UTC midnight of the day the user picked.
       expenseDate = parsedDate;
     } else {
-      expenseDate = new Date(toDateKey(new Date()));
+      expenseDate = toCalendarDate(new Date());
     }
 
     const disposition = parseDisposition(body.disposition);

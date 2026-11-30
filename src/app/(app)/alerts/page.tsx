@@ -51,7 +51,7 @@ export default function AlertsPage() {
     );
   }
 
-  const alertSummary = getAlertSummary(walletData.invoices, selectedMonth);
+  const alertSummary = getAlertSummary(walletData.invoices, selectedMonth, walletData.today);
   const { distinctCount, hasOverdue } = alertSummary;
 
   return (

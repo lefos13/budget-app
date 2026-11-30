@@ -2,7 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { addRecurrenceInterval } from '@/lib/recurrence';
-import { getMonthBounds, getMonthKey } from '@/lib/month';
+import {
+  calendarDateKeyToUtcDate,
+  compareCalendarDates,
+  displayInvoiceStatus,
+  monthCalendarDateBounds,
+  monthKeyOfCalendarDate,
+  parseCalendarDateInput,
+  toCalendarDate,
+  toCalendarDateKey,
+  todayCalendarDateKey,
+} from '@/lib/calendar-date';
 
 function parsePaidDate(value: unknown): { date?: Date; error?: string } {
   if (value === undefined) {
@@ -11,20 +21,11 @@ function parsePaidDate(value: unknown): { date?: Date; error?: string } {
   if (typeof value !== 'string') {
     return { error: 'paidDate must be a string' };
   }
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return { error: 'paidDate must be in YYYY-MM-DD format' };
   }
-  const y = Number(match[1]);
-  const m = Number(match[2]);
-  const d = Number(match[3]);
-  const parsed = new Date(value);
-  if (
-    isNaN(parsed.getTime()) ||
-    parsed.getUTCFullYear() !== y ||
-    parsed.getUTCMonth() + 1 !== m ||
-    parsed.getUTCDate() !== d
-  ) {
+  const parsed = parseCalendarDateInput(value);
+  if (!parsed) {
     return { error: 'paidDate must be a valid calendar date' };
   }
   return { date: parsed };
@@ -138,8 +139,12 @@ export async function POST(
           if (!existingExpense) {
             // A bill is budgeted in the month it is due. Paying it early (before that month starts) must still
             // charge the due month, otherwise it leaves that month's commitments without landing in its spending.
-            const { start: dueMonthStart } = getMonthBounds(getMonthKey(new Date(invoice.dueDate)));
-            const expenseDate = effectivePaidAt < dueMonthStart ? dueMonthStart : effectivePaidAt;
+            const dueMonthStartKey = monthCalendarDateBounds(monthKeyOfCalendarDate(invoice.dueDate)).start;
+            const paidAtKey = toCalendarDateKey(effectivePaidAt);
+            const expenseDate =
+              compareCalendarDates(paidAtKey, dueMonthStartKey) < 0
+                ? calendarDateKeyToUtcDate(dueMonthStartKey)!
+                : toCalendarDate(effectivePaidAt);
 
             await tx.expense.create({
               data: {
@@ -174,16 +179,18 @@ export async function POST(
 
           if (nextDueDate) {
             // Same series, or a manually created look-alike (same type + title) that then joins the series.
-            const existingNext = await tx.invoiceBill.findFirst({
+            // Rows are matched by calendar date, so a legacy local-midnight row is recognised too.
+            const candidates = await tx.invoiceBill.findMany({
               where: {
                 walletId: updatedInvoice.walletId,
-                dueDate: nextDueDate,
                 OR: [
                   { seriesId: updatedInvoice.seriesId },
                   { title: updatedInvoice.title, type: updatedInvoice.type },
                 ],
               },
             });
+            const nextKey = toCalendarDateKey(nextDueDate);
+            const existingNext = candidates.find((row) => toCalendarDateKey(row.dueDate) === nextKey);
 
             if (existingNext && existingNext.seriesId !== updatedInvoice.seriesId) {
               await tx.invoiceBill.update({
@@ -193,9 +200,7 @@ export async function POST(
             }
 
             if (!existingNext) {
-              const now = new Date();
-              const startOfTodayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-              const nextStatus = nextDueDate < startOfTodayLocal ? 'OVERDUE' : 'PENDING';
+              const nextStatus = displayInvoiceStatus({ dueDate: nextDueDate, status: 'PENDING' }, todayCalendarDateKey());
 
               await tx.invoiceBill.create({
                 data: {

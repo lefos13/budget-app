@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { isValidMonthKey } from '@/lib/month';
+import { displayInvoiceStatus, parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
 import { round2, SAVINGS_TX_TYPES } from '@/lib/savings';
 import {
   getBucketBalance,
@@ -131,8 +132,9 @@ export async function POST(
           if (isNaN(amount) || !isFinite(amount)) continue;
 
           if (!inv.dueDate) continue;
-          const dueDate = new Date(inv.dueDate);
-          if (isNaN(dueDate.getTime())) continue;
+          // Imported domain dates are calendar dates: normalise to UTC midnight of their Athens day.
+          const dueDate = parseCalendarDateInput(String(inv.dueDate));
+          if (!dueDate) continue;
 
           const rawCategoryName =
             typeof inv.categoryName === 'string'
@@ -154,22 +156,21 @@ export async function POST(
             if (upper === 'PAID' || upper === 'PENDING' || upper === 'OVERDUE') {
               status = upper;
             } else {
-              status = inv.paidAt ? 'PAID' : (dueDate < new Date() ? 'OVERDUE' : 'PENDING');
+              status = inv.paidAt ? 'PAID' : displayInvoiceStatus({ dueDate, status: 'PENDING' });
             }
           } else if (inv.paidAt) {
             status = 'PAID';
           } else {
-            status = dueDate < new Date() ? 'OVERDUE' : 'PENDING';
+            status = displayInvoiceStatus({ dueDate, status: 'PENDING' });
           }
 
           let paidAt: Date | null = null;
           let paidByUserId: string | null = null;
           if (status === 'PAID') {
             if (inv.paidAt) {
-              const pDate = new Date(inv.paidAt);
-              paidAt = !isNaN(pDate.getTime()) ? pDate : new Date();
+              paidAt = parseCalendarDateInput(String(inv.paidAt)) ?? toCalendarDate(new Date());
             } else {
-              paidAt = new Date();
+              paidAt = toCalendarDate(new Date());
             }
 
             if (inv.paidBy && typeof inv.paidBy === 'object' && typeof inv.paidBy.email === 'string') {
@@ -264,12 +265,9 @@ export async function POST(
                 : NaN;
           if (isNaN(amount) || !isFinite(amount)) continue;
 
-          let date = new Date();
+          let date = toCalendarDate(new Date());
           if (exp.date) {
-            const parsedDate = new Date(exp.date);
-            if (!isNaN(parsedDate.getTime())) {
-              date = parsedDate;
-            }
+            date = parseCalendarDateInput(String(exp.date)) ?? date;
           }
 
           const rawCategoryName =
@@ -369,8 +367,8 @@ export async function POST(
           if (isNaN(numAmount) || !isFinite(numAmount) || numAmount <= 0) continue;
 
           if (!entry.expectedDate) continue;
-          const parsedExpectedDate = new Date(entry.expectedDate);
-          if (isNaN(parsedExpectedDate.getTime())) continue;
+          const parsedExpectedDate = parseCalendarDateInput(String(entry.expectedDate));
+          if (!parsedExpectedDate) continue;
 
           const rawCategoryName =
             typeof entry.category === 'string'

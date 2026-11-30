@@ -375,7 +375,11 @@ async function main() {
     const expEarly = await prisma.expense.findFirst({ where: { invoiceId: invEarly.id } });
     assert.ok(expEarly, 'Expense must exist for early-paid bill');
     createdExpenseIds.push(expEarly.id);
-    assert.equal(expEarly.date.getTime(), new Date(2027, 2, 1).getTime(), `Expense.date must be start of due month, got ${expEarly.date}`);
+    assert.equal(
+      expEarly.date.toISOString(),
+      '2027-03-01T00:00:00.000Z',
+      `Expense.date must be UTC midnight of the due month start, got ${expEarly.date}`
+    );
 
     const febAfter = await monthSpent('2027-02');
     const marAfter = await monthSpent('2027-03');

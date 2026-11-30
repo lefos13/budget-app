@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { isValidMonthKey, getCurrentMonthKey, addMonthsToKey } from '@/lib/month';
+import { displayInvoiceStatus, userTodayCalendarDateKey, type CalendarDate } from '@/lib/calendar-date';
 import { MonthProjection } from '@/lib/month-projection';
 import { useTranslation } from '@/context/LanguageContext';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
@@ -83,6 +84,8 @@ export interface InvoiceItem {
   type?: 'BILL' | 'SUBSCRIPTION' | string;
   dueDate: string;
   status: 'PENDING' | 'PAID' | 'OVERDUE';
+  /** Derived from the shared date rule; never read from the stored status. */
+  overdue?: boolean;
   isRecurring: boolean;
   recurrenceInterval: string;
   reminderDaysBefore: number;
@@ -142,6 +145,8 @@ export interface WalletDetailData {
   categories: CategoryWithSpent[];
   recentExpenses: ExpenseItem[];
   invoices: InvoiceItem[];
+  /** Today's calendar date in the user's timezone; every overdue/due-soon decision uses it. */
+  today: CalendarDate;
 }
 
 export type AuthMode = 'mock' | 'normal';
@@ -562,15 +567,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const requestId = ++walletRequestCounterRef.current;
     try {
       setIsLoading(true);
-      const res = await fetch(`/api/wallets/${activeWalletId}?month=${selectedMonth}`, {
-        headers: getHeaders(),
-        credentials: 'include',
-      });
+      // The client owns "today": the user's calendar date, never the server clock.
+      const clientToday = userTodayCalendarDateKey();
+      const res = await fetch(
+        `/api/wallets/${activeWalletId}?month=${encodeURIComponent(selectedMonth)}&today=${clientToday}`,
+        {
+          headers: getHeaders(),
+          credentials: 'include',
+        }
+      );
       if (requestId !== walletRequestCounterRef.current) return;
       if (res.ok) {
         const data = await res.json();
         if (requestId !== walletRequestCounterRef.current) return;
-        setWalletData(data);
+        const today: CalendarDate = data.today ?? clientToday;
+        // One derived status per bill, so every screen reads the same overdue state.
+        const invoices = (data.invoices ?? []).map((inv: InvoiceItem) => {
+          const status = displayInvoiceStatus(inv, today);
+          return { ...inv, status, overdue: status === 'OVERDUE' };
+        });
+        setWalletData({ ...data, today, invoices });
       }
       setIsLoading(false);
     } catch (err) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { canLinkToSavings } from '@/lib/savings';
+import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { isValidMonthKey } from '@/lib/month';
 import { closeBucketIfEmpty, parseDisposition, savingsErrorResponse } from '@/lib/savings-server';
 
@@ -109,11 +110,9 @@ export async function PATCH(
       }
 
       parsedExpectedDate =
-        typeof expectedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(expectedDate.trim())
-          ? new Date(`${expectedDate.trim()}T00:00:00.000Z`)
-          : new Date(expectedDate);
+        parseCalendarDateInput(expectedDate instanceof Date ? expectedDate.toISOString() : expectedDate) ?? undefined;
 
-      if (isNaN(parsedExpectedDate.getTime())) {
+      if (!parsedExpectedDate) {
         return NextResponse.json({ error: 'Invalid expected date' }, { status: 400 });
       }
     }

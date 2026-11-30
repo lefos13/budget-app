@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 : <<'COMMENT'
 Activates an already-extracted release on the droplet. CI builds everything (Next standalone
-server, static assets, a pinned Prisma CLI for migrations), so the host only backs up the
-SQLite file, applies migrations, swaps the `current` symlink and reloads PM2.
+server, static assets, a pinned Prisma CLI for migrations, the plain-Node domain-date
+normaliser), so the host only backs up the SQLite file, applies migrations, normalises legacy
+domain dates, swaps the `current` symlink and reloads PM2.
 
 Layout under APP_ROOT (default /root/budget-app):
   releases/<id>/           one directory per deploy, newest KEEP_RELEASES kept
@@ -33,8 +34,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
 fi
 set -a
 if [[ -f "$SHARED_ENV_FILE" ]]; then
+  # shellcheck source=/dev/null
   . "$SHARED_ENV_FILE"
 fi
+# shellcheck source=/dev/null
 . "$ENV_FILE"
 set +a
 
@@ -115,11 +118,18 @@ if [[ -f "$DB_FILE" ]]; then
   BACKUP="$APP_ROOT/shared/backups/$(basename "$DB_FILE" .db)-$(date -u +%Y%m%dT%H%M%SZ).db"
   cp -p "$DB_FILE" "$BACKUP"
   echo "Backed up database to $BACKUP"
+  # shellcheck disable=SC2012 # backup names are ours: <db>-<UTC timestamp>.db
   ls -1t "$APP_ROOT/shared/backups/"*.db | tail -n +"$((KEEP_BACKUPS + 1))" | xargs -r rm -f
 fi
 
 # Schema migrations are strictly additive; applied before swapping symlink and reloading PM2.
 nice -n 10 "$RELEASE_DIR/migrator/node_modules/.bin/prisma" migrate deploy --schema "$RELEASE_DIR/prisma/schema.prisma"
+
+# Domain dates are calendar dates stored at UTC midnight. Rewrite any legacy local-midnight row to
+# its Europe/Athens day (idempotent, logs per-table counts). Runs after the schema is current and
+# before the swap, so a failure aborts the deploy with the old release still live.
+NODE_ENV=production node "$RELEASE_DIR/deploy/normalize-domain-dates.mjs"
+
 # The app runs as `apps` (see ecosystem.config.cjs); keep the database it writes owned by that user,
 # including a file migrate just created on a first deploy.
 chown -R apps:apps "$(dirname "$DB_FILE")"
@@ -146,6 +156,7 @@ for attempt in $(seq 1 20); do
 done
 
 CURRENT_TARGET="$(readlink -f "$APP_ROOT/current")"
+# shellcheck disable=SC2012 # release dirs are ours: <UTC timestamp>-<sha>/
 for old in $(ls -1dt "$APP_ROOT/releases/"*/ | tail -n +"$((KEEP_RELEASES + 1))"); do
   if [[ "$(readlink -f "$old")" != "$CURRENT_TARGET" ]]; then
     nice -n 19 ionice -c 3 rm -rf "$old"

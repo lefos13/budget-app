@@ -123,7 +123,7 @@ export function Sidebar() {
 
   const activeWallet = wallets.find((w) => w.id === activeWalletId);
   const remainingBudget = walletData?.metrics?.remainingBudget ?? activeWallet?.monthlyBudget ?? 0;
-  const alertBadge = getAlertBadgeInfo(walletData?.invoices ?? [], selectedMonth);
+  const alertBadge = getAlertBadgeInfo(walletData?.invoices ?? [], selectedMonth, walletData?.today);
 
   const formattedMonth = formatSelectedMonthShort(selectedMonth, language);
 

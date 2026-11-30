@@ -7,8 +7,8 @@ import confetti from 'canvas-confetti';
 import { useApp, InvoiceItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatRelativeDueDate, formatDate } from '@/lib/formatters';
-import { getMonthBounds } from '@/lib/month';
+import { formatCurrency, formatRelativeDueDate } from '@/lib/formatters';
+import { formatCalendarDate, isCalendarDateInMonth } from '@/lib/calendar-date';
 import { ItemRow, RowPrimaryAction, IconButton } from '@/components/ui/item-row';
 import { CardHeader } from '@/components/ui/card-header';
 
@@ -21,11 +21,8 @@ export function UpcomingBillsCard() {
   if (!walletData || !walletData.invoices) return null;
 
   const currency = walletData.wallet.currency;
-  const { start: monthStart, end: monthEnd } = getMonthBounds(selectedMonth);
-  const monthInvoices = walletData.invoices.filter((i) => {
-    const due = new Date(i.dueDate);
-    return due >= monthStart && due <= monthEnd;
-  });
+  const today = walletData.today;
+  const monthInvoices = walletData.invoices.filter((i) => isCalendarDateInMonth(i.dueDate, selectedMonth));
   const pendingInvoices = monthInvoices.filter((i) => i.status !== 'PAID');
   const paidInvoices = monthInvoices.filter((i) => i.status === 'PAID');
 
@@ -130,7 +127,7 @@ export function UpcomingBillsCard() {
             </div>
           ) : (
             displayedInvoices.slice(0, 5).map((bill) => {
-              const { text: dueText, isOverdue } = formatRelativeDueDate(bill.dueDate, t);
+              const { text: dueText, isOverdue } = formatRelativeDueDate(bill.dueDate, t, today);
               const isPaying = payingId === bill.id;
               const isPaid = bill.status === 'PAID';
 
@@ -150,7 +147,7 @@ export function UpcomingBillsCard() {
                   }
                   meta={
                     <>
-                      <span>{formatDate(bill.dueDate, 'MMM d', dateLocale)}</span>
+                      <span>{formatCalendarDate(bill.dueDate, 'MMM d', dateLocale)}</span>
                       {bill.invoiceNumber && <span className="font-mono">#{bill.invoiceNumber}</span>}
                     </>
                   }

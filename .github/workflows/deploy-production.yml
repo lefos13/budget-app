@@ -100,6 +100,8 @@ jobs:
           export DATABASE_URL="file:$RUNNER_TEMP/smoke.db" NODE_ENV=production PORT=3299 HOSTNAME=127.0.0.1
           export AUTH_SECRET="$(openssl rand -hex 32)"
           "$REL/migrator/node_modules/.bin/prisma" migrate deploy --schema "$REL/prisma/schema.prisma"
+          # The same deploy step runs on the droplet: plain Node, release @prisma/client, per-table counts.
+          (cd "$REL" && node deploy/normalize-domain-dates.mjs)
           (cd "$REL" && node server.js > "$RUNNER_TEMP/smoke.log" 2>&1 &)
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:3299/login && break; sleep 1; done
           B=http://127.0.0.1:3299
