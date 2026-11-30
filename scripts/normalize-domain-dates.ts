@@ -1,10 +1,9 @@
 import { PrismaClient } from '@prisma/client';
-import { normalizeDomainDates } from '../src/lib/normalize-domain-dates';
+import { normalizeDomainDates } from '../deploy/normalize-domain-dates.mjs';
 
 /*
- * Deploy step: normalise legacy local-midnight domain dates to UTC midnight of their Europe/Athens
- * calendar date. Idempotent; run after the pre-deploy database backup. Exits non-zero on failure so
- * a deploy can stop rather than run on mixed date rules.
+ * Local twin of the deploy step: the same implementation the release runs as plain Node
+ * (deploy/normalize-domain-dates.mjs). Idempotent; run after a database backup when needed.
  */
 async function main() {
   const prisma = new PrismaClient();

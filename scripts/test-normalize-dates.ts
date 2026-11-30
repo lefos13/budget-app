@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
-import { normalizeDomainDates } from '../src/lib/normalize-domain-dates';
+import { normalizeDomainDates } from '../deploy/normalize-domain-dates.mjs';
 import { toCalendarDate } from '../src/lib/calendar-date';
 
 /*
