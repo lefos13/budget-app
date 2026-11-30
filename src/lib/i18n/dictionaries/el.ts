@@ -78,6 +78,7 @@ export const el: Dictionary = {
     noWalletDesc: 'Δημιουργήστε ή επιλέξτε ένα πορτοφόλι για διαχείριση μελών, δικαιωμάτων και προϋπολογισμών.',
     exportFailed: 'Αποτυχία εξαγωγής δεδομένων πορτοφολιού',
     remainingLeft: '{amount} υπόλοιπο',
+    freeToSpendLeft: '{amount} μπορείτε να ξοδέψετε ακόμα',
     activeWalletTooltip: 'Ενεργό πορτοφόλι: {name}',
     createdToast: 'Δημιουργήθηκε το πορτοφόλι "{name}"!',
     newWalletSubtitle: 'Παρακολουθήστε ξεχωριστά κοινά ή προσωπικά οικονομικά',
@@ -702,6 +703,7 @@ export const el: Dictionary = {
     exceededLimit: '{count} υπέρβαση ορίου',
     nearLimit: '{count} κοντά στο όριο',
     allOnTrack: 'Όλοι οι φάκελοι εντός στόχου',
+    stillDue: '{amount} ακόμη να πληρωθούν',
     noLimitBadge: 'Χωρίς Όριο',
     ofLimit: 'από {amount}',
     flexible: 'Ευέλικτο',
@@ -930,11 +932,10 @@ export const el: Dictionary = {
     dueTomorrow: 'Λήγει αύριο',
     dueInDays: 'Λήγει σε {count} ημέρες',
   },
-  pacing: {
-    exceeded: 'Υπέρβαση προϋπολογισμού',
-    overPace: 'Έξοδα ταχύτερα από το αναμενόμενο',
-    underPace: 'Κάτω από τον ρυθμό προϋπολογισμού',
-    healthy: 'Φυσιολογικός ρυθμός',
+  pace: {
+    onPace: 'Σε καλό ρυθμό',
+    ahead: 'Λίγο πιο γρήγορα από το κανονικό',
+    over: 'Ξεπεράσατε τον προϋπολογισμό',
   },
   roles: {
     OWNER: 'Ιδιοκτήτης',

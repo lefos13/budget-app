@@ -7,7 +7,6 @@ import {
 import {
   formatDate,
   formatRelativeDueDate,
-  calculateBudgetPacing,
   elLocale,
   enUS,
 } from '../src/lib/formatters';
@@ -214,42 +213,19 @@ function run() {
     assert.ok(defaultFormatted.includes('September'), 'Default locale should remain English');
     console.log('✓ Test 13: formatDate correctly supports elLocale and contains "Σεπτεμβρίου"');
 
-    // 14. calculateBudgetPacing statusKey field and values
-    const pExceeded = calculateBudgetPacing(1000, 1100, new Date(2026, 8, 15));
-    assert.equal(pExceeded.statusKey, 'exceeded');
-    assert.equal(pExceeded.statusText, 'Budget exceeded');
-
-    const pOver = calculateBudgetPacing(1000, 800, new Date(2026, 8, 5));
-    assert.equal(pOver.statusKey, 'overPace');
-    assert.equal(pOver.statusText, 'Spending faster than expected');
-
-    const pUnder = calculateBudgetPacing(1000, 50, new Date(2026, 8, 25));
-    assert.equal(pUnder.statusKey, 'underPace');
-    assert.equal(pUnder.statusText, 'Under budget pace');
-
-    const pHealthy = calculateBudgetPacing(1000, 500, new Date(2026, 8, 15));
-    assert.equal(pHealthy.statusKey, 'healthy');
-    assert.equal(pHealthy.statusText, 'Pacing healthy');
-
-    // Money still due is held back from the daily amount but does not change the pace
-    const pCommitted = calculateBudgetPacing(3040, 1112.9, new Date(2026, 9, 7), 953.9);
-    assert.equal(pCommitted.percentageSpent, calculateBudgetPacing(3040, 1112.9, new Date(2026, 9, 7)).percentageSpent);
-    assert.equal(Math.round(pCommitted.dailyBudgetRemaining * 100) / 100, 40.55); // 973.20 / 24 days left
-    console.log('✓ Test 14: calculateBudgetPacing returns correct statusKey and statusText values');
-
-    // 15. createTranslator handles dictionary path navigation and fallback
+    // 14. createTranslator handles dictionary path navigation and fallback
     const customTranslator = createTranslator(en);
     assert.equal(customTranslator('brand.name'), 'Aura');
     assert.equal(customTranslator('missing.key', 'Fallback'), 'Fallback');
-    console.log('✓ Test 15: createTranslator navigates nested paths and handles fallbacks');
+    console.log('✓ Test 14: createTranslator navigates nested paths and handles fallbacks');
 
-    // 16. fallbackTranslationContext outside provider
+    // 15. fallbackTranslationContext outside provider
     assert.equal(fallbackTranslationContext.language, 'en');
     assert.equal(fallbackTranslationContext.dateLocale.code, 'en-US');
     assert.equal(typeof fallbackTranslationContext.t, 'function');
-    console.log('✓ Test 16: Fallback context outside provider exposes dateLocale and translator');
+    console.log('✓ Test 15: Fallback context outside provider exposes dateLocale and translator');
 
-    // 17. Weekday array flagged
+    // 16. Weekday array flagged
     const weekVios = scanSource(
       'test.tsx',
       "const weekDayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];"
@@ -257,21 +233,21 @@ function run() {
     assert.equal(weekVios.length, 7);
     assert.equal(weekVios[0].kind, 'label-array');
     assert.equal(weekVios[0].text, 'Mon');
-    console.log('✓ Test 17: Weekday array flagged as label-array');
+    console.log('✓ Test 16: Weekday array flagged as label-array');
 
-    // 18. title={`Active wallet: ${n}`} flagged
+    // 17. title={`Active wallet: ${n}`} flagged
     const titleVios = scanSource('test.tsx', '<button title={`Active wallet: ${n}`} />');
     assert.equal(titleVios.length, 1);
     assert.equal(titleVios[0].kind, 'jsx-attribute');
     assert.equal(titleVios[0].text, 'Active wallet:');
-    console.log('✓ Test 18: Template literal with letters in title attribute flagged');
+    console.log('✓ Test 17: Template literal with letters in title attribute flagged');
 
-    // 19. title={`${n}%`} not flagged
+    // 18. title={`${n}%`} not flagged
     const noLetterTitleVios = scanSource('test.tsx', '<div title={`${n}%`} />');
     assert.equal(noLetterTitleVios.length, 0);
-    console.log('✓ Test 19: Template literal without letters (${n}%) in title attribute not flagged');
+    console.log('✓ Test 18: Template literal without letters (${n}%) in title attribute not flagged');
 
-    // 20. setError('Bad input') flagged, setError(t('x')) not flagged
+    // 19. setError('Bad input') flagged, setError(t('x')) not flagged
     const errVios = scanSource('test.tsx', 'setError("Bad input");');
     assert.equal(errVios.length, 1);
     assert.equal(errVios[0].kind, 'user-call');
@@ -279,62 +255,62 @@ function run() {
 
     const errTranslatedVios = scanSource('test.tsx', 'setError(t("x"));');
     assert.equal(errTranslatedVios.length, 0);
-    console.log('✓ Test 20: setError("Bad input") flagged and setError(t("x")) not flagged');
+    console.log('✓ Test 19: setError("Bad input") flagged and setError(t("x")) not flagged');
 
-    // 21. label: 'Pending' flagged
+    // 20. label: 'Pending' flagged
     const labelVios = scanSource('test.tsx', 'const opt = { label: "Pending" };');
     assert.equal(labelVios.length, 1);
     assert.equal(labelVios[0].kind, 'label-property');
     assert.equal(labelVios[0].text, 'Pending');
-    console.log('✓ Test 21: Object property label: "Pending" flagged as label-property');
+    console.log('✓ Test 20: Object property label: "Pending" flagged as label-property');
 
-    // 22. status === 'PENDING' not flagged
+    // 21. status === 'PENDING' not flagged
     const eqVios = scanSource('test.tsx', 'if (status === "PENDING") {}');
     assert.equal(eqVios.length, 0);
-    console.log('✓ Test 22: Equality operand status === "PENDING" not flagged');
+    console.log('✓ Test 21: Equality operand status === "PENDING" not flagged');
 
-    // 23. ['ALL','PENDING'] not flagged
+    // 22. ['ALL','PENDING'] not flagged
     const allCapsArrayVios = scanSource('test.tsx', 'const statuses = ["ALL", "PENDING"];');
     assert.equal(allCapsArrayVios.length, 0);
-    console.log('✓ Test 23: Array of ALL-CAPS tokens ["ALL", "PENDING"] not flagged');
+    console.log('✓ Test 22: Array of ALL-CAPS tokens ["ALL", "PENDING"] not flagged');
 
-    // 24. return 'Paid in full' flagged
+    // 23. return 'Paid in full' flagged
     const returnVios = scanSource('test.tsx', 'function f() { return "Paid in full"; }');
     assert.equal(returnVios.length, 1);
     assert.equal(returnVios[0].kind, 'sentence');
     assert.equal(returnVios[0].text, 'Paid in full');
-    console.log('✓ Test 24: return "Paid in full" flagged as sentence');
+    console.log('✓ Test 23: return "Paid in full" flagged as sentence');
 
-    // 25. fetch('/api/x', { headers: { 'Content-Type': 'application/json' } }) not flagged
+    // 24. fetch('/api/x', { headers: { 'Content-Type': 'application/json' } }) not flagged
     const fetchVios = scanSource(
       'test.tsx',
       'fetch("/api/x", { headers: { "Content-Type": "application/json" } });'
     );
     assert.equal(fetchVios.length, 0);
-    console.log('✓ Test 25: fetch with Content-Type header not flagged');
+    console.log('✓ Test 24: fetch with Content-Type header not flagged');
 
-    // 26. className={cn('flex p-2', x && 'bg-red-500')} not flagged
+    // 25. className={cn('flex p-2', x && 'bg-red-500')} not flagged
     const cnVios = scanSource(
       'test.tsx',
       '<div className={cn("flex p-2", x && "bg-red-500")} />'
     );
     assert.equal(cnVios.length, 0);
-    console.log('✓ Test 26: className={cn(...)} not flagged');
+    console.log('✓ Test 25: className={cn(...)} not flagged');
 
-    // 27. case 'BILL': not flagged
+    // 26. case 'BILL': not flagged
     const caseVios = scanSource('test.tsx', 'switch (val) { case "BILL": break; }');
     assert.equal(caseVios.length, 0);
-    console.log('✓ Test 27: case "BILL": not flagged');
+    console.log('✓ Test 26: case "BILL": not flagged');
 
-    // 28. type X = 'Foo bar' not flagged
+    // 27. type X = 'Foo bar' not flagged
     const typeVios = scanSource('test.ts', 'type X = "Foo bar";');
     assert.equal(typeVios.length, 0);
-    console.log('✓ Test 28: type X = "Foo bar" not flagged');
+    console.log('✓ Test 27: type X = "Foo bar" not flagged');
 
-    // 29. import x from './Some file' not flagged
+    // 28. import x from './Some file' not flagged
     const importVios = scanSource('test.ts', 'import x from "./Some file";');
     assert.equal(importVios.length, 0);
-    console.log('✓ Test 29: import x from "./Some file" not flagged');
+    console.log('✓ Test 28: import x from "./Some file" not flagged');
 
     // 30. // i18n-ignore suppresses new rules
     const ignoreNewVios = scanSource('test.tsx', 'const opt = { label: "Pending" }; // i18n-ignore');

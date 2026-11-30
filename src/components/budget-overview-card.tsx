@@ -5,10 +5,8 @@ import { TrendingUp, ShieldCheck, DollarSign, Calendar, Users, Gift, Trash2, Che
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, calculateBudgetPacing } from '@/lib/formatters';
-import { effectiveBudget as calcEffectiveBudget } from '@/lib/month-bonus';
+import { formatCurrency } from '@/lib/formatters';
 import { translateApiError } from '@/lib/i18n/api-errors';
-import { getPacingReferenceDate } from '@/lib/month';
 import { AddBonusModal } from '@/components/modals/add-bonus-modal';
 import { MonthProjectionBreakdown } from '@/components/month-projection-breakdown';
 
@@ -17,7 +15,7 @@ const STILL_DUE_FILL =
   'repeating-linear-gradient(135deg, rgb(245 158 11 / 0.6) 0 4px, rgb(245 158 11 / 0.25) 4px 8px)';
 
 export function BudgetOverviewCard() {
-  const { walletData, selectedMonth, activeWalletId, currentUser, refreshWallet, showToast } = useApp();
+  const { walletData, currentUser, activeWalletId, refreshWallet, showToast } = useApp();
   const { t } = useTranslation();
   const [isBonusOpen, setIsBonusOpen] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -25,31 +23,28 @@ export function BudgetOverviewCard() {
 
   if (!walletData) return null;
 
-  const { monthlyBudget, totalSpentMonth, projection } = walletData.metrics;
-  const savings = walletData.metrics.savings ?? { deposited: 0, savingsDue: 0, boost: 0 };
+  // One source of truth: the month summary. Only its projection is read directly, for the breakdown.
+  const { projection, summary } = walletData.metrics;
   const currency = walletData.wallet.currency;
 
-  // Money moved into savings is used budget; General savings used as extra budget and month bonuses raise the target.
-  const bonus = walletData.metrics.bonus ?? 0;
   const bonuses = walletData.bonuses ?? [];
   const isOwner = walletData.userRole === 'OWNER';
-  const effectiveBudget = calcEffectiveBudget({ monthlyBudget, boost: savings.boost, bonus });
-  // One source of truth (the month projection): budget − used = remaining; remaining − still due = free to spend
+  const effectiveBudget = projection.budget + projection.boost + projection.bonus;
   const usedThisMonth = projection.used;
-  const stillDue = projection.committedTotal;
-  const freeToSpend = projection.projectedRemaining;
-  const pacing = calculateBudgetPacing(
-    effectiveBudget,
-    usedThisMonth,
-    getPacingReferenceDate(selectedMonth),
-    stillDue
-  );
-  const percentLeft = Math.max(0, 100 - pacing.percentageSpent);
+  const stillDue = summary.stillToPay;
+  const freeToSpend = summary.freeToSpend;
+  const pace = summary.pace;
+  const hasPaceVerdict = pace.verdict !== 'none';
+  const isAheadOfPace = pace.verdict === 'ahead' || pace.verdict === 'over';
+  const paceLabel = pace.verdict === 'none' ? null : t.pace[pace.verdict];
+  const expectedPercentage =
+    pace.daysInMonth > 0 ? Math.round((pace.daysPassed / pace.daysInMonth) * 100) : 0;
+  const percentLeft = Math.max(0, 100 - summary.percentUsed);
 
   // Bar segments (% of the month budget): spent incl. paid subscriptions, saved, still due
   const toPercent = (amount: number) => (effectiveBudget > 0 ? (amount / effectiveBudget) * 100 : 0);
-  const spentWidth = Math.min(100, toPercent(totalSpentMonth + projection.subscriptionsPaid));
-  const savedWidth = Math.min(100 - spentWidth, toPercent(savings.deposited));
+  const spentWidth = Math.min(100, toPercent(summary.spent + projection.subscriptionsPaid));
+  const savedWidth = Math.min(100 - spentWidth, toPercent(summary.saved));
   const stillDueWidth = Math.min(100 - spentWidth - savedWidth, toPercent(stillDue));
   const filledWidth = spentWidth + savedWidth + stillDueWidth;
   const segmentShare = (width: number) => (filledWidth > 0 ? (width / filledWidth) * 100 : 0);
@@ -89,15 +84,19 @@ export function BudgetOverviewCard() {
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
               {t.budget.monthlyStatus}
             </span>
-            <span
-              className={`text-chip font-extrabold px-2.5 py-0.5 rounded-full border ${
-                pacing.isOverPace
-                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60'
-                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
-              }`}
-            >
-              {t.pacing[pacing.statusKey]}
-            </span>
+            {hasPaceVerdict && (
+              <span
+                className={`text-chip font-extrabold px-2.5 py-0.5 rounded-full border ${
+                  pace.verdict === 'over'
+                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60'
+                    : pace.verdict === 'ahead'
+                    ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900/60'
+                    : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                }`}
+              >
+                {paceLabel}
+              </span>
+            )}
           </div>
 
           <div className="flex items-baseline gap-3 flex-wrap">
@@ -111,22 +110,22 @@ export function BudgetOverviewCard() {
               {interpolate(t('budget.spentOfTarget'), { target: formatCurrency(effectiveBudget, currency) })}
             </span>
           </div>
-          {(savings.deposited > 0 || projection.subscriptionsPaid > 0 || savings.boost > 0 || bonus > 0) && (
+          {(summary.saved > 0 || projection.subscriptionsPaid > 0 || projection.boost > 0 || projection.bonus > 0) && (
             <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
               {[
-                savings.deposited > 0
-                  ? interpolate(t('budget.inclSaved'), { amount: formatCurrency(savings.deposited, currency) })
+                summary.saved > 0
+                  ? interpolate(t('budget.inclSaved'), { amount: formatCurrency(summary.saved, currency) })
                   : null,
                 projection.subscriptionsPaid > 0
                   ? interpolate(t('budget.inclSubscriptions'), {
                       amount: formatCurrency(projection.subscriptionsPaid, currency),
                     })
                   : null,
-                savings.boost > 0
-                  ? interpolate(t('budget.extraFromGeneral'), { amount: formatCurrency(savings.boost, currency) })
+                projection.boost > 0
+                  ? interpolate(t('budget.extraFromGeneral'), { amount: formatCurrency(projection.boost, currency) })
                   : null,
-                bonus > 0
-                  ? interpolate(t('budget.inclBonus'), { amount: formatCurrency(bonus, currency) })
+                projection.bonus > 0
+                  ? interpolate(t('budget.inclBonus'), { amount: formatCurrency(projection.bonus, currency) })
                   : null,
               ]
                 .filter(Boolean)
@@ -185,7 +184,7 @@ export function BudgetOverviewCard() {
               {t.budget.dailyFreeToSpend}
             </p>
             <p className="text-lg font-black text-zinc-900 dark:text-white tabular-nums">
-              {formatCurrency(pacing.dailyBudgetRemaining, currency)}
+              {formatCurrency(summary.dailyFreeToSpend, currency)}
               <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
             </p>
           </div>
@@ -196,10 +195,10 @@ export function BudgetOverviewCard() {
       <div className="mt-6">
         <div className="flex items-center justify-between text-xs font-semibold mb-2 text-zinc-600 dark:text-zinc-400">
           <span className="font-bold text-zinc-900 dark:text-white">
-            {interpolate(t('budget.percentBudgetSpent'), { percent: pacing.percentageSpent })}
+            {interpolate(t('budget.percentBudgetSpent'), { percent: summary.percentUsed })}
           </span>
           <span className="text-zinc-400">
-            {t.budget.dayOfMonthTarget} <strong className="text-zinc-700 dark:text-zinc-300 font-bold">{pacing.expectedPercentage}%</strong>
+            {t.budget.dayOfMonthTarget} <strong className="text-zinc-700 dark:text-zinc-300 font-bold">{expectedPercentage}%</strong>
           </span>
         </div>
 
@@ -207,8 +206,8 @@ export function BudgetOverviewCard() {
           {/* Target Month Pace Marker */}
           <div
             className="absolute top-0 bottom-0 w-1 bg-zinc-900 dark:bg-white z-10 shadow-sm ring-1 ring-zinc-300 dark:ring-zinc-600"
-            style={{ left: `${Math.min(100, pacing.expectedPercentage)}%` }}
-            title={interpolate(t('budget.paceExpectedToday'), { percent: pacing.expectedPercentage })}
+            style={{ left: `${Math.min(100, expectedPercentage)}%` }}
+            title={interpolate(t('budget.paceExpectedToday'), { percent: expectedPercentage })}
           />
           {/* Spent (incl. paid subscriptions) + saved this month + still due */}
           <div
@@ -217,9 +216,9 @@ export function BudgetOverviewCard() {
           >
             <div
               className={`h-full transition-all duration-700 ${
-                pacing.percentageSpent > 100
+                summary.percentUsed > 100
                   ? 'bg-rose-500'
-                  : pacing.isOverPace
+                  : isAheadOfPace
                   ? 'bg-amber-500'
                   : 'bg-indigo-600'
               }`}
@@ -245,7 +244,7 @@ export function BudgetOverviewCard() {
           <span className="inline-flex items-center gap-1.5">
             <span
               className={`w-2.5 h-2.5 rounded-full ${
-                pacing.percentageSpent > 100 ? 'bg-rose-500' : pacing.isOverPace ? 'bg-amber-500' : 'bg-indigo-600'
+                summary.percentUsed > 100 ? 'bg-rose-500' : isAheadOfPace ? 'bg-amber-500' : 'bg-indigo-600'
               }`}
             />
             {t.budget.legendSpent}
@@ -387,7 +386,7 @@ export function BudgetOverviewCard() {
             id="budget-breakdown"
             className="mt-3 max-w-xl p-4 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800"
           >
-            <MonthProjectionBreakdown projection={projection} currency={currency} />
+            <MonthProjectionBreakdown summary={summary} currency={currency} />
           </div>
         )}
       </div>

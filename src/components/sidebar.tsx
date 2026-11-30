@@ -122,7 +122,7 @@ export function Sidebar() {
   }
 
   const activeWallet = wallets.find((w) => w.id === activeWalletId);
-  const remainingBudget = walletData?.metrics?.remainingBudget ?? activeWallet?.monthlyBudget ?? 0;
+  const freeToSpend = walletData?.metrics?.summary?.freeToSpend ?? activeWallet?.monthlyBudget ?? 0;
   const alertBadge = getAlertBadgeInfo(walletData?.invoices ?? [], selectedMonth, walletData?.today);
 
   const formattedMonth = formatSelectedMonthShort(selectedMonth, language);
@@ -550,8 +550,8 @@ export function Sidebar() {
                 {activeWallet && (
                   <div className="mt-1 flex items-center justify-between text-meta text-zinc-500 dark:text-zinc-400">
                     <span className="font-mono">
-                      {interpolate(t('wallet.remainingLeft'), {
-                        amount: formatCurrency(remainingBudget, activeWallet.currency),
+                      {interpolate(t('wallet.freeToSpendLeft'), {
+                        amount: formatCurrency(freeToSpend, activeWallet.currency),
                       })}
                     </span>
                     <span className="font-semibold text-zinc-400 uppercase text-chip">

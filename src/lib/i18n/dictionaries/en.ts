@@ -76,6 +76,7 @@ export const en = {
     noWalletDesc: 'Create or select a wallet to manage members, permissions, and budgets.',
     exportFailed: 'Failed to export wallet data',
     remainingLeft: '{amount} left',
+    freeToSpendLeft: '{amount} you can still spend',
     activeWalletTooltip: 'Active wallet: {name}',
     createdToast: 'Created wallet "{name}"!',
     newWalletSubtitle: 'Track separate shared or personal finances',
@@ -700,6 +701,7 @@ export const en = {
     exceededLimit: '{count} exceeded limit',
     nearLimit: '{count} near limit',
     allOnTrack: 'All envelopes on track',
+    stillDue: '{amount} still to pay',
     noLimitBadge: 'No Limit',
     ofLimit: 'of {amount}',
     flexible: 'Flexible',
@@ -928,11 +930,10 @@ export const en = {
     dueTomorrow: 'Due tomorrow',
     dueInDays: 'Due in {count} days',
   },
-  pacing: {
-    exceeded: 'Budget exceeded',
-    overPace: 'Spending faster than expected',
-    underPace: 'Under budget pace',
-    healthy: 'Pacing healthy',
+  pace: {
+    onPace: 'On a good pace',
+    ahead: 'A little faster than usual',
+    over: 'You went over the budget',
   },
   roles: {
     OWNER: 'Owner',
