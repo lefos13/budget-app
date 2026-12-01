@@ -76,6 +76,10 @@ export default function WalletPage() {
     return () => window.removeEventListener('hashchange', fromHash);
   }, []);
 
+  React.useEffect(() => {
+    document.getElementById(`settings-tab-${section}`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [section]);
+
   // Sync state with walletData
   React.useEffect(() => {
     if (!walletData) return;
@@ -267,11 +271,11 @@ export default function WalletPage() {
         </div>
       </header>
 
-      {/* Sections: one at a time, so the page is never a wall of cards on a phone */}
+      {/* Sections: one at a time, in a single horizontally scrollable chip row like Payments */}
       <div
         role="tablist"
         aria-label={t('wallet.sectionsLabel')}
-        className="flex flex-wrap gap-2"
+        className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {SECTIONS.map((id) => {
           const active = section === id;
@@ -285,10 +289,10 @@ export default function WalletPage() {
               aria-controls={`settings-panel-${id}`}
               data-test={`settings-tab-${id}`}
               onClick={() => selectSection(id)}
-              className={`min-h-11 px-3.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+              className={`min-h-11 shrink-0 whitespace-nowrap inline-flex items-center px-3.5 rounded-full border text-sm font-semibold cursor-pointer ${
                 active
-                  ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-transparent'
-                  : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900'
+                  : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
               }`}
             >
               {t(SECTION_LABEL[id])}
