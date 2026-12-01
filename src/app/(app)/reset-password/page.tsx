@@ -9,6 +9,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { safeNextPath, authHref } from '@/lib/navigation';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
+import { apiFetch } from '@/lib/api-client';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -46,7 +47,7 @@ function ResetPasswordForm() {
 
     try {
       setIsLoading(true);
-      const res = await fetch('/api/auth/password/reset', {
+      const res = await apiFetch('/api/auth/password/reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

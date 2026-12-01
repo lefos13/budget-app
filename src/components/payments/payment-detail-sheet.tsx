@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
 import { PaymentIcon, paymentTypeKey } from './payment-row';
+import { RfCodeActions } from '@/components/rf/rf-code-actions';
 
 interface PaymentDetailSheetProps {
   payment: UpcomingPayment;
@@ -42,6 +43,12 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
     ]);
   }
   if (payment.goal) rows.push([t('payments.detailGoal'), payment.goal.name]);
+  if (payment.rfCode) {
+    rows.push([
+      t('rfCode.label'),
+      <RfCodeActions key="rf" rfCode={payment.rfCode} title={payment.title} />,
+    ]);
+  }
   if (payment.reference) {
     rows.push([t('payments.detailReference'), <span key="r" className="font-mono break-all select-all">{payment.reference}</span>]);
   }

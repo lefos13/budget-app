@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from './prisma';
-import { AUTH_COOKIE_NAME, verifySessionToken, getSessionTokenFromCookies } from './auth';
+import { getSessionTokenFromRequest, isSessionRevokedByPasswordChange, verifySessionToken } from './auth';
 
 export interface CurrentUser {
   id: string;
@@ -17,7 +17,8 @@ const MOCK_AUTH_ENABLED = process.env.NODE_ENV !== 'production';
 
 /**
  * Retrieves the current user based on:
- * 1. Valid `aura_session` HTTP-only cookie (JWT session token).
+ * 1. A valid session credential: `Authorization: Bearer <token>` (native shell) or the
+ *    `aura_session` HTTP-only cookie (web). Both are the same signed token.
  * 2. `x-user-id` header (used in Mock Dev mode or switcher).
  * 3. Fallback to default user (Alex) if in mock/dev mode.
  *
@@ -28,40 +29,33 @@ export async function getCurrentUser(
   allowMockFallback = true
 ): Promise<CurrentUser | null> {
   let userIdHeader: string | null = null;
-  let sessionToken: string | null = null;
   let authMode: string | null = null;
+  let req: NextRequest | null = null;
 
   if (typeof reqOrUserId === 'string') {
     userIdHeader = reqOrUserId;
   } else if (reqOrUserId && 'headers' in reqOrUserId) {
-    const req = reqOrUserId as NextRequest;
+    req = reqOrUserId as NextRequest;
     userIdHeader = req.headers.get('x-user-id');
     authMode = req.headers.get('x-auth-mode') || req.cookies.get('aura_auth_mode')?.value || null;
-    sessionToken = req.cookies.get(AUTH_COOKIE_NAME)?.value || null;
   }
 
-  // 1. If session token cookie is found, verify it first
-  if (!sessionToken) {
-    sessionToken = await getSessionTokenFromCookies();
-  }
-
+  // 1. A session credential (Bearer token or cookie) authenticates first.
+  const sessionToken = await getSessionTokenFromRequest(req);
   if (sessionToken) {
     const payload = verifySessionToken(sessionToken);
     if (payload?.userId) {
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
       });
-      if (user) {
-        if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt.getTime()) {
-          // Token was issued before password change; treat as no session (fall through like invalid token)
-        } else {
-          return {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            avatarUrl: user.avatarUrl,
-          };
-        }
+      // A password change revokes every session issued before it.
+      if (user && !isSessionRevokedByPasswordChange(payload, user.passwordChangedAt)) {
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          avatarUrl: user.avatarUrl,
+        };
       }
     }
   }

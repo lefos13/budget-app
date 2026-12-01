@@ -6,6 +6,7 @@ import { AlertCircle, Loader2, Lock, ShieldAlert, Trash2 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
+import { apiFetch } from '@/lib/api-client';
 
 interface BlockedBudget {
   id: string;
@@ -50,10 +51,9 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (currentUser.id) headers['x-user-id'] = currentUser.id;
 
-      const res = await fetch('/api/auth/me', {
+      const res = await apiFetch('/api/auth/me', {
         method: 'DELETE',
         headers,
-        credentials: 'include',
         body: JSON.stringify({ password }),
       });
       const data = await res.json().catch(() => ({}));

@@ -10,6 +10,7 @@ import { translateApiError } from '@/lib/i18n/api-errors';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { getCurrentMonthKey, getMonthBounds } from '@/lib/month';
 import { monthCalendarDateBounds } from '@/lib/calendar-date';
+import { apiFetch } from '@/lib/api-client';
 
 interface MoveMoneyModalProps {
   /** MOVE: between buckets (budget-neutral). BOOST: General → this month's budget. */
@@ -44,7 +45,7 @@ export function MoveMoneyModal({ mode, from, destinations = [], onClose, onDone 
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/savings/${from.id}/${isBoost ? 'boost' : 'transfer'}`, {
+      const res = await apiFetch(`/api/savings/${from.id}/${isBoost ? 'boost' : 'transfer'}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

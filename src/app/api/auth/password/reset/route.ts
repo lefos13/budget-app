@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, createSessionToken, setSessionCookie } from '@/lib/auth';
+import { hashPassword, createSessionToken, attachSession, isMobileClientRequest } from '@/lib/auth';
 import { hashResetToken } from '@/lib/password-reset';
 
 const INVALID_RESET_LINK_ERROR = 'This reset link is invalid or has expired';
@@ -100,8 +100,16 @@ export async function POST(req: NextRequest) {
       avatarUrl: transactionResult.avatarUrl,
     };
 
-    const response = NextResponse.json({ user: safeUser }, { status: 200 });
-    setSessionCookie(response, sessionToken);
+    const includeToken = isMobileClientRequest(
+      req.headers,
+      (body as Record<string, unknown> | null)?.includeToken === true
+    );
+
+    const response = NextResponse.json(
+      includeToken ? { user: safeUser, token: sessionToken } : { user: safeUser },
+      { status: 200 }
+    );
+    attachSession(response, sessionToken, includeToken);
     return response;
   } catch (error) {
     console.error('Error in /api/auth/password/reset:', error);

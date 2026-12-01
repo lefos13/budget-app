@@ -12,6 +12,7 @@ import { getMonthBounds } from '@/lib/month';
 import { parseAmountInput } from '@/lib/add-form';
 import { addMoneyRequest, type AddMoneyDestination } from '@/lib/add-money';
 import { canAddMoney } from '@/lib/roles';
+import { apiFetch } from '@/lib/api-client';
 
 const FIELD =
   'w-full min-h-11 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-base sm:text-sm text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500';
@@ -80,7 +81,7 @@ function AddMoneyDialogPanel({ preset }: { preset: AddMoneyPreset }) {
   useEffect(() => {
     if (!isSavings || targetsLoaded || !activeWalletId) return;
     let cancelled = false;
-    fetch(`/api/wallets/${activeWalletId}/savings`, {
+    apiFetch(`/api/wallets/${activeWalletId}/savings`, {
       headers: currentUser ? { 'x-user-id': currentUser.id } : {},
       credentials: 'include',
     })
@@ -126,7 +127,7 @@ function AddMoneyDialogPanel({ preset }: { preset: AddMoneyPreset }) {
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const res = await fetch(request.path, {
+      const res = await apiFetch(request.path, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

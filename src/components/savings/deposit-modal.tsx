@@ -10,6 +10,7 @@ import { translateApiError } from '@/lib/i18n/api-errors';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { getCurrentMonthKey, getMonthBounds } from '@/lib/month';
 import { monthCalendarDateBounds } from '@/lib/calendar-date';
+import { apiFetch } from '@/lib/api-client';
 
 interface DepositModalProps {
   bucket: { id: string; name: string };
@@ -38,7 +39,7 @@ export function DepositModal({ bucket, suggestedAmount, onClose, onDone }: Depos
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/savings/${bucket.id}/deposit`, {
+      const res = await apiFetch(`/api/savings/${bucket.id}/deposit`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

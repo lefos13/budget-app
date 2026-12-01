@@ -11,6 +11,7 @@ import { parseAmountInput } from '@/lib/add-form';
 import { getCurrentMonthKey } from '@/lib/month';
 import type { DispositionChoice } from './disposition-modal';
 import type { SavingsBucketView } from './use-savings';
+import { apiFetch } from '@/lib/api-client';
 
 const FIELD =
   'w-full min-h-11 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-base sm:text-sm text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500';
@@ -59,7 +60,7 @@ export function NewGoalModal({ goal, onDispositionRequired, onClose, onDone }: N
     }
     if (choice) payload.disposition = choice;
 
-    const res = await fetch(`/api/savings/${goal.id}`, {
+    const res = await apiFetch(`/api/savings/${goal.id}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -106,7 +107,7 @@ export function NewGoalModal({ goal, onDispositionRequired, onClose, onDone }: N
         if (!ok) return;
         showToast(interpolate(t('savings.goalUpdatedToast'), { name: trimmed }));
       } else {
-        const res = await fetch(`/api/wallets/${activeWalletId}/savings`, {
+        const res = await apiFetch(`/api/wallets/${activeWalletId}/savings`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

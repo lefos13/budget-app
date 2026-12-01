@@ -18,6 +18,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { ProfileSupportCard } from '@/components/support/profile-support-card';
 import { ProfilePasskeysCard } from '@/components/profile/profile-passkeys-card';
 import { AccountDeletionCard } from '@/components/account/account-deletion-card';
+import { apiFetch } from '@/lib/api-client';
 
 export default function ProfilePage() {
   const { currentUser, updateCurrentUser, refreshWallet, authMode, showToast, isLoading } = useApp();
@@ -133,7 +134,7 @@ export default function ProfilePage() {
         headers['x-user-id'] = currentUser.id;
       }
 
-      const res = await fetch('/api/auth/me', {
+      const res = await apiFetch('/api/auth/me', {
         method: 'PATCH',
         headers,
         credentials: 'include',

@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { clearSessionCookie, verifyPassword, hashPassword } from '@/lib/auth';
+import {
+  attachSession,
+  clearSessionCookie,
+  createSessionToken,
+  hashPassword,
+  isMobileClientRequest,
+  verifyPassword,
+} from '@/lib/auth';
 import { getCurrentUser } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { deleteAccount } from '@/lib/account-deletion-server';
@@ -35,6 +42,7 @@ export async function PATCH(req: NextRequest) {
       name?: string;
       avatarUrl?: string | null;
       passwordHash?: string;
+      passwordChangedAt?: Date;
     } = {};
 
     // Validate name if provided
@@ -93,6 +101,8 @@ export async function PATCH(req: NextRequest) {
       }
 
       updateData.passwordHash = hashPassword(newPassword);
+      // Every session issued before this moment dies (cookie and Bearer alike).
+      updateData.passwordChangedAt = new Date();
     }
 
     const updatedUser = await prisma.user.update({
@@ -106,7 +116,18 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ user: updatedUser });
+    // A password change revoked the caller's own session too: hand them a fresh one.
+    const rotatedToken = updateData.passwordHash
+      ? createSessionToken({ userId: updatedUser.id, email: updatedUser.email })
+      : null;
+    const includeToken = isMobileClientRequest(req.headers, body.includeToken === true);
+
+    const response = NextResponse.json({
+      user: updatedUser,
+      ...(rotatedToken && includeToken ? { token: rotatedToken } : {}),
+    });
+    if (rotatedToken) attachSession(response, rotatedToken, includeToken);
+    return response;
   } catch (error) {
     console.error('Error in /api/auth/me PATCH:', error);
     return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 });

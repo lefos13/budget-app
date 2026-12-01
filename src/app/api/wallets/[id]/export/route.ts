@@ -73,7 +73,7 @@ export async function GET(
     });
 
     const exportData = {
-      version: '2.4',
+      version: '2.5',
       exportedAt: new Date().toISOString(),
       wallet: {
         name: wallet.name,
@@ -121,6 +121,7 @@ export async function GET(
           recurrenceInterval: i.recurrenceInterval,
           reminderDaysBefore: i.reminderDaysBefore,
           invoiceNumber: i.invoiceNumber,
+          rfCode: i.rfCode,
           notes: i.notes,
           paidAt: i.paidAt ? i.paidAt.toISOString() : null,
           paidBy: payer ? { name: payer.name, email: payer.email } : null,
@@ -137,6 +138,7 @@ export async function GET(
           amount: p.amount,
           expectedDate: p.expectedDate.toISOString(),
           notes: p.notes,
+          rfCode: p.rfCode,
           category: p.category ? p.category.name : null,
           categoryName: p.category ? p.category.name : null,
           status: p.status,

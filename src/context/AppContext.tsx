@@ -11,6 +11,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import type { AddFormKind, RepeatValue } from '@/lib/add-form';
 import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
+import { apiFetch, storeSessionToken } from '@/lib/api-client';
 
 export interface User {
   id: string;
@@ -101,6 +102,8 @@ export interface InvoiceItem {
   recurrenceInterval: string;
   reminderDaysBefore: number;
   invoiceNumber: string | null;
+  /** Greek DIAS payment reference (25 characters), when the bill has one. */
+  rfCode?: string | null;
   notes: string | null;
   paidAt: string | null;
   paidByUser?: User | null;
@@ -117,6 +120,8 @@ export interface PlannedExpenseItem {
   expectedDate: string;
   trackFromMonth?: string | null;
   notes: string | null;
+  /** Greek DIAS payment reference (25 characters), when the payment has one. */
+  rfCode?: string | null;
   status: 'PENDING' | 'REALIZED';
   realizedExpenseId: string | null;
   savingsBucketId?: string | null;
@@ -453,7 +458,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async function initUser() {
       try {
         if (authMode === 'normal') {
-          const res = await fetch('/api/auth/me', { credentials: 'include' });
+          const res = await apiFetch('/api/auth/me', { credentials: 'include' });
           if (res.ok) {
             const data = await res.json();
             if (isMounted) setCurrentUserState(data.user || null);
@@ -461,7 +466,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (isMounted) setCurrentUserState(null);
           }
         } else {
-          const res = await fetch('/api/users');
+          const res = await apiFetch('/api/users');
           if (res.ok) {
             const data = await res.json();
             if (isMounted) {
@@ -516,10 +521,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = async (options?: { next?: string }) => {
     const nextPath = options?.next;
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      // Native shells keep the Bearer token themselves; drop it on sign-out.
+      storeSessionToken(null);
       setCurrentUserState(null);
       setWalletData(null);
       setWallets([]);
@@ -562,7 +569,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshWallets = useCallback(async () => {
     if (!currentUser) return;
     try {
-      const res = await fetch('/api/wallets', {
+      const res = await apiFetch('/api/wallets', {
         headers: getHeaders(),
         credentials: 'include',
       });
@@ -626,7 +633,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(true);
       // The client owns "today": the user's calendar date, never the server clock.
       const clientToday = userTodayCalendarDateKey();
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/wallets/${activeWalletId}?month=${encodeURIComponent(selectedMonth)}&today=${clientToday}`,
         {
           headers: getHeaders(),

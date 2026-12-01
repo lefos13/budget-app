@@ -10,6 +10,7 @@ import { translateApiError } from '@/lib/i18n/api-errors';
 import { interpolate } from '@/lib/i18n/translator';
 import { safeNextPath, authHref } from '@/lib/navigation';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
+import { apiFetch } from '@/lib/api-client';
 
 function RegisterForm() {
   const router = useRouter();
@@ -52,7 +53,7 @@ function RegisterForm() {
 
     try {
       setIsLoading(true);
-      const res = await fetch('/api/auth/register', {
+      const res = await apiFetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

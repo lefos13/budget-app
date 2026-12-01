@@ -10,6 +10,7 @@ import { translateApiError } from '@/lib/i18n/api-errors';
 import { canAddMoney, canRemoveMonthAddition } from '@/lib/roles';
 import { displayMemberName } from '@/lib/account-deletion';
 import { MonthProjectionBreakdown } from '@/components/month-projection-breakdown';
+import { apiFetch } from '@/lib/api-client';
 
 // Hatched fill for money still due: committed but not used yet
 const STILL_DUE_FILL =
@@ -57,7 +58,7 @@ export function BudgetOverviewCard() {
     if (!activeWalletId) return;
     setRemovingId(bonusId);
     try {
-      const res = await fetch(`/api/wallets/${activeWalletId}/bonuses/${bonusId}`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}/bonuses/${bonusId}`, {
         method: 'DELETE',
         headers: currentUser ? { 'x-user-id': currentUser.id } : {},
         credentials: 'include',

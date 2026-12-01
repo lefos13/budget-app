@@ -146,6 +146,8 @@ model InvoiceBill {
   recurrenceInterval String    @default("NONE")
   reminderDaysBefore Int       @default(3)
   invoiceNumber      String?
+  /// Greek DIAS payment reference (ISO 11649, 25 characters): what a bank app needs to pay this bill.
+  rfCode             String?
   notes              String?
   paidAt             DateTime?
   /// Null once the payer deleted their account: the settled bill keeps its history (ADR-0003).
@@ -189,6 +191,8 @@ model PlannedExpense {
   expectedDate        DateTime
   trackFromMonth      String?
   notes               String?
+  /// Greek DIAS payment reference (ISO 11649, 25 characters): what a bank app needs to pay this payment.
+  rfCode              String?
   status              String               @default("PENDING")
   savingsBucketId     String?
   realizedExpenseId   String?              @unique

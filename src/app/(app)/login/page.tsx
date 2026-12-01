@@ -16,6 +16,7 @@ import { translateApiError } from '@/lib/i18n/api-errors';
 import { interpolate } from '@/lib/i18n/translator';
 import { safeNextPath, authHref } from '@/lib/navigation';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
+import { apiFetch } from '@/lib/api-client';
 
 const emptySubscribe = () => () => {};
 
@@ -68,7 +69,7 @@ function LoginForm() {
         const isAutofillSupported = await browserSupportsWebAuthnAutofill();
         if (!isAutofillSupported || cancelled) return;
 
-        const optsRes = await fetch('/api/auth/passkey/login/options', {
+        const optsRes = await apiFetch('/api/auth/passkey/login/options', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -85,7 +86,7 @@ function LoginForm() {
 
         if (cancelled) return;
 
-        const verifyRes = await fetch('/api/auth/passkey/login/verify', {
+        const verifyRes = await apiFetch('/api/auth/passkey/login/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -119,7 +120,7 @@ function LoginForm() {
     try {
       WebAuthnAbortService.cancelCeremony();
 
-      const optsRes = await fetch('/api/auth/passkey/login/options', {
+      const optsRes = await apiFetch('/api/auth/passkey/login/options', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -133,7 +134,7 @@ function LoginForm() {
 
       const authResp = await startAuthentication({ optionsJSON: optsData });
 
-      const verifyRes = await fetch('/api/auth/passkey/login/verify', {
+      const verifyRes = await apiFetch('/api/auth/passkey/login/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -175,7 +176,7 @@ function LoginForm() {
 
     try {
       setIsLoading(true);
-      const res = await fetch('/api/auth/login', {
+      const res = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

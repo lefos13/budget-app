@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { formatCurrency } from '@/lib/formatters';
+import { apiFetch } from '@/lib/api-client';
 
 interface AdjustGeneralModalProps {
   generalId: string;
@@ -40,7 +41,7 @@ export function AdjustGeneralModal({ generalId, direction, balance, onClose, onD
     setErrorMessage(null);
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/savings/${generalId}/adjust`, {
+      const res = await apiFetch(`/api/savings/${generalId}/adjust`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

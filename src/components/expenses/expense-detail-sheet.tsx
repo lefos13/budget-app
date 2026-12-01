@@ -9,6 +9,7 @@ import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
 import { displayMemberName } from '@/lib/account-deletion';
+import { apiFetch } from '@/lib/api-client';
 
 interface ExpenseDetailSheetProps {
   expense: ExpenseItem;
@@ -51,7 +52,7 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
       : `/api/planned-expenses/${expense.plannedSource!.id}/unrealize`;
     setUndoing(true);
     try {
-      const res = await fetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
+      const res = await apiFetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
       if (res.ok) {
         showToast(t('payments.undoneToast').replace('{title}', expense.title));
         await refreshWallet();
@@ -70,7 +71,7 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const res = await fetch(`/api/expenses?id=${expense.id}`, {
+      const res = await apiFetch(`/api/expenses?id=${expense.id}`, {
         method: 'DELETE',
         headers: headers(false),
         credentials: 'include',

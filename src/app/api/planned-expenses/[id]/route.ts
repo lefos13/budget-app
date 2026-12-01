@@ -6,6 +6,7 @@ import { canLinkToSavings } from '@/lib/savings';
 import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { isValidMonthKey } from '@/lib/month';
 import { closeBucketIfEmpty, parseDisposition, savingsErrorResponse } from '@/lib/savings-server';
+import { isValidRfCode, normalizeRfCode } from '@/lib/rf-code';
 
 export async function PATCH(
   req: NextRequest,
@@ -60,7 +61,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const { title, amount, expectedDate, categoryId, notes, trackFromMonth } = body;
+    const { title, amount, expectedDate, categoryId, notes, trackFromMonth, rfCode } = body;
     const disposition = parseDisposition(body.disposition);
     if (disposition === null) {
       return NextResponse.json({ error: 'Invalid disposition' }, { status: 400 });
@@ -163,6 +164,18 @@ export async function PATCH(
       }
     }
 
+    // Validate rfCode: null/'' clears it, a string must be a valid ISO 11649 reference.
+    let finalRfCode: string | null | undefined;
+    if (rfCode !== undefined) {
+      if (rfCode === null || rfCode === '') {
+        finalRfCode = null;
+      } else if (typeof rfCode === 'string' && isValidRfCode(rfCode)) {
+        finalRfCode = normalizeRfCode(rfCode);
+      } else {
+        return NextResponse.json({ error: 'Invalid RF code' }, { status: 400 });
+      }
+    }
+
     // A linked expense moved into the current or a past month stops being saved for (unlinked);
     // its bucket closes if that was its last pending expense (leftover needs a disposition).
     const unlinkBucketId =
@@ -180,6 +193,7 @@ export async function PATCH(
           ...(finalCategoryId !== undefined ? { categoryId: finalCategoryId } : {}),
           ...(finalNotes !== undefined ? { notes: finalNotes } : {}),
           ...(finalTrackFromMonth !== undefined ? { trackFromMonth: finalTrackFromMonth } : {}),
+          ...(finalRfCode !== undefined ? { rfCode: finalRfCode } : {}),
           ...(unlinkBucketId ? { savingsBucketId: null } : {}),
         },
         include: {

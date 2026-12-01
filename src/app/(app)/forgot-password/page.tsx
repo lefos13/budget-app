@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { authHref } from '@/lib/navigation';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
+import { apiFetch } from '@/lib/api-client';
 
 function ForgotPasswordForm() {
   const searchParams = useSearchParams();
@@ -32,7 +33,7 @@ function ForgotPasswordForm() {
 
     try {
       setIsLoading(true);
-      await fetch('/api/auth/password/forgot', {
+      await apiFetch('/api/auth/password/forgot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

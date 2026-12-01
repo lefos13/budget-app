@@ -8,6 +8,7 @@ import { compareMonthKeys } from '@/lib/month';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
+import { apiFetch } from '@/lib/api-client';
 
 /*
  * Εξόφληση of one upcoming payment, as the Payments screen does it: bills go to the paid-bill
@@ -44,7 +45,7 @@ export function useSettlePayment() {
       label: t('payments.undo'),
       onAction: async () => {
         try {
-          const res = await fetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
+          const res = await apiFetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
           showToast(
             res.ok ? t('payments.undoneToast').replace('{title}', payment.title) : t('payments.undoFailed')
           );
@@ -58,7 +59,7 @@ export function useSettlePayment() {
 
   const settleInvoice = async (payment: UpcomingPayment) => {
     const body = isPastMonth(payment) ? JSON.stringify({ paidDate: payment.dueDate }) : undefined;
-    const res = await fetch(`/api/invoices/${payment.id}/pay`, {
+    const res = await apiFetch(`/api/invoices/${payment.id}/pay`, {
       method: 'POST',
       headers: headers(Boolean(body)),
       credentials: 'include',
@@ -76,7 +77,7 @@ export function useSettlePayment() {
     const body: Record<string, unknown> = {};
     if (isPastMonth(payment)) body.date = payment.dueDate;
     if (choice) body.disposition = choice;
-    const res = await fetch(`/api/planned-expenses/${payment.id}/realize`, {
+    const res = await apiFetch(`/api/planned-expenses/${payment.id}/realize`, {
       method: 'POST',
       headers: headers(true),
       credentials: 'include',

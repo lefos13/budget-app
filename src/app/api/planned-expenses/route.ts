@@ -12,6 +12,7 @@ import {
   monthCalendarDateBounds,
   parseCalendarDateInput,
 } from '@/lib/calendar-date';
+import { isValidRfCode, normalizeRfCode } from '@/lib/rf-code';
 
 export async function GET(req: NextRequest) {
   try {
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    const { walletId, title, amount, expectedDate, categoryId, notes, trackFromMonth } = body;
+    const { walletId, title, amount, expectedDate, categoryId, notes, trackFromMonth, rfCode } = body;
 
     if (!walletId || typeof walletId !== 'string') {
       return NextResponse.json({ error: 'walletId is required' }, { status: 400 });
@@ -195,6 +196,15 @@ export async function POST(req: NextRequest) {
       finalTrackFromMonth = trackFromMonth;
     }
 
+    // Validate rfCode: optional, but a present code must be a valid ISO 11649 reference.
+    let finalRfCode: string | null = null;
+    if (rfCode !== undefined && rfCode !== null && rfCode !== '') {
+      if (typeof rfCode !== 'string' || !isValidRfCode(rfCode)) {
+        return NextResponse.json({ error: 'Invalid RF code' }, { status: 400 });
+      }
+      finalRfCode = normalizeRfCode(rfCode);
+    }
+
     const plannedExpense = await prisma.plannedExpense.create({
       data: {
         walletId,
@@ -205,6 +215,7 @@ export async function POST(req: NextRequest) {
         expectedDate: parsedExpectedDate,
         trackFromMonth: finalTrackFromMonth,
         notes: finalNotes,
+        rfCode: finalRfCode,
         status: 'PENDING',
       },
       include: {

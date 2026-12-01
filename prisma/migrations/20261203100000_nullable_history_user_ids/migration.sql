@@ -3,7 +3,8 @@
 -- A deleted account's rows in a shared budget must survive with no author, so the historical
 -- user references become nullable with ON DELETE SET NULL. Additive only: every existing row is
 -- copied verbatim into the rebuilt tables (SQLite has no ALTER COLUMN, so Prisma's table rebuild
--- is the supported path). Indexes are recreated exactly as they were.
+-- is the supported path). Indexes are recreated exactly as they were, and the `rfCode` column
+-- added by the previous migration is carried over untouched.
 
 -- RedefineTables
 PRAGMA defer_foreign_keys=ON;
@@ -67,6 +68,7 @@ CREATE TABLE "new_PlannedExpense" (
     "expectedDate" DATETIME NOT NULL,
     "trackFromMonth" TEXT,
     "notes" TEXT,
+    "rfCode" TEXT,
     "status" TEXT NOT NULL DEFAULT 'PENDING',
     "savingsBucketId" TEXT,
     "realizedExpenseId" TEXT,
@@ -78,7 +80,7 @@ CREATE TABLE "new_PlannedExpense" (
     CONSTRAINT "PlannedExpense_realizedExpenseId_fkey" FOREIGN KEY ("realizedExpenseId") REFERENCES "Expense" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "PlannedExpense_savingsBucketId_fkey" FOREIGN KEY ("savingsBucketId") REFERENCES "SavingsBucket" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
-INSERT INTO "new_PlannedExpense" ("amount", "categoryId", "createdAt", "expectedDate", "id", "notes", "realizedExpenseId", "savingsBucketId", "status", "title", "trackFromMonth", "updatedAt", "userId", "walletId") SELECT "amount", "categoryId", "createdAt", "expectedDate", "id", "notes", "realizedExpenseId", "savingsBucketId", "status", "title", "trackFromMonth", "updatedAt", "userId", "walletId" FROM "PlannedExpense";
+INSERT INTO "new_PlannedExpense" ("amount", "categoryId", "createdAt", "expectedDate", "id", "notes", "realizedExpenseId", "rfCode", "savingsBucketId", "status", "title", "trackFromMonth", "updatedAt", "userId", "walletId") SELECT "amount", "categoryId", "createdAt", "expectedDate", "id", "notes", "realizedExpenseId", "rfCode", "savingsBucketId", "status", "title", "trackFromMonth", "updatedAt", "userId", "walletId" FROM "PlannedExpense";
 DROP TABLE "PlannedExpense";
 ALTER TABLE "new_PlannedExpense" RENAME TO "PlannedExpense";
 CREATE UNIQUE INDEX "PlannedExpense_realizedExpenseId_key" ON "PlannedExpense"("realizedExpenseId");

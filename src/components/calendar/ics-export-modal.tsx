@@ -5,6 +5,7 @@ import { Calendar, Download, Copy, Check, ExternalLink, RotateCcw } from 'lucide
 import { Dialog } from '@/components/ui/dialog';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
+import { apiFetch } from '@/lib/api-client';
 
 export function IcsExportModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { walletData, currentUser, showToast } = useApp();
@@ -18,7 +19,7 @@ export function IcsExportModal({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const requestFeedToken = useCallback(
     async (rotate: boolean) => {
       if (!walletId) return null;
-      const res = await fetch(`/api/wallets/${walletId}/calendar-token`, {
+      const res = await apiFetch(`/api/wallets/${walletId}/calendar-token`, {
         method: rotate ? 'POST' : 'GET',
         headers: currentUser ? { 'x-user-id': currentUser.id } : {},
         credentials: 'include',
