@@ -65,7 +65,7 @@ export default function ExpensesPage() {
     const fetchKey = `${activeWalletId}:${selectedMonth}`;
     const fetchExpenses = async () => {
       try {
-        const res = await fetch(`/api/expenses?walletId=${activeWalletId}&month=${selectedMonth}&limit=200`);
+        const res = await fetch(`/api/expenses?walletId=${activeWalletId}&month=${selectedMonth}`);
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {

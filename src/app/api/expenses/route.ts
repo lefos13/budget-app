@@ -19,7 +19,10 @@ export async function GET(req: NextRequest) {
     const walletId = searchParams.get('walletId');
     const categoryId = searchParams.get('categoryId');
     const search = searchParams.get('search');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const limitParam = parseInt(searchParams.get('limit') || '50', 10);
+    // A month view is complete: it never cuts the list at a page size (the Expenses page shows the
+    // whole month). Only an unqualified list is capped, and the cap is applied by the database.
+    const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 50;
     const month = searchParams.get('month');
 
     if (!walletId) {
@@ -58,11 +61,12 @@ export async function GET(req: NextRequest) {
         plannedSource: { select: { id: true } },
       },
       orderBy: { date: 'desc' },
+      // Month view: every row of the month. Otherwise only the requested page reaches the database.
+      ...(monthFilter ? {} : { take: limit }),
     });
-    const expenses = (monthFilter
+    const expenses = monthFilter
       ? expensesInWindow.filter((expense) => isCalendarDateInMonth(expense.date, monthFilter!))
-      : expensesInWindow
-    ).slice(0, limit);
+      : expensesInWindow;
 
     return NextResponse.json({ expenses });
   } catch (error) {
