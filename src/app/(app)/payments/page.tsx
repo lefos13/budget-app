@@ -219,7 +219,7 @@ function PaymentsScreen() {
     }`;
 
   return (
-    <div className="max-w-3xl space-y-4" data-test="payments-page">
+    <div className={`${display === 'calendar' ? 'max-w-5xl' : 'max-w-3xl'} space-y-4`} data-test="payments-page">
       <header className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">

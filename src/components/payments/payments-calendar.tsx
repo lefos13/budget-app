@@ -67,7 +67,7 @@ export function PaymentsCalendar({ model, monthKey, currency, canSettle, settlin
                 <div
                   key={day.date}
                   aria-hidden="true"
-                  className="min-h-12 md:min-h-28 border-b border-r border-zinc-100 dark:border-zinc-800/70 bg-zinc-50/60 dark:bg-zinc-950/30 [&:nth-child(7n)]:border-r-0"
+                  className="min-h-12 md:min-h-24 border-b border-r border-zinc-100 dark:border-zinc-800/70 bg-zinc-50/60 dark:bg-zinc-950/30 [&:nth-child(7n)]:border-r-0"
                 />
               );
             }
@@ -78,7 +78,7 @@ export function PaymentsCalendar({ model, monthKey, currency, canSettle, settlin
                 data-date={day.date}
                 data-count={day.payments.length}
                 className={clsx(
-                  'relative min-h-12 md:min-h-28 border-b border-r border-zinc-100 dark:border-zinc-800/70 [&:nth-child(7n)]:border-r-0',
+                  'relative min-h-12 md:min-h-24 border-b border-r border-zinc-100 dark:border-zinc-800/70 [&:nth-child(7n)]:border-r-0',
                   isSelected && 'bg-indigo-50/70 dark:bg-indigo-950/30'
                 )}
               >
