@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { canLinkToSavings } from '@/lib/savings';
 import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { isValidMonthKey } from '@/lib/month';
@@ -192,7 +193,10 @@ export async function PATCH(
           walletId: plannedExpense.walletId,
           userId: user.id,
           action: 'PLANNED_EXPENSE_UPDATED',
-          details: `${user.name} updated planned expense "${result.title}"`,
+          details: encodeActivityDetails('PLANNED_EXPENSE_UPDATED', {
+            user: user.name,
+            title: result.title,
+          }),
         },
       });
 
@@ -202,7 +206,10 @@ export async function PATCH(
             walletId: plannedExpense.walletId,
             userId: user.id,
             action: 'PLANNED_EXPENSE_UNLINKED',
-            details: `${user.name} moved "${result.title}" to the current or a past month, so it is no longer saved for`,
+            details: encodeActivityDetails('PLANNED_EXPENSE_UNLINKED_MOVED', {
+              user: user.name,
+              title: result.title,
+            }),
           },
         });
         await closeBucketIfEmpty(tx, unlinkBucketId, user, disposition);
@@ -279,7 +286,10 @@ export async function DELETE(
           walletId: plannedExpense.walletId,
           userId: user.id,
           action: 'PLANNED_EXPENSE_DELETED',
-          details: `${user.name} deleted planned expense "${plannedExpense.title}"`,
+          details: encodeActivityDetails('PLANNED_EXPENSE_DELETED', {
+            user: user.name,
+            title: plannedExpense.title,
+          }),
         },
       });
 

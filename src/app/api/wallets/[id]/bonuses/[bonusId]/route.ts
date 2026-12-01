@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { canRemoveMonthAddition } from '@/lib/roles';
 
 /**
@@ -37,7 +38,11 @@ export async function DELETE(
           walletId: id,
           userId: user.id,
           action: 'BONUS_REMOVED',
-          details: `${user.name} removed €${bonus.amount.toFixed(2)} bonus budget from ${bonus.monthKey}`,
+          details: encodeActivityDetails('BONUS_REMOVED', {
+            user: user.name,
+            amount: bonus.amount.toFixed(2),
+            monthKey: bonus.monthKey,
+          }),
         },
       });
     });

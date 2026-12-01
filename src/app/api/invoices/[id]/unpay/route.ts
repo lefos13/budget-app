@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
 import { toCalendarDateKey } from '@/lib/calendar-date';
 
@@ -79,7 +80,14 @@ export async function POST(
           walletId: invoice.walletId,
           userId: user.id,
           action: invoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_UNPAID' : 'BILL_UNPAID',
-          details: `${user.name} undid the payment of ${invoice.type === 'SUBSCRIPTION' ? 'subscription' : 'bill'} "${invoice.title}" (€${invoice.amount.toFixed(2)})`,
+          details: encodeActivityDetails(
+            invoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_UNPAID' : 'BILL_UNPAID',
+            {
+              user: user.name,
+              title: invoice.title,
+              amount: invoice.amount.toFixed(2),
+            }
+          ),
         },
       });
 

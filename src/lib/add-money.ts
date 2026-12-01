@@ -17,7 +17,7 @@ export interface AddMoneyInput {
   amount: number;
   /** Month the bonus belongs to ('YYYY-MM'); ignored by the savings destinations. */
   month: string;
-  /** Optional label of a month addition ("Μπόνους Χριστουγέννων"). */
+  /** Optional label of a month addition ("Δώρο Χριστουγέννων"). */
   label?: string;
   /** Optional note of a savings movement. */
   note?: string;

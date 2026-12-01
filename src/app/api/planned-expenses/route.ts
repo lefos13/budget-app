@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import {
   addDaysToCalendarDateKey,
@@ -216,7 +217,11 @@ export async function POST(req: NextRequest) {
         walletId,
         userId: user.id,
         action: 'PLANNED_EXPENSE_ADDED',
-        details: `${user.name} added planned expense "${plannedExpense.title}" (€${plannedExpense.amount.toFixed(2)})`,
+        details: encodeActivityDetails('PLANNED_EXPENSE_ADDED', {
+          user: user.name,
+          title: plannedExpense.title,
+          amount: plannedExpense.amount.toFixed(2),
+        }),
       },
     });
 

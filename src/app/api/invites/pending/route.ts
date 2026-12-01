@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function GET(req: NextRequest) {
   try {
@@ -102,7 +103,10 @@ export async function POST(req: NextRequest) {
           walletId: invite.walletId,
           userId: user.id,
           action: 'INVITE_DECLINED',
-          details: `${user.name} declined the invitation to join as ${invite.role}`,
+          details: encodeActivityDetails('INVITE_DECLINED', {
+            user: user.name,
+            role: invite.role,
+          }),
         },
       });
 
@@ -134,7 +138,10 @@ export async function POST(req: NextRequest) {
           walletId: invite.walletId,
           userId: user.id,
           action: 'MEMBER_JOINED',
-          details: `${user.name} accepted targeted invitation to join as ${invite.role}`,
+          details: encodeActivityDetails('MEMBER_JOINED_INVITE', {
+            user: user.name,
+            role: invite.role,
+          }),
         },
       });
 

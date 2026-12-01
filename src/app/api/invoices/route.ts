@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   displayInvoiceStatus,
   isValidCalendarDateKey,
@@ -121,7 +122,15 @@ export async function POST(req: NextRequest) {
         walletId,
         userId: user.id,
         action: normalizedType === 'SUBSCRIPTION' ? 'SUBSCRIPTION_ADDED' : 'BILL_ADDED',
-        details: `${user.name} added upcoming ${normalizedType.toLowerCase()} "${invoice.title}" (€${invoice.amount.toFixed(2)}) due ${toCalendarDateKey(invoice.dueDate)}`,
+        details: encodeActivityDetails(
+          normalizedType === 'SUBSCRIPTION' ? 'SUBSCRIPTION_ADDED' : 'BILL_ADDED',
+          {
+            user: user.name,
+            title: invoice.title,
+            amount: invoice.amount.toFixed(2),
+            dueDate: toCalendarDateKey(invoice.dueDate),
+          }
+        ),
       },
     });
 

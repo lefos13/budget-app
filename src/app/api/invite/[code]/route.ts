@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function GET(
   req: NextRequest,
@@ -142,7 +143,11 @@ export async function POST(
         walletId: invite.walletId,
         userId: user.id,
         action: 'MEMBER_JOINED',
-        details: `${user.name} joined the wallet via invite code "${code}" as ${invite.role}`,
+        details: encodeActivityDetails('MEMBER_JOINED_CODE', {
+          user: user.name,
+          code,
+          role: invite.role,
+        }),
       },
     });
 

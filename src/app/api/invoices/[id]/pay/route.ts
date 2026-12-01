@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
 import {
   displayInvoiceStatus,
@@ -241,7 +242,14 @@ export async function POST(
             walletId: invoice.walletId,
             userId: user.id,
             action: invoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_PAID' : 'BILL_PAID',
-            details: `${user.name} marked ${invoice.type === 'SUBSCRIPTION' ? 'subscription' : 'bill'} "${invoice.title}" as paid (€${invoice.amount.toFixed(2)})`,
+            details: encodeActivityDetails(
+              invoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_PAID' : 'BILL_PAID',
+              {
+                user: user.name,
+                title: invoice.title,
+                amount: invoice.amount.toFixed(2),
+              }
+            ),
           },
         });
       }

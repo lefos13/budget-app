@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { getCurrentMonthKey, isValidMonthKey, compareMonthKeys } from '@/lib/month';
 import { allocate, computeBucketMonth, round2 } from '@/lib/savings';
 import { getOrCreateGeneralBucket, loadSavingsInputs, parseAmount } from '@/lib/savings-server';
@@ -89,7 +90,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           walletId: id,
           userId: user.id,
           action: 'SAVINGS_BUCKET_CREATED',
-          details: `${user.name} created goal "${created.name}"`,
+          details: encodeActivityDetails('SAVINGS_BUCKET_CREATED', {
+            user: user.name,
+            name: created.name,
+          }),
         },
       });
       return created;

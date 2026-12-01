@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
 import {
   closeBucketIfEmpty,
@@ -183,8 +184,17 @@ export async function POST(
           action: 'PLANNED_EXPENSE_REALIZED',
           details:
             fundedFromSavings > 0
-              ? `${user.name} marked planned expense "${plannedExpense.title}" as spent (€${expense.amount.toFixed(2)}, €${fundedFromSavings.toFixed(2)} from savings)`
-              : `${user.name} marked planned expense "${plannedExpense.title}" as spent (€${expense.amount.toFixed(2)})`,
+              ? encodeActivityDetails('PLANNED_EXPENSE_REALIZED_WITH_SAVINGS', {
+                  user: user.name,
+                  title: plannedExpense.title,
+                  amount: expense.amount.toFixed(2),
+                  fromSavings: fundedFromSavings.toFixed(2),
+                })
+              : encodeActivityDetails('PLANNED_EXPENSE_REALIZED', {
+                  user: user.name,
+                  title: plannedExpense.title,
+                  amount: expense.amount.toFixed(2),
+                }),
         },
       });
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function GET(req: NextRequest) {
   try {
@@ -119,7 +120,7 @@ export async function POST(req: NextRequest) {
         walletId: wallet.id,
         userId: user.id,
         action: 'WALLET_CREATED',
-        details: `Created new wallet "${wallet.name}"`,
+        details: encodeActivityDetails('WALLET_CREATED', { name: wallet.name }),
       },
     });
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 class UndoRefusedError extends Error {
   constructor(message: string) {
@@ -59,7 +60,11 @@ export async function POST(
           walletId: planned.walletId,
           userId: user.id,
           action: 'PLANNED_EXPENSE_UNREALIZED',
-          details: `${user.name} undid the payment of planned expense "${planned.title}" (€${planned.amount.toFixed(2)})`,
+          details: encodeActivityDetails('PLANNED_EXPENSE_UNREALIZED', {
+            user: user.name,
+            title: planned.title,
+            amount: planned.amount.toFixed(2),
+          }),
         },
       });
       return tx.plannedExpense.findUnique({ where: { id }, include: { category: true, user: true } });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function PATCH(
   req: NextRequest,
@@ -166,7 +167,10 @@ export async function PATCH(
         walletId: expense.walletId,
         userId: user.id,
         action: 'EXPENSE_UPDATED',
-        details: `${user.name} updated expense "${updated.title}"`,
+        details: encodeActivityDetails('EXPENSE_UPDATED', {
+          user: user.name,
+          title: updated.title,
+        }),
       },
     });
 
