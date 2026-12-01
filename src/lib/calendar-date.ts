@@ -196,6 +196,8 @@ export function displayInvoiceStatus(
 /**
  * The date of the expense that settles a bill or subscription: the day it was paid, except when it
  * was paid before its due month, where it belongs to that month (the month that budgeted it).
+ * `deploy/backfill-subscription-expenses.mjs` mirrors this rule in plain Node for the release;
+ * keep the two in step.
  */
 export function settledExpenseDate(dueDate: Date | string, paidAt: Date | string): Date {
   const dueMonthStartKey = monthCalendarDateBounds(monthKeyOfCalendarDate(dueDate)).start;
