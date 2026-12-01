@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Layers, Plus, Wallet } from 'lucide-react';
+import { CalendarDays, Download, Layers, List, Plus, Wallet } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
@@ -18,6 +18,9 @@ import {
   type UpcomingPayment,
 } from '@/lib/upcoming-payments';
 import { PaymentRow } from '@/components/payments/payment-row';
+import { PaymentsCalendar } from '@/components/payments/payments-calendar';
+import { IcsExportModal } from '@/components/calendar/ics-export-modal';
+import { paymentsDisplayFromQuery, type PaymentsDisplay } from '@/lib/payments-calendar';
 import { PaymentDetailSheet } from '@/components/payments/payment-detail-sheet';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
@@ -27,7 +30,8 @@ import { useDisposition, type DispositionChoice } from '@/components/savings/dis
  * filtered by the upcoming-payments read model. Settling sends bills to the paid-bill endpoint and
  * one-off payments to "mark as spent", which keeps the savings-funded split on the server.
  *
- * The filter lives in `?view=`, so old Alerts/Recurring links land straight on it.
+ * The filter lives in `?view=` and the list/calendar choice in `?display=`, so old Alerts,
+ * Recurring and Calendar links land straight on the right view.
  */
 export default function PaymentsPage() {
   return (
@@ -42,6 +46,8 @@ function PaymentsScreen() {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const view: PaymentsView = paymentsViewFromQuery(searchParams.get('view'));
+  const display: PaymentsDisplay = paymentsDisplayFromQuery(searchParams.get('display'));
+  const [isIcsOpen, setIsIcsOpen] = useState(false);
 
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -203,10 +209,17 @@ function PaymentsScreen() {
   const emptyActionClass =
     'min-h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer';
 
-  const openPayment = items.find((p) => p.key === openKey) ?? null;
+  const openPayment = model.items.find((p) => p.key === openKey) ?? null;
+  const listHref = view === 'month' ? '/payments' : `/payments?view=${view}`;
+  const displayLinkClass = (active: boolean) =>
+    `min-h-11 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+      active
+        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
+        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+    }`;
 
   return (
-    <div className="max-w-3xl space-y-4" data-test="payments-page">
+    <div className={`${display === 'calendar' ? 'max-w-5xl' : 'max-w-3xl'} space-y-4`} data-test="payments-page">
       <header className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -215,9 +228,11 @@ function PaymentsScreen() {
             </h1>
             <p
               className="text-sm text-zinc-600 dark:text-zinc-300 mt-0.5 tabular-nums"
-              data-test={view === 'repeating' ? 'payments-monthly-cost' : 'payments-summary'}
+              data-test={view === 'repeating' && display === 'list' ? 'payments-monthly-cost' : 'payments-summary'}
             >
-              {summaryLine}
+              {display === 'calendar'
+                ? interpolate(t('payments.summaryMonth'), { amount: formatCurrency(model.summary.monthTotal, currency) })
+                : summaryLine}
             </p>
           </div>
           {!isViewer && (
@@ -232,7 +247,46 @@ function PaymentsScreen() {
           )}
         </div>
 
+        {/* List or calendar, plus the calendar-app feed. Both views read the same read model. */}
+        <div className="flex items-center justify-between gap-2">
+          <nav
+            aria-label={t('payments.displayLabel')}
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800"
+          >
+            <Link
+              href={listHref}
+              data-test="payments-display-list"
+              aria-current={display === 'list' ? 'page' : undefined}
+              className={displayLinkClass(display === 'list')}
+            >
+              <List className="w-4 h-4" aria-hidden="true" />
+              <span>{t('payments.displayList')}</span>
+            </Link>
+            <Link
+              href="/payments?display=calendar"
+              data-test="payments-display-calendar"
+              aria-current={display === 'calendar' ? 'page' : undefined}
+              className={displayLinkClass(display === 'calendar')}
+            >
+              <CalendarDays className="w-4 h-4" aria-hidden="true" />
+              <span>{t('payments.displayCalendar')}</span>
+            </Link>
+          </nav>
+          <button
+            type="button"
+            onClick={() => setIsIcsOpen(true)}
+            data-test="payments-ics"
+            title={t('bills.syncIcsTooltip')}
+            aria-label={t('bills.syncIcsTooltip')}
+            className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden min-[400px]:inline">{t('payments.exportIcs')}</span>
+          </button>
+        </div>
+
         {/* Filters are links, so old Alerts/Recurring URLs land on one and the back button works. */}
+        {display === 'list' && (
         <nav
           aria-label={t('payments.filtersLabel')}
           className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -267,9 +321,20 @@ function PaymentsScreen() {
             );
           })}
         </nav>
+        )}
       </header>
 
-      {items.length === 0 ? (
+      {display === 'calendar' ? (
+        <PaymentsCalendar
+          model={model}
+          monthKey={model.monthKey}
+          currency={currency}
+          canSettle={!isViewer}
+          settlingKey={settlingKey}
+          onSettle={(payment) => void handleSettle(payment)}
+          onOpen={(payment) => setOpenKey(payment.key)}
+        />
+      ) : items.length === 0 ? (
         <div
           className="px-5 py-10 rounded-3xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center"
           data-test="payments-empty"
@@ -331,6 +396,8 @@ function PaymentsScreen() {
           onClose={() => setOpenKey(null)}
         />
       )}
+
+      <IcsExportModal isOpen={isIcsOpen} onClose={() => setIsIcsOpen(false)} />
 
       {disposition.element}
     </div>

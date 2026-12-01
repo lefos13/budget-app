@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { generateIcsCalendar } from '@/lib/ics-generator';
+import { calendarFeedFromWallet } from '@/lib/ics-generator';
 import { todayCalendarDateKey } from '@/lib/calendar-date';
 
 /**
- * Read-only bills feed for calendar apps. They cannot send cookies, so access is a per-member
+ * Read-only payments feed (bills, subscriptions, pending one-off payments) for calendar apps. They cannot send cookies, so access is a per-member
  * secret in `?token=` (issued by /api/wallets/[id]/calendar-token). Unknown wallet, missing or
  * wrong token all return the same 404 so the feed never confirms that a wallet exists.
  */
@@ -25,11 +25,11 @@ export async function GET(
     const wallet = await prisma.wallet.findUnique({
       where: { id },
       include: {
-        invoices: {
-          include: {
-            category: true,
-          },
-          orderBy: { dueDate: 'asc' },
+        invoices: { include: { category: true }, orderBy: { dueDate: 'asc' } },
+        plannedExpenses: {
+          where: { status: 'PENDING' },
+          include: { category: true },
+          orderBy: { expectedDate: 'asc' },
         },
       },
     });
@@ -38,24 +38,7 @@ export async function GET(
       return new NextResponse('Not found', { status: 404 });
     }
 
-    const bills = wallet.invoices.map((inv) => ({
-      id: inv.id,
-      seriesId: inv.seriesId,
-      title: inv.title,
-      amount: inv.amount,
-      type: inv.type,
-      currency: wallet.currency,
-      dueDate: inv.dueDate,
-      status: inv.status,
-      invoiceNumber: inv.invoiceNumber,
-      notes: inv.notes,
-      categoryName: inv.category?.name || 'General',
-      isRecurring: inv.isRecurring,
-      recurrenceInterval: inv.recurrenceInterval,
-      reminderDaysBefore: inv.reminderDaysBefore,
-    }));
-
-    const icsContent = generateIcsCalendar(wallet.name, bills, todayCalendarDateKey());
+    const icsContent = calendarFeedFromWallet(wallet, todayCalendarDateKey());
 
     return new NextResponse(icsContent, {
       status: 200,
