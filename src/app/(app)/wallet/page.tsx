@@ -111,7 +111,7 @@ export default function WalletPage() {
           <button
             type="button"
             onClick={() => setIsNewWalletOpen(true)}
-            className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+            className="min-h-11 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
           >
             {t('nav.createNewWallet')}
           </button>
