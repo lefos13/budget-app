@@ -151,8 +151,9 @@ function CategoryModalDialog({
           </button>
           <button
             type="submit"
+            data-test="category-save"
             disabled={isSubmitting}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-xs font-bold shadow-md shadow-indigo-600/20 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? t('categories.saving') : t('categories.save')}
           </button>
@@ -175,6 +176,7 @@ function CategoryModalDialog({
           </label>
           <input
             type="text"
+            data-test="category-name"
             required
             maxLength={40}
             placeholder={t('categories.namePlaceholder')}
@@ -274,6 +276,8 @@ function CategoryModalDialog({
           </div>
           <input
             type="number"
+            data-test="category-limit"
+            inputMode="decimal"
             min="0"
             step="0.01"
             required={!noLimit}
