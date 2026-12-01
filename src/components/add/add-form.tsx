@@ -330,41 +330,49 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
 
         {/* Saving for a future payment: one-off, Θα πληρωθεί, in a later month (the linking rule). */}
         {canSaveFor && (
-          <fieldset data-test="add-form-goal">
+          <fieldset data-test="add-form-goal" className="space-y-2">
             <legend className={LABEL}>{t('addForm.goalLabel')}</legend>
-            <label className="flex items-center gap-2 min-h-11 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 cursor-pointer">
+            <label
+              className={`flex items-center gap-2.5 min-h-11 px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                wantsGoal
+                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100'
+                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-zinc-800 dark:text-zinc-200'
+              }`}
+            >
               <input
                 type="checkbox"
                 data-test="add-form-goal-toggle"
                 checked={wantsGoal}
                 onChange={(e) => setWantsGoal(e.target.checked)}
-                className="size-4 accent-emerald-600"
+                className="size-4 accent-emerald-600 shrink-0"
               />
-              <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t('addForm.goalOption')}</span>
+              <span className="text-sm font-semibold">{t('addForm.goalOption')}</span>
             </label>
             {wantsGoal && (
-              <div className="mt-2 space-y-2">
-                <select
-                  data-test="add-form-goal-select"
-                  aria-label={t('addForm.goalLabel')}
-                  value={goalChoice.mode === 'EXISTING' ? goalChoice.bucketId : '__new'}
-                  onChange={(e) =>
-                    setGoalChoice(
-                      e.target.value === '__new'
-                        ? { mode: 'NEW' }
-                        : { mode: 'EXISTING', bucketId: e.target.value }
-                    )
-                  }
-                  className={FIELD}
-                >
-                  <option value="__new">{t('addForm.goalNew')}</option>
-                  {goals.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-                {goalChoice.mode === 'NEW' && (
+              <div className="space-y-2 pl-1">
+                {goals.length > 0 && (
+                  <select
+                    data-test="add-form-goal-select"
+                    aria-label={t('addForm.goalLabel')}
+                    value={goalChoice.mode === 'EXISTING' ? goalChoice.bucketId : '__new'}
+                    onChange={(e) =>
+                      setGoalChoice(
+                        e.target.value === '__new'
+                          ? { mode: 'NEW' }
+                          : { mode: 'EXISTING', bucketId: e.target.value }
+                      )
+                    }
+                    className={FIELD}
+                  >
+                    <option value="__new">{t('addForm.goalNew')}</option>
+                    {goals.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {(goals.length === 0 || goalChoice.mode === 'NEW') && (
                   <input
                     type="text"
                     data-test="add-form-goal-name"
@@ -375,6 +383,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
                     className={FIELD}
                   />
                 )}
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('addForm.goalHint')}</p>
               </div>
             )}
           </fieldset>

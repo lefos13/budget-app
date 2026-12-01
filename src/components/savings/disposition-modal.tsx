@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useState } from 'react';
-import { Landmark, PiggyBank } from 'lucide-react';
+import { Landmark, Target } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -66,14 +66,15 @@ export function DispositionModal({ bucketName, leftover, targets, onConfirm, onC
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2.5 rounded-xl text-sm sm:text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
+            className="min-h-11 sm:min-h-9 px-4 py-2 rounded-xl text-sm font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
           >
             {t('common.cancel')}
           </button>
           <button
             type="submit"
+            data-test="disposition-confirm"
             disabled={isSubmitting || (type === 'BUCKET' && !targetId)}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 sm:min-h-9 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? t('common.processing') : t('savings.dispositionConfirm')}
           </button>
@@ -101,7 +102,7 @@ export function DispositionModal({ bucketName, leftover, targets, onConfirm, onC
               onChange={() => setType('BUCKET')}
               className="accent-emerald-600"
             />
-            <PiggyBank className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span className="min-w-0 text-sm font-semibold text-zinc-900 dark:text-white break-words">{t('savings.dispositionOtherBucket')}</span>
           </label>
           {type === 'BUCKET' && targets.length > 0 && (

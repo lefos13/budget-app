@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PiggyBank } from 'lucide-react';
+import { Target } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -83,7 +83,7 @@ export function DepositModal({ bucket, suggestedAmount, onClose, onDone }: Depos
       description={interpolate(t('savings.depositSubtitle'), { month: monthLabel, bucket: bucket.name })}
       icon={
         <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-800/60">
-          <PiggyBank className="w-5 h-5" />
+          <Target className="w-5 h-5" />
         </div>
       }
       footer={
@@ -92,14 +92,15 @@ export function DepositModal({ bucket, suggestedAmount, onClose, onDone }: Depos
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2.5 rounded-xl text-sm sm:text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
+            className="min-h-11 sm:min-h-9 px-4 py-2 rounded-xl text-sm font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
           >
             {t('common.cancel')}
           </button>
           <button
             type="submit"
+            data-test="deposit-submit"
             disabled={isSubmitting || !canSubmit}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-11 sm:min-h-9 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting ? t('common.processing') : t('savings.depositButton')}
           </button>
@@ -113,6 +114,7 @@ export function DepositModal({ bucket, suggestedAmount, onClose, onDone }: Depos
           </label>
           <input
             id="deposit-amount"
+            data-test="deposit-amount"
             type="number"
             inputMode="decimal"
             min="0.01"
