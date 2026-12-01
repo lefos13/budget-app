@@ -6,6 +6,7 @@ import { isValidMonthKey, getCurrentMonthKey, addMonthsToKey } from '@/lib/month
 import { displayInvoiceStatus, userTodayCalendarDateKey, type CalendarDate } from '@/lib/calendar-date';
 import { MonthProjection } from '@/lib/month-projection';
 import type { UpcomingPaymentsModel } from '@/lib/upcoming-payments';
+import type { MonthSummary } from '@/lib/month-summary';
 import { useTranslation } from '@/context/LanguageContext';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 
@@ -55,6 +56,8 @@ export interface CategoryWithSpent {
   color: string;
   monthlyLimit: number | null;
   spent: number;
+  /** Upcoming payments in this category still to settle (including carry-over). */
+  stillDue: number;
   percentage: number;
 }
 
@@ -142,6 +145,8 @@ export interface WalletDetailData {
     overdueCount: number;
     paidCount: number;
     projection: MonthProjection;
+    /** One month summary: every money figure the screens show comes from here. */
+    summary: MonthSummary;
   };
   categories: CategoryWithSpent[];
   recentExpenses: ExpenseItem[];

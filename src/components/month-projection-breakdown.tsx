@@ -4,7 +4,7 @@ import React from 'react';
 import { Info } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
-import type { MonthProjection } from '@/lib/month-projection';
+import type { MonthSummary } from '@/lib/month-summary';
 
 function Row({
   label,
@@ -36,9 +36,11 @@ function Row({
 
 /**
  * Line-by-line explanation of the overview card: budget − used = remaining, remaining − still due = free to spend.
+ * It reads the month summary, so the lines always add up to the headline.
  */
-export function MonthProjectionBreakdown({ projection, currency }: { projection: MonthProjection; currency: string }) {
+export function MonthProjectionBreakdown({ summary, currency }: { summary: MonthSummary; currency: string }) {
   const { t } = useTranslation();
+  const { projection } = summary;
   const fmt = (amount: number) => formatCurrency(amount, currency);
   const strong = 'font-semibold text-zinc-900 dark:text-white';
   const positive = 'text-emerald-700 dark:text-emerald-400';
@@ -62,7 +64,7 @@ export function MonthProjectionBreakdown({ projection, currency }: { projection:
       <div className="border-t border-zinc-200 dark:border-zinc-800 my-1.5" />
       <div className="flex items-center justify-between text-xs sm:text-sm py-1.5">
         <span className="font-bold text-zinc-900 dark:text-white">{t.projection.remaining}</span>
-        <span className="font-bold tabular-nums text-zinc-900 dark:text-white">{fmt(projection.remaining)}</span>
+        <span data-test="budget-remaining" className="font-bold tabular-nums text-zinc-900 dark:text-white">{fmt(projection.remaining)}</span>
       </div>
 
       {/* Still due this month */}
@@ -110,7 +112,8 @@ export function MonthProjectionBreakdown({ projection, currency }: { projection:
       <div className="flex items-center justify-between text-xs sm:text-sm py-1.5">
         <span className="font-bold text-zinc-900 dark:text-white">{t.projection.freeToSpend}</span>
         <span
-          className={`font-black text-sm sm:text-base tabular-nums ${
+          data-test="breakdown-result"
+          className={`font-black text-sm sm:text-base tabular-nums whitespace-nowrap ${
             projection.isOverBudget ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
           }`}
         >

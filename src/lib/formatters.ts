@@ -9,8 +9,6 @@ import {
   type CalendarDate,
 } from './calendar-date';
 
-import { en } from './i18n/dictionaries/en';
-
 export { elLocale, enUS };
 
 export function formatCurrency(amount: number, currency: string = 'EUR'): string {
@@ -123,58 +121,4 @@ export function formatRelativeDueDate(
       isImminent: false,
     };
   }
-}
-
-/**
- * `committed` is money still due this month (bills, planned expenses...): it does not move the pace,
- * but it is held back from the daily amount left to spend.
- */
-export function calculateBudgetPacing(
-  totalBudget: number,
-  totalSpent: number,
-  currentDate: Date = new Date(),
-  committed: number = 0
-): {
-  percentageSpent: number;
-  expectedPercentage: number;
-  isOverPace: boolean;
-  dailyBudgetRemaining: number;
-  statusText: string;
-  statusKey: 'exceeded' | 'overPace' | 'underPace' | 'healthy';
-} {
-  const totalDaysInMonth = new Date(
-    currentDate.getFullYear(),
-    currentDate.getMonth() + 1,
-    0
-  ).getDate();
-  const currentDay = currentDate.getDate();
-
-  const expectedPercentage = Math.round((currentDay / totalDaysInMonth) * 100);
-  const percentageSpent = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
-
-  const daysRemaining = Math.max(1, totalDaysInMonth - currentDay);
-  const budgetRemaining = Math.max(0, totalBudget - totalSpent - committed);
-  const dailyBudgetRemaining = budgetRemaining / daysRemaining;
-
-  const isOverPace = percentageSpent > expectedPercentage + 5;
-
-  let statusKey: 'exceeded' | 'overPace' | 'underPace' | 'healthy' = 'healthy';
-  if (percentageSpent > 100) {
-    statusKey = 'exceeded';
-  } else if (isOverPace) {
-    statusKey = 'overPace';
-  } else if (percentageSpent < expectedPercentage - 10) {
-    statusKey = 'underPace';
-  }
-
-  const statusText = en.pacing[statusKey];
-
-  return {
-    percentageSpent,
-    expectedPercentage,
-    isOverPace,
-    dailyBudgetRemaining,
-    statusText,
-    statusKey,
-  };
 }

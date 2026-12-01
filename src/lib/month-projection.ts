@@ -2,6 +2,7 @@ import {
   compareCalendarDates,
   monthCalendarDateBounds,
   toCalendarDateKey,
+  type CalendarDate,
 } from './calendar-date';
 
 export interface ProjectionBillInput {
@@ -11,6 +12,8 @@ export interface ProjectionBillInput {
   status: string;
   paidAt: Date | string | null;
   linkedExpenseDate: Date | string | null;
+  /** Category the payment belongs to, for the per-category figures of the month summary. */
+  categoryId?: string | null;
 }
 
 export interface ProjectionPlannedInput {
@@ -19,6 +22,8 @@ export interface ProjectionPlannedInput {
   status: string;
   /** Part of a pending expense already covered by its savings bucket (only that remainder is committed). */
   fundedAmount?: number;
+  /** Category the expense belongs to, for the per-category figures of the month summary. */
+  categoryId?: string | null;
 }
 
 export interface ProjectionSavingsInput {
@@ -79,6 +84,75 @@ function toKey(val: Date | string | null | undefined): string | null {
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
 /**
+ * How one bill occurrence counts against a month. This is the one place that decides whether an
+ * occurrence is still to pay (inside the month or carried over from an earlier one) or already
+ * settled, so the projection and the per-category figures cannot drift apart.
+ *
+ * A subscription uses `paidInMonth` (it never creates an expense); a bill's settled money is its
+ * linked expense and is counted as `spent` instead.
+ */
+export interface BillMonthPosition {
+  isSubscription: boolean;
+  /** Unsettled amount the month still has to cover. */
+  stillToPay: number;
+  /** Part of `stillToPay` due inside the month. */
+  dueInMonth: number;
+  /** Part of `stillToPay` due before the month (unpaid carry-over). */
+  carriedOver: number;
+  /** Settled subscription amount charged to this month's budget. */
+  paidInMonth: number;
+}
+
+export function billMonthPosition(
+  bill: ProjectionBillInput,
+  monthStart: CalendarDate,
+  monthEnd: CalendarDate
+): BillMonthPosition {
+  const none: BillMonthPosition = {
+    isSubscription: bill.type === 'SUBSCRIPTION',
+    stillToPay: 0,
+    dueInMonth: 0,
+    carriedOver: 0,
+    paidInMonth: 0,
+  };
+  const dueKey = toKey(bill.dueDate);
+  if (dueKey === null || compareCalendarDates(dueKey, monthEnd) > 0) {
+    return none;
+  }
+  const inMonth = compareCalendarDates(dueKey, monthStart) >= 0;
+
+  if (bill.type === 'SUBSCRIPTION') {
+    const paidAtKey = toKey(bill.paidAt);
+    const isUnpaidAsOfE = bill.status !== 'PAID' || (paidAtKey !== null && compareCalendarDates(paidAtKey, monthEnd) > 0);
+    if (inMonth) {
+      if (isUnpaidAsOfE) return { ...none, stillToPay: bill.amount, dueInMonth: bill.amount };
+      return { ...none, paidInMonth: bill.amount };
+    }
+    if (isUnpaidAsOfE) {
+      return { ...none, stillToPay: bill.amount, carriedOver: bill.amount };
+    }
+    // Paid late: the money uses the budget of the month it was paid in.
+    if (paidAtKey !== null && compareCalendarDates(paidAtKey, monthStart) >= 0) {
+      return { ...none, paidInMonth: bill.amount };
+    }
+    return none;
+  }
+
+  // One-off bill: settled as of the month end when its linked expense or paid date is inside it.
+  const linkedExpenseKey = toKey(bill.linkedExpenseDate);
+  let isPaidAsOfE = false;
+  if (linkedExpenseKey !== null) {
+    isPaidAsOfE = compareCalendarDates(linkedExpenseKey, monthEnd) <= 0;
+  } else if (bill.status === 'PAID') {
+    const paidAtKey = toKey(bill.paidAt);
+    isPaidAsOfE = paidAtKey === null || compareCalendarDates(paidAtKey, monthEnd) <= 0;
+  }
+  if (isPaidAsOfE) return none;
+  if (inMonth) return { ...none, stillToPay: bill.amount, dueInMonth: bill.amount };
+  return { ...none, stillToPay: bill.amount, carriedOver: bill.amount };
+}
+
+/**
  * Computes projected remaining budget for a given month key.
  *
  * used = spent + savingsDeposited + subscriptionsPaid
@@ -107,53 +181,14 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
   let carryOverSubscriptions = 0;
 
   for (const bill of input.bills ?? []) {
-    const dueKey = toKey(bill.dueDate);
-    if (dueKey === null || compareCalendarDates(dueKey, end) > 0) {
-      continue;
-    }
-    const inMonth = compareCalendarDates(dueKey, start) >= 0;
-    const beforeMonth = compareCalendarDates(dueKey, start) < 0;
-
-    if (bill.type === 'SUBSCRIPTION') {
-      const paidAtKey = toKey(bill.paidAt);
-      const isUnpaidAsOfE = bill.status !== 'PAID' || (paidAtKey !== null && compareCalendarDates(paidAtKey, end) > 0);
-      if (inMonth) {
-        if (isUnpaidAsOfE) {
-          subscriptionsDue += bill.amount;
-        } else {
-          subscriptionsPaid += bill.amount;
-        }
-      } else if (beforeMonth) {
-        if (isUnpaidAsOfE) {
-          carryOverSubscriptions += bill.amount;
-        } else if (paidAtKey !== null && compareCalendarDates(paidAtKey, start) >= 0) {
-          // Paid late: it uses the budget of the month it was paid in
-          subscriptionsPaid += bill.amount;
-        }
-      }
+    const position = billMonthPosition(bill, start, end);
+    if (position.isSubscription) {
+      subscriptionsDue += position.dueInMonth;
+      carryOverSubscriptions += position.carriedOver;
+      subscriptionsPaid += position.paidInMonth;
     } else {
-      // One-off bill (type !== 'SUBSCRIPTION')
-      const linkedExpenseKey = toKey(bill.linkedExpenseDate);
-      let isPaidAsOfE = false;
-
-      if (linkedExpenseKey !== null) {
-        isPaidAsOfE = compareCalendarDates(linkedExpenseKey, end) <= 0;
-      } else {
-        if (bill.status === 'PAID') {
-          const paidAtKey = toKey(bill.paidAt);
-          isPaidAsOfE = paidAtKey === null || compareCalendarDates(paidAtKey, end) <= 0;
-        } else {
-          isPaidAsOfE = false;
-        }
-      }
-
-      if (!isPaidAsOfE) {
-        if (inMonth) {
-          billsDue += bill.amount;
-        } else if (beforeMonth) {
-          carryOverBills += bill.amount;
-        }
-      }
+      billsDue += position.dueInMonth;
+      carryOverBills += position.carriedOver;
     }
   }
 
