@@ -206,6 +206,10 @@ model SavingsBucket {
   icon            String               @default("PiggyBank")
   status          String               @default("ACTIVE") // ACTIVE | CLOSED
   closedAt        DateTime?
+  // A goal with a target and no linked payment is free-standing: it never auto-closes and suggests
+  // (targetAmount − saved) ÷ months left each month. Linked goals leave both null (per-expense rule).
+  targetAmount    Float?
+  targetMonth     String? // 'YYYY-MM', the month the target is reached
   wallet          Wallet               @relation(fields: [walletId], references: [id], onDelete: Cascade)
   plannedExpenses PlannedExpense[]
   transactions    SavingsTransaction[]

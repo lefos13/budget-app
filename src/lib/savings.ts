@@ -53,6 +53,10 @@ export interface SavingsBucketInput {
   ledger: SavingsLedgerEntry[];
   /** PENDING planned expenses currently linked to the bucket. */
   pending: SavingsPlannedInput[];
+  /** Target of a free-standing goal ("Διακοπές, €1.000, ως Ιούλιο"). Null for linked goals. */
+  targetAmount?: number | null;
+  /** Month ('YYYY-MM') the free-standing goal should be reached in. Null when there is no deadline. */
+  targetMonth?: string | null;
 }
 
 export interface ExpenseAllocation {
@@ -88,6 +92,12 @@ export interface BucketMonth {
   deposited: number;
   /** BUDGET_BOOST total in the month, positive (GENERAL only). */
   boost: number;
+  /** True for a goal with its own target and no linked payment: it never auto-closes. */
+  isFreeStanding: boolean;
+  /** Months left until a free-standing goal's target month (0 when it is this month or past). */
+  monthsLeft: number;
+  /** Money still missing to reach the target, never negative. */
+  remainingToTarget: number;
 }
 
 export interface SavingsMonth {
@@ -138,6 +148,59 @@ export function canLinkToSavings(expectedDate: Date | string, now: Date = new Da
   const d = toDate(expectedDate);
   if (!d) return false;
   return compareMonthKeys(getMonthKey(d), getCurrentMonthKey(now)) > 0;
+}
+
+/** A goal with its own target and no linked payment is free-standing ("Διακοπές, €1.000, ως Ιούλιο"). */
+export function isFreeStandingGoal(
+  bucket: Pick<SavingsBucketInput, 'kind' | 'pending' | 'targetAmount'>
+): boolean {
+  return (
+    bucket.kind !== 'GENERAL' &&
+    typeof bucket.targetAmount === 'number' &&
+    bucket.targetAmount > 0 &&
+    (bucket.pending ?? []).length === 0
+  );
+}
+
+/**
+ * Months left before a free-standing goal's target month: contributions happen in months M … T−1,
+ * so a target in month T evaluated in month M has T − M. 0 in the target month or later.
+ */
+export function goalMonthsLeft(monthKey: MonthKey, targetMonth: string | null | undefined): number {
+  if (!targetMonth) return 0;
+  const parsed = parseMonthKey(targetMonth);
+  if (!parsed) return 0;
+  return parsed.year * 12 + parsed.monthIndex - monthIndex(monthKey);
+}
+
+/**
+ * The suggested monthly amount of a free-standing goal: (target − saved) ÷ months left, rounded up to
+ * the cent so following the schedule never falls short. 0 when the target is reached or its month came.
+ */
+export function goalContribution(
+  balance: number,
+  targetAmount: number | null | undefined,
+  monthKey: MonthKey,
+  targetMonth: string | null | undefined
+): number {
+  if (typeof targetAmount !== 'number' || !(targetAmount > 0)) return 0;
+  const months = goalMonthsLeft(monthKey, targetMonth);
+  if (months < 1) return 0;
+  const remaining = round2(targetAmount - Math.max(0, balance));
+  return remaining > 0 ? ceil2(remaining / months) : 0;
+}
+
+/**
+ * The one lifecycle rule for a sub-bucket: it closes on its own only when it is not a free-standing
+ * goal and has no pending linked payment left. A goal with a target stays open until it is closed.
+ */
+export function shouldAutoCloseBucket(
+  bucket: Pick<SavingsBucketInput, 'kind' | 'targetAmount'>,
+  pendingCount: number
+): boolean {
+  if (bucket.kind === 'GENERAL') return false;
+  if (typeof bucket.targetAmount === 'number' && bucket.targetAmount > 0) return false;
+  return pendingCount === 0;
 }
 
 /** Sum of ledger amounts, optionally only entries strictly before `before`. */
@@ -237,6 +300,22 @@ function totalContribution(allocs: ExpenseAllocation[]): number {
 }
 
 /**
+ * What a bucket is scheduled to receive in `monthKey`: the per-expense contributions of a linked goal,
+ * or the free-standing goal's suggested amount. The one place future months are simulated from.
+ */
+function scheduledContribution(
+  bucket: SavingsBucketInput,
+  pending: SavingsPlannedInput[],
+  balance: number,
+  monthKey: MonthKey
+): number {
+  if (isFreeStandingGoal({ ...bucket, pending })) {
+    return goalContribution(balance, bucket.targetAmount, monthKey, bucket.targetMonth);
+  }
+  return totalContribution(allocate(balance, pending, monthKey));
+}
+
+/**
  * Simulates the bucket from the current month up to the start of `targetKey`, assuming every scheduled
  * contribution is deposited and every expense is paid (drawn) in its due month.
  */
@@ -250,7 +329,7 @@ function simulateFuture(
   let balance = bucketBalance(bucket.ledger);
   let pending = sortPending(bucket.pending);
 
-  const dueCurrent = totalContribution(allocate(startCurrent, pending, currentKey));
+  const dueCurrent = scheduledContribution(bucket, pending, startCurrent, currentKey);
   balance = round2(balance + Math.max(0, dueCurrent - contributedInMonth(bucket.ledger, currentKey)));
 
   let key = currentKey;
@@ -267,7 +346,7 @@ function simulateFuture(
     pending = stillPending;
     key = addMonthsToKey(key, 1);
     if (compareMonthKeys(key, targetKey) >= 0) break;
-    balance = round2(balance + totalContribution(allocate(balance, pending, key)));
+    balance = round2(balance + scheduledContribution(bucket, pending, balance, key));
   }
   return { balanceStart: balance, pending };
 }
@@ -292,25 +371,41 @@ export function computeBucketMonth(
   }
 
   const isGoal = bucket.kind !== 'GENERAL';
-  const allocations = isGoal ? allocate(balanceStart, pending, monthKey) : [];
-  const contributionDue = totalContribution(allocations);
+  const freeStanding = isGoal && isFreeStandingGoal(bucket);
+  // A free-standing goal has no per-expense allocations: its own target drives the month.
+  const allocations = isGoal && !freeStanding ? allocate(balanceStart, pending, monthKey) : [];
+  const contributionDue = freeStanding
+    ? goalContribution(balanceStart, bucket.targetAmount, monthKey, bucket.targetMonth)
+    : totalContribution(allocations);
   const contributed = isFuture ? 0 : contributedInMonth(bucket.ledger, monthKey);
   const deposited = isFuture ? 0 : depositedInMonth(bucket.ledger, monthKey);
   const boost = isFuture ? 0 : boostInMonth(bucket.ledger, monthKey);
+  const target = freeStanding
+    ? round2(bucket.targetAmount as number)
+    : round2(sortPending(bucket.pending).reduce((sum, p) => sum + p.amount, 0));
 
   return {
     bucketId: bucket.id,
     kind: bucket.kind,
     balanceStart,
     balanceNow,
-    target: round2(sortPending(bucket.pending).reduce((sum, p) => sum + p.amount, 0)),
+    target,
     allocations,
     contributionDue,
     contributed,
-    // Only buckets still saving for something have a due amount (closed buckets have no pending expenses).
-    savingsDue: isGoal && allocations.length > 0 ? round2(Math.max(0, contributionDue - contributed)) : 0,
+    // Only buckets still saving for something have a due amount: linked ones need a pending expense,
+    // free-standing ones keep saving until their target month.
+    savingsDue:
+      isGoal && (freeStanding || allocations.length > 0)
+        ? round2(Math.max(0, contributionDue - contributed))
+        : 0,
     deposited,
     boost,
+    isFreeStanding: freeStanding,
+    monthsLeft: freeStanding ? Math.max(0, goalMonthsLeft(monthKey, bucket.targetMonth)) : 0,
+    remainingToTarget: freeStanding
+      ? round2(Math.max(0, (bucket.targetAmount as number) - balanceStart))
+      : 0,
   };
 }
 
