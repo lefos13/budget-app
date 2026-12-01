@@ -375,7 +375,9 @@ async function runBackendVerification() {
   console.log(`✓ POST /api/invoices created SUBSCRIPTION "${invJson.invoice.title}"`);
 
   // 5b. GET /api/invoices filtering by type
-  const getSubReq = new NextRequest(`http://localhost:3000/api/invoices?walletId=${regJson.wallet.id}&type=SUBSCRIPTION`);
+  const getSubReq = new NextRequest(`http://localhost:3000/api/invoices?walletId=${regJson.wallet.id}&type=SUBSCRIPTION`, {
+    headers: { cookie: `${AUTH_COOKIE_NAME}=${sessionCookie}` },
+  });
   const getSubRes = await invoicesGetRoute(getSubReq);
   if (getSubRes.status !== 200) throw new Error('Failed to query subscriptions via GET /api/invoices');
   const getSubJson = await getSubRes.json();

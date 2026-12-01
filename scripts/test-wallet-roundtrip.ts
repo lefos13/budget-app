@@ -720,14 +720,34 @@ async function run() {
     assert.notEqual(pairs[0].transferGroupId, 'g1', 'transfer group ids are regenerated');
     assert.equal(pairs[0]._sum.amount, 0);
 
-    // ACTIVE bucket without a pending expense in the file → closed on import, money to General
+    // A plain goal in the file — no link, no target — is a goal the household made itself: it stays
+    // open (review item 1). The old import closed it and moved its money to General.
+    const standaloneTarget = await prisma.wallet.create({
+      data: { name: `Savings Standalone ${timestamp}`, members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] } },
+    });
+    createdWalletIds.push(standaloneTarget.id);
+    const standaloneRes = await importSavings(standaloneTarget.id, {
+      version: '2.4',
+      savingsBuckets: [{ ref: 'b1', kind: 'GOAL', name: 'Standalone', status: 'ACTIVE' }],
+      savingsTransactions: [{ ref: 't1', bucketRef: 'b1', type: 'DEPOSIT', amount: 75, date: now.toISOString() }],
+    });
+    assert.equal(standaloneRes.status, 200);
+    const standaloneSummary = await summarize(standaloneTarget.id);
+    assert.deepEqual(
+      standaloneSummary.buckets.map((b) => [b.kind, b.status, b.balance]),
+      [['GENERAL', 'ACTIVE', 0], ['GOAL', 'ACTIVE', 75]],
+      'a goal created directly stays open with its money'
+    );
+
+    // A bucket the file marks as created by a payment, with no pending payment left, still closes on
+    // import and moves its money to General (the invariant that keeps linked buckets honest).
     const orphanTarget = await prisma.wallet.create({
       data: { name: `Savings Orphan ${timestamp}`, members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] } },
     });
     createdWalletIds.push(orphanTarget.id);
     const orphanRes = await importSavings(orphanTarget.id, {
-      version: '2.1',
-      savingsBuckets: [{ ref: 'b1', kind: 'GOAL', name: 'Orphan', status: 'ACTIVE' }],
+      version: '2.4',
+      savingsBuckets: [{ ref: 'b1', kind: 'GOAL', name: 'Orphan', status: 'ACTIVE', createdFromPayment: true }],
       savingsTransactions: [{ ref: 't1', bucketRef: 'b1', type: 'DEPOSIT', amount: 75, date: now.toISOString() }],
     });
     assert.equal(orphanRes.status, 200);
@@ -735,7 +755,7 @@ async function run() {
     assert.deepEqual(
       orphanSummary.buckets.map((b) => [b.kind, b.status, b.balance]),
       [['GENERAL', 'ACTIVE', 75], ['GOAL', 'CLOSED', 0]],
-      'orphan bucket closed, its €75 moved to General'
+      'payment-linked bucket with no payment left closed, its €75 moved to General'
     );
 
     // Inconsistent ledger (money out of a bucket that never had any) → 400, nothing written
