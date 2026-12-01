@@ -269,6 +269,7 @@ export async function loadSavingsInputs(db: Db, walletId: string) {
     pending: b.plannedExpenses,
     targetAmount: b.targetAmount,
     targetMonth: b.targetMonth,
+    createdFromPayment: b.createdFromPayment,
   }));
   return { buckets, inputs };
 }

@@ -236,12 +236,25 @@ export async function backfillSubscriptionExpenses(db, options = {}) {
   };
 }
 
-/** Release/local CLI entry: connect with DATABASE_URL, backfill, report, exit non-zero on failure. */
+/**
+ * Release entry: the whole backfill in ONE transaction, so a mid-run failure leaves no partial rows
+ * (the old release counts paid subscriptions separately; a partial run would double-count them).
+ * The month-figures check throws inside the transaction and therefore rolls everything back.
+ * Import and tests call `backfillSubscriptionExpenses` with their own transaction instead.
+ */
+export async function runBackfillSubscriptionExpenses(client, options = {}) {
+  return client.$transaction((tx) => backfillSubscriptionExpenses(tx, options), {
+    maxWait: 10000,
+    timeout: 300000,
+  });
+}
+
+/** Release/local CLI entry: connect with DATABASE_URL, backfill atomically, report, exit non-zero on failure. */
 async function main() {
   const { PrismaClient } = await import('@prisma/client');
   const prisma = new PrismaClient();
   try {
-    const summary = await backfillSubscriptionExpenses(prisma);
+    const summary = await runBackfillSubscriptionExpenses(prisma);
     console.log(
       `[backfill-subscription-expenses] done: ${summary.created} expense(s) created, ` +
         `${summary.monthsChecked} month(s) checked across ${summary.wallets.length} wallet(s)`

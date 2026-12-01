@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
-import { normalizeDomainDates } from '../deploy/normalize-domain-dates.mjs';
+import { normalizeDomainDates, runNormalizeDomainDates } from '../deploy/normalize-domain-dates.mjs';
 import { toCalendarDate } from '../src/lib/calendar-date';
 
 /*
@@ -109,6 +109,57 @@ async function run() {
     assert.equal(second.totalUpdated, 0, 'a second run changes nothing');
     assert.ok(linesSecondRun.every((line) => line.includes('0 updated')));
     console.log('✓ Test 3: the step is idempotent');
+
+    // 4. The release entry runs the whole step in one transaction: a failure halfway leaves every row
+    // as it was, because the old release is still live and must keep seeing the original data.
+    const legacyA = await prisma.invoiceBill.create({
+      data: { walletId: wallet.id, userId: user.id, title: 'Atomic A', amount: 1, dueDate: legacy, status: 'PENDING' },
+    });
+    const legacyB = await prisma.invoiceBill.create({
+      data: { walletId: wallet.id, userId: user.id, title: 'Atomic B', amount: 1, dueDate: legacy, status: 'PENDING' },
+    });
+    let writes = 0;
+    const failingClient = {
+      $transaction: (callback: (tx: unknown) => Promise<unknown>, options?: unknown) =>
+        prisma.$transaction((tx) => {
+          const failing = new Proxy(tx, {
+            get(target, prop, receiver) {
+              const value = Reflect.get(target, prop, receiver);
+              if (prop === 'invoiceBill' && value && typeof value === 'object') {
+                return new Proxy(value, {
+                  get(model, method, modelReceiver) {
+                    const fn = Reflect.get(model, method, modelReceiver);
+                    if (method !== 'update') return typeof fn === 'function' ? fn.bind(model) : fn;
+                    return (...args: unknown[]) => {
+                      writes += 1;
+                      if (writes === 2) throw new Error('simulated failure');
+                      return fn.apply(model, args);
+                    };
+                  },
+                });
+              }
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+          return callback(failing);
+        }, options as never),
+    };
+    await assert.rejects(
+      runNormalizeDomainDates(failingClient as never, { walletId: wallet.id, log: () => {} }),
+      /simulated failure/
+    );
+    assert.equal(writes, 2, 'the first write happened before the failure');
+    assert.equal(
+      (await prisma.invoiceBill.findUnique({ where: { id: legacyA.id } }))?.dueDate.toISOString(),
+      legacy.toISOString(),
+      'the first write is rolled back'
+    );
+    assert.equal(
+      (await prisma.invoiceBill.findUnique({ where: { id: legacyB.id } }))?.dueDate.toISOString(),
+      legacy.toISOString(),
+      'the failing row is untouched'
+    );
+    console.log('✓ Test 4: a mid-run failure rolls the whole normalisation back');
 
     console.log('\n🎉 ALL DOMAIN-DATE NORMALISATION TESTS PASSED SUCCESSFULLY!\n');
   } catch (err) {

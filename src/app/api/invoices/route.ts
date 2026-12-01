@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { encodeActivityDetails } from '@/lib/activity-log';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import {
   displayInvoiceStatus,
   isValidCalendarDateKey,
@@ -20,6 +21,11 @@ function resolveToday(req: NextRequest): CalendarDate {
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await getCurrentUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const walletId = searchParams.get('walletId');
     const status = searchParams.get('status');
@@ -27,6 +33,13 @@ export async function GET(req: NextRequest) {
 
     if (!walletId) {
       return NextResponse.json({ error: 'walletId is required' }, { status: 400 });
+    }
+
+    const membership = await prisma.walletMember.findUnique({
+      where: { walletId_userId: { walletId, userId: user.id } },
+    });
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const where: Prisma.InvoiceBillWhereInput = { walletId };
@@ -38,7 +51,7 @@ export async function GET(req: NextRequest) {
       where,
       include: {
         category: true,
-        paidByUser: true,
+        paidByUser: { select: SAFE_USER_SELECT },
       },
       orderBy: { dueDate: 'asc' },
     });
@@ -87,6 +100,16 @@ export async function POST(req: NextRequest) {
 
     if (!walletId || !title || amount === undefined || !dueDate) {
       return NextResponse.json({ error: 'Missing required bill fields' }, { status: 400 });
+    }
+
+    const membership = await prisma.walletMember.findUnique({
+      where: { walletId_userId: { walletId, userId: user.id } },
+    });
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (membership.role === 'VIEWER') {
+      return NextResponse.json({ error: 'Viewers cannot edit bills' }, { status: 403 });
     }
 
     const normalizedType = type && type.toUpperCase() === 'SUBSCRIPTION' ? 'SUBSCRIPTION' : 'BILL';
@@ -143,11 +166,31 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const user = await getCurrentUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
     if (!id) {
       return NextResponse.json({ error: 'Invoice id is required' }, { status: 400 });
+    }
+
+    const invoice = await prisma.invoiceBill.findUnique({ where: { id } });
+    if (!invoice) {
+      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+    }
+
+    const membership = await prisma.walletMember.findUnique({
+      where: { walletId_userId: { walletId: invoice.walletId, userId: user.id } },
+    });
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (membership.role === 'VIEWER') {
+      return NextResponse.json({ error: 'Viewers cannot edit bills' }, { status: 403 });
     }
 
     await prisma.invoiceBill.delete({

@@ -122,6 +122,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             walletId: plannedExpense.walletId,
             kind: 'GOAL',
             name: newBucketData.name,
+            createdFromPayment: true,
             ...(newBucketData.color ? { color: newBucketData.color } : {}),
             ...(newBucketData.icon ? { icon: newBucketData.icon } : {}),
           },

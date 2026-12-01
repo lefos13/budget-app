@@ -62,7 +62,7 @@ async function main() {
     assert.equal(legacyStored?.dueDate.toISOString(), '2026-12-15T00:00:00.000Z', 'POST normalises to UTC midnight');
     console.log('✓ POST stores domain dates at UTC midnight of their Athens calendar day');
 
-    const listRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}`);
+    const listRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}`, { headers });
     assert.equal(listRes.status, 200);
     const list = (await listRes.json()) as {
       today: string;
@@ -76,7 +76,7 @@ async function main() {
     assert.equal(byTitle.get('Due yesterday')?.overdue, true, 'due yesterday is overdue');
     console.log('✓ GET /api/invoices derives overdue from the date rule, not the stored status');
 
-    const overdueRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}&status=OVERDUE`);
+    const overdueRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}&status=OVERDUE`, { headers });
     const overdueList = (await overdueRes.json()) as { invoices: { id: string }[] };
     assert.deepEqual(overdueList.invoices.map((inv) => inv.id), [dueYesterday.id], 'only yesterday is overdue');
     console.log('✓ status=OVERDUE returns exactly the past-due unsettled bills');
@@ -92,7 +92,7 @@ async function main() {
     assert.equal(patched?.status, 'PENDING');
     console.log('✓ PATCH normalises the due date and derives PENDING from the date rule');
 
-    const walletRes = await fetch(`${BASE_URL}/api/wallets/${wallet.id}?month=2026-12&today=${today}`);
+    const walletRes = await fetch(`${BASE_URL}/api/wallets/${wallet.id}?month=2026-12&today=${today}`, { headers });
     assert.equal(walletRes.status, 200);
     const walletJson = (await walletRes.json()) as {
       today: string;
@@ -120,7 +120,7 @@ async function main() {
     const expense = await prisma.expense.findFirst({ where: { invoiceId: dueYesterday.id } });
     assert.equal(expense?.date.toISOString(), '2026-12-14T00:00:00.000Z', 'settled expense keeps the calendar day');
 
-    const afterRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}`);
+    const afterRes = await fetch(`${BASE_URL}/api/invoices?walletId=${wallet.id}&today=${today}`, { headers });
     const afterList = (await afterRes.json()) as { invoices: { id: string; overdue: boolean }[] };
     assert.equal(afterList.invoices.find((inv) => inv.id === dueYesterday.id)?.overdue, false, 'settled is never overdue');
     console.log('✓ settling a past-due bill makes it settled everywhere without moving its day');

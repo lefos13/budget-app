@@ -24,7 +24,8 @@ export function encodeActivityDetails(
 
 /*
  * New entries are JSON with { key, params }; old English entries are plain text
- * and pass through unchanged. Role parameters are translated on read via dict.roles.
+ * and pass through unchanged. Role parameters are translated on read via dict.roles, and an outside
+ * author carried by an import (`params.by`) is appended in the reader's language.
  */
 export function renderActivityDetails(details: string, dict: Dictionary): string {
   if (!details || !details.startsWith('{')) return details;
@@ -43,7 +44,11 @@ export function renderActivityDetails(details: string, dict: Dictionary): string
         resolved.role = roles[resolved.role];
       }
     }
-    return interpolate(template, resolved);
+    const rendered = interpolate(template, resolved);
+    // An imported entry written by someone who is not a member: "(by Name)" / "(από Name)".
+    const by = typeof resolved.by === 'string' ? resolved.by.trim() : '';
+    if (!by) return rendered;
+    return `${rendered} (${interpolate(templates.byAuthor ?? 'by {by}', { by })})`;
   } catch {
     return details;
   }

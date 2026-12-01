@@ -78,8 +78,8 @@ export interface MonthSummary {
   spent: number;
   /** Money moved into savings this month. */
   saved: number;
-  /** Free to spend spread over the days left in the month. */
-  dailyFreeToSpend: number;
+  /** Free to spend spread over the days left in the month; null once the month is over. */
+  dailyFreeToSpend: number | null;
   /** used ÷ effective budget, as a whole percentage, for the budget bar. */
   percentUsed: number;
   categories: MonthSummaryCategory[];
@@ -228,6 +228,7 @@ export function computeMonthSummary(input: MonthSummaryInput): MonthSummary {
   const percentUsed = effectiveBudget > 0 ? Math.round((projection.used / effectiveBudget) * 100) : 0;
   const { daysRemaining } = monthProgress(input.monthKey, input.today);
   const thisMonth = monthKeyOfCalendarDate(input.today);
+  const isPastMonth = compareMonthKeys(input.monthKey, thisMonth) < 0;
 
   return {
     monthKey: input.monthKey,
@@ -238,7 +239,8 @@ export function computeMonthSummary(input: MonthSummaryInput): MonthSummary {
     stillToPay: projection.committedTotal,
     spent: projection.spent,
     saved: projection.savingsDeposited,
-    dailyFreeToSpend: round2(projection.projectedRemaining / daysRemaining),
+    // A month that is over cannot spread money over its remaining days: no per-day figure.
+    dailyFreeToSpend: isPastMonth ? null : round2(projection.projectedRemaining / daysRemaining),
     percentUsed,
     categories,
     pace: computePace(input.monthKey, input.today, projection, everydaySpent),

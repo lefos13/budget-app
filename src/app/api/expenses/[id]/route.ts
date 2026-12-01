@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseCalendarDateInput } from '@/lib/calendar-date';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function PATCH(
@@ -158,7 +159,7 @@ export async function PATCH(
       },
       include: {
         category: true,
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
     });
 

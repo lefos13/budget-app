@@ -16,7 +16,7 @@ export async function GET(
         wallet: {
           include: {
             members: {
-              include: { user: true },
+              include: { user: { select: { name: true, avatarUrl: true } } },
             },
             _count: {
               select: { expenses: true, invoices: true },

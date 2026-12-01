@@ -4,7 +4,7 @@ import { computeMonthSummary, type MonthSummary } from '../src/lib/month-summary
 import { computeSavingsMonth } from '../src/lib/savings';
 import { loadSavingsInputs } from '../src/lib/savings-server';
 import { isCalendarDateInMonth, toCalendarDateKey } from '../src/lib/calendar-date';
-import { backfillSubscriptionExpenses } from '../deploy/backfill-subscription-expenses.mjs';
+import { backfillSubscriptionExpenses, runBackfillSubscriptionExpenses } from '../deploy/backfill-subscription-expenses.mjs';
 
 /*
  * The one-off backfill of linked expenses for already-settled subscription occurrences.
@@ -279,6 +279,71 @@ async function run() {
     assert.equal(await prisma.expense.count({ where: { invoiceId: otherSub.id } }), 1);
 
     console.log('✓ backfill: one linked expense per settled occurrence, identical month figures, idempotent');
+
+    // 6. The release entry runs the whole backfill in one transaction: a mid-run failure leaves no
+    // partial rows, so the still-live old release cannot double-count a subscription.
+    const atomic = await prisma.wallet.create({
+      data: {
+        name: `Backfill Atomic ${suffix}`,
+        monthlyBudget: 800,
+        members: { create: [{ userId: creator.id, role: 'OWNER' }] },
+      },
+    });
+    walletIds.push(atomic.id);
+    for (const [index, amount] of [11, 12].entries()) {
+      await prisma.invoiceBill.create({
+        data: {
+          walletId: atomic.id,
+          userId: creator.id,
+          title: `Atomic sub ${index}`,
+          amount,
+          dueDate: new Date(`2026-0${index + 4}-10T00:00:00.000Z`),
+          status: 'PAID',
+          type: 'SUBSCRIPTION',
+          isRecurring: true,
+          recurrenceInterval: 'MONTHLY',
+          paidAt: new Date(`2026-0${index + 4}-10T00:00:00.000Z`),
+        },
+      });
+    }
+    let creates = 0;
+    const failingClient = {
+      $transaction: (callback: (tx: unknown) => Promise<unknown>, options?: unknown) =>
+        prisma.$transaction((tx) => {
+          const failing = new Proxy(tx, {
+            get(target, prop, receiver) {
+              const value = Reflect.get(target, prop, receiver);
+              if (prop === 'expense' && value && typeof value === 'object') {
+                return new Proxy(value, {
+                  get(model, method, modelReceiver) {
+                    const fn = Reflect.get(model, method, modelReceiver);
+                    if (method !== 'create') return typeof fn === 'function' ? fn.bind(model) : fn;
+                    return (...args: unknown[]) => {
+                      creates += 1;
+                      if (creates === 2) throw new Error('simulated failure');
+                      return fn.apply(model, args);
+                    };
+                  },
+                });
+              }
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+          return callback(failing);
+        }, options as never),
+    };
+    await assert.rejects(
+      runBackfillSubscriptionExpenses(failingClient as never, { walletId: atomic.id, log: () => {} }),
+      /simulated failure/
+    );
+    assert.equal(creates, 2, 'the first expense was written before the failure');
+    assert.equal(
+      await prisma.expense.count({ where: { walletId: atomic.id, invoiceId: { not: null } } }),
+      0,
+      'the whole backfill is rolled back, so nothing is double-counted'
+    );
+    console.log('✓ backfill: a mid-run failure rolls the whole run back');
+
     console.log('\n🎉 Subscription-expense backfill tests passed!\n');
   } finally {
     for (const walletId of walletIds) {

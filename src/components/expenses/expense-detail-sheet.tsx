@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Pencil, Trash2, Receipt } from 'lucide-react';
+import { Pencil, Trash2, Receipt, Undo2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp, type ExpenseItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -20,7 +20,7 @@ interface ExpenseDetailSheetProps {
  * Used by Expenses and by the Month screen's recent rows.
  */
 export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps) {
-  const { walletData, openEditExpense, refreshWallet, showToast } = useApp();
+  const { walletData, openEditExpense, refreshWallet, showToast, currentUser } = useApp();
   const { t, dateLocale } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -30,11 +30,50 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
   const fromGoal = Math.min(Math.max(0, expense.savingsFundedAmount ?? 0), expense.amount);
   const origin =
     expense.invoiceId || expense.plannedSource ? t('expenses.detail.originSettled') : t('expenses.detail.originDirect');
+  /*
+   * A settled payment's expense belongs to its payment: deleting it would leave the payment PAID
+   * while its money disappeared from the month. Its action is the reverse — undo the settlement —
+   * which reopens the payment and removes this expense together (a goal-funded payment is not
+   * reversible, and the server says so).
+   */
+  const settled = Boolean(expense.invoiceId || expense.plannedSource);
+  const [undoing, setUndoing] = useState(false);
+
+  const headers = (json: boolean): Record<string, string> => ({
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(currentUser?.id ? { 'x-user-id': currentUser.id } : {}),
+  });
+
+  const handleUndoSettlement = async () => {
+    const path = expense.invoiceId
+      ? `/api/invoices/${expense.invoiceId}/unpay`
+      : `/api/planned-expenses/${expense.plannedSource!.id}/unrealize`;
+    setUndoing(true);
+    try {
+      const res = await fetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
+      if (res.ok) {
+        showToast(t('payments.undoneToast').replace('{title}', expense.title));
+        await refreshWallet();
+        onClose();
+        return;
+      }
+      showToast(res.status === 409 ? t('expenses.detail.undoGoalLinked') : t('expenses.detail.undoFailed'));
+    } catch (err) {
+      console.error('Failed to undo settlement:', err);
+      showToast(t('expenses.detail.undoFailed'));
+    } finally {
+      setUndoing(false);
+    }
+  };
 
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      const res = await fetch(`/api/expenses?id=${expense.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/expenses?id=${expense.id}`, {
+        method: 'DELETE',
+        headers: headers(false),
+        credentials: 'include',
+      });
       if (res.ok) {
         showToast(interpolate(t('expenses.deletedToast'), { title: expense.title }));
         await refreshWallet();
@@ -75,7 +114,7 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
   return (
     <Dialog
       onClose={onClose}
-      dismissible={!deleting}
+      dismissible={!deleting && !undoing}
       size="sm"
       icon={
         <div className="size-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-800/60">
@@ -86,6 +125,31 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
       footer={
         !canEdit ? (
           <p className="text-xs text-zinc-500 dark:text-zinc-400 w-full text-center">{t('expenses.detail.viewerReason')}</p>
+        ) : settled ? (
+          <div className="w-full flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={undoing}
+              onClick={handleUndoSettlement}
+              data-test="expense-detail-undo"
+              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <Undo2 className="w-4 h-4" aria-hidden="true" />
+              {undoing ? t('common.processing') : t('expenses.detail.undoSettlement')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openEditExpense(expense);
+              }}
+              data-test="expense-detail-edit"
+              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" aria-hidden="true" />
+              {t('expenseEdit.edit')}
+            </button>
+          </div>
         ) : confirming ? (
           <div className="w-full flex flex-col gap-3">
             <p className="text-sm font-medium text-rose-700 dark:text-rose-300">{t('expenses.deleteConfirm')}</p>

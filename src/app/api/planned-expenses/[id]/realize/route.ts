@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
 import {
@@ -147,7 +148,7 @@ export async function POST(
         },
         include: {
           category: true,
-          user: true,
+          user: { select: SAFE_USER_SELECT },
         },
       });
 
@@ -173,7 +174,7 @@ export async function POST(
         },
         include: {
           category: true,
-          user: true,
+          user: { select: SAFE_USER_SELECT },
         },
       });
 

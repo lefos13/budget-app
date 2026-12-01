@@ -215,10 +215,16 @@ export function BudgetOverviewCard() {
 
         <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
           <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.perDayLabel}</p>
-          <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums break-words">
-            {formatCurrency(summary.dailyFreeToSpend, currency)}
-            <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
-          </p>
+          {summary.dailyFreeToSpend === null ? (
+            <p data-test="budget-month-closed" className="text-base font-black text-zinc-900 dark:text-white mt-0.5 break-words">
+              {t.budget.monthClosed}
+            </p>
+          ) : (
+            <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums break-words">
+              {formatCurrency(summary.dailyFreeToSpend, currency)}
+              <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
+            </p>
+          )}
         </div>
       </div>
 

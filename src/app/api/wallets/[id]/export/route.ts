@@ -20,15 +20,15 @@ export async function GET(
         members: true,
         categories: true,
         expenses: {
-          include: { category: true, user: true },
+          include: { category: true, user: { select: { id: true, name: true, avatarUrl: true, email: true } } },
           orderBy: { date: 'asc' },
         },
         invoices: {
-          include: { category: true, paidByUser: true },
+          include: { category: true, paidByUser: { select: { id: true, name: true, avatarUrl: true, email: true } } },
           orderBy: { dueDate: 'asc' },
         },
         plannedExpenses: {
-          include: { category: true, user: true },
+          include: { category: true, user: { select: { id: true, name: true, avatarUrl: true, email: true } } },
           orderBy: { expectedDate: 'asc' },
         },
         savingsBuckets: { orderBy: { createdAt: 'asc' } },
@@ -67,7 +67,7 @@ export async function GET(
     // Query all activity logs independently of the wallet route's take: 10
     const activityLogs = await prisma.activityLog.findMany({
       where: { walletId: id },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, avatarUrl: true, email: true } } },
       orderBy: { timestamp: 'asc' },
     });
 
@@ -163,6 +163,7 @@ export async function GET(
         status: b.status,
         targetAmount: b.targetAmount,
         targetMonth: b.targetMonth,
+        createdFromPayment: b.createdFromPayment,
         closedAt: b.closedAt ? b.closedAt.toISOString() : null,
         createdAt: b.createdAt.toISOString(),
       })),

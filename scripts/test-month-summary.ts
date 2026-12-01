@@ -247,10 +247,12 @@ function run() {
     const past = computeMonthSummary(baseInput({ monthKey: '2026-08', today: '2026-09-10' }));
     assert.equal(past.pace.daysPassed, 31);
     assert.equal(past.pace.reason, null);
+    assert.equal(past.dailyFreeToSpend, null, 'a month that is over has no per-day figure');
     const future = computeMonthSummary(baseInput({ monthKey: '2026-10', today: '2026-09-10' }));
     assert.equal(future.pace.verdict, 'none');
     assert.equal(future.pace.reason, 'forecast');
     assert.equal(future.pace.allowanceToDate, 0);
+    assert.equal(typeof future.dailyFreeToSpend, 'number', 'a forecast still spreads over its days');
     console.log('✓ Test 10: past months are judged in full, future months get no verdict');
 
     // 11. Legacy rows stored at a local midnight are read as their Athens calendar day, in both timezones.

@@ -363,6 +363,34 @@ async function main() {
       assert.ok(actions.has(action), `missing activity ${action}`);
     }
     console.log('✓ 13. activity log records create/edit/close/deposit');
+
+    // 14. A goal created directly without a target is free-standing: renaming never asks where its
+    // money goes, and an export/import keeps it open (review item 1).
+    const plain = await call('POST', savingsPath, member.id, { name: `Ταξίδι πλάνο ${suffix}` });
+    assert.equal(plain.status, 201, JSON.stringify(plain.data));
+    const plainId: string = plain.data.bucket.id;
+    assert.equal(plain.data.bucket.targetAmount, null);
+    assert.equal((await call('POST', `/api/savings/${plainId}/deposit`, member.id, { amount: 100 })).status, 201);
+    const renamedPlain = await call('PATCH', `/api/savings/${plainId}`, member.id, { name: `Ταξίδι ${suffix}` });
+    assert.equal(renamedPlain.status, 200, JSON.stringify(renamedPlain.data));
+    assert.equal(renamedPlain.data.bucket.status, 'ACTIVE', 'a plain goal stays open when renamed');
+    assert.equal(renamedPlain.data.bucketClosed, false, 'no disposition is asked for a plain goal');
+    assert.equal(renamedPlain.data.bucket.targetAmount, null, 'the target stays optional');
+    const plainView = (await call('GET', savingsPath, owner.id)).data.buckets.find((b: Json) => b.id === plainId);
+    assert.equal(plainView.balance, 100, 'its money stays in the goal');
+
+    const exportWithPlain = await call('GET', `/api/wallets/${wallet.id}/export`, owner.id);
+    const plainCopy = await prisma.wallet.create({
+      data: { name: `Goals Plain ${suffix}`, monthlyBudget: 5000, members: { create: [{ userId: owner.id, role: 'OWNER' }] } },
+    });
+    walletIds.push(plainCopy.id);
+    const plainImport = await call('POST', `/api/wallets/${plainCopy.id}/import`, owner.id, exportWithPlain.data);
+    assert.equal(plainImport.status, 200, JSON.stringify(plainImport.data));
+    const plainCopySavings = await call('GET', `/api/wallets/${plainCopy.id}/savings`, owner.id);
+    const importedPlain = plainCopySavings.data.buckets.find((b: Json) => b.name === `Ταξίδι ${suffix}`);
+    assert.ok(importedPlain, 'a plain goal survives the import as an active goal');
+    assert.equal(importedPlain.balance, 100, 'with its money');
+    console.log('✓ 14. a goal created directly stays open (target optional) and imports open');
   } finally {
     await prisma.wallet.deleteMany({ where: { id: { in: walletIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });

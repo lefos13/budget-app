@@ -43,3 +43,9 @@ export function subscriptionExpenseDate(invoice: { dueDate: Date | string; paidA
 
 /** Creates the missing linked expense for every paid subscription occurrence; idempotent. */
 export function backfillSubscriptionExpenses(db: BackfillDb, options?: BackfillOptions): Promise<BackfillSummary>;
+
+/** Release entry: the whole backfill in one transaction (a failure leaves the database untouched). */
+export function runBackfillSubscriptionExpenses(
+  client: PrismaClient,
+  options?: BackfillOptions
+): Promise<BackfillSummary>;

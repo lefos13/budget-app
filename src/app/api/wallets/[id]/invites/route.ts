@@ -15,6 +15,13 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const membership = await prisma.walletMember.findUnique({
+      where: { walletId_userId: { walletId: id, userId: user.id } },
+    });
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const invites = await prisma.walletInvite.findMany({
       where: { walletId: id },
       orderBy: { createdAt: 'desc' },

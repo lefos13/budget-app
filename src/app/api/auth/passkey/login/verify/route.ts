@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     const passkey = await prisma.passkey.findUnique({
       where: { credentialId: body.id },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
     });
 
     if (!passkey || !passkey.user) {

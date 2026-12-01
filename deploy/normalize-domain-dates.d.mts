@@ -27,3 +27,9 @@ export function calendarDateKeyOf(value: Date | string, timeZone?: string): stri
 export function normalisedDomainDate(value: Date | string, timeZone?: string): Date;
 
 export function normalizeDomainDates(db: PrismaClient, options?: NormalizeOptions): Promise<NormalizeSummary>;
+
+/** Release entry: the whole normalisation in one transaction (a failure leaves the database untouched). */
+export function runNormalizeDomainDates(
+  client: PrismaClient,
+  options?: NormalizeOptions
+): Promise<NormalizeSummary>;

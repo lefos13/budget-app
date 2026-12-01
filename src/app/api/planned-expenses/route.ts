@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import {
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
       where,
       include: {
         category: true,
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         savingsBucket: { select: { id: true, name: true, color: true, status: true } },
       },
       orderBy: { expectedDate: 'asc' },
