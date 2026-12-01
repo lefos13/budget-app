@@ -25,12 +25,46 @@ export interface NativeBuildInfo {
   platform: NativePlatform;
 }
 
+export type BiometricAvailabilityReason =
+  | 'ok'
+  | 'no_hardware'
+  | 'hw_unavailable'
+  | 'none_enrolled'
+  | 'security_update_required'
+  | 'unsupported';
+
+export interface BiometricAvailability {
+  available: boolean;
+  biometryType: 'biometric' | 'none';
+  reason: BiometricAvailabilityReason;
+}
+
+export type BiometricPromptOutcome =
+  | 'authenticated'
+  | 'cancelled'
+  | 'lockout'
+  | 'not_enrolled'
+  | 'failed'
+  | 'error';
+
+export interface BiometricPromptResult {
+  authenticated: boolean;
+  errorCode?: number;
+  reason?: Exclude<BiometricPromptOutcome, 'authenticated'>;
+}
+
 /** Playwright (and manual dev) hook: pretends the browser is the native shell. */
 export interface NativeMockState {
   platform?: 'android' | 'ios';
   flavor?: NativeFlavor;
   versionName?: string;
   versionCode?: number;
+  biometric?: {
+    available: boolean;
+    reason?: BiometricAvailabilityReason;
+    nextOutcome?: BiometricPromptOutcome | BiometricPromptOutcome[];
+    backgroundGraceMs?: number;
+  };
 }
 
 interface CapacitorGlobal {
@@ -67,8 +101,18 @@ interface AuraShellPlugin {
   getBuildInfo(): Promise<NativeBuildInfo>;
 }
 
+interface AuraBiometricPlugin {
+  isAvailable(): Promise<BiometricAvailability>;
+  authenticate(options: {
+    title: string;
+    subtitle?: string;
+    negativeButtonText: string;
+  }): Promise<BiometricPromptResult>;
+}
+
 const AuraSecureStorage = registerPlugin<AuraSecureStoragePlugin>('AuraSecureStorage');
 const AuraShell = registerPlugin<AuraShellPlugin>('AuraShell');
+const AuraBiometric = registerPlugin<AuraBiometricPlugin>('AuraBiometric');
 
 function capacitorGlobal(): CapacitorGlobal | undefined {
   if (typeof globalThis === 'undefined') return undefined;
@@ -235,6 +279,141 @@ export async function configureNativeStatusBar(isDark: boolean): Promise<void> {
   } catch {
     // StatusBar is best-effort; never block the app on it.
   }
+}
+
+/**
+ * Whether this device has an enrolled biometric credential the app may use.
+ *
+ * The Playwright mock answers first so the native lock flow is testable in a browser; a real
+ * Capacitor runtime goes through `AuraBiometric`. Every failure degrades to "unsupported"
+ * rather than throwing, so the app can always fall back to the password.
+ */
+export async function checkBiometricAvailability(): Promise<BiometricAvailability> {
+  if (typeof window !== 'undefined') {
+    const mock = window.__AURA_NATIVE_MOCK__?.biometric;
+    if (mock) {
+      const available = Boolean(mock.available);
+      return {
+        available,
+        biometryType: available ? 'biometric' : 'none',
+        reason: mock.reason ?? (available ? 'ok' : 'unsupported'),
+      };
+    }
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraBiometric.isAvailable();
+      const available = result?.available === true;
+      return {
+        available,
+        biometryType: available ? 'biometric' : 'none',
+        reason: result?.reason ?? (available ? 'ok' : 'unsupported'),
+      };
+    } catch {
+      return { available: false, biometryType: 'none', reason: 'unsupported' };
+    }
+  }
+
+  return { available: false, biometryType: 'none', reason: 'unsupported' };
+}
+
+/**
+ * Show the system biometric prompt. Never rejects: a missing bridge, a broken plugin and a
+ * dismissed sheet all come back as `{ authenticated: false }` so the caller can stay locked.
+ */
+export async function authenticateWithBiometrics(options: {
+  title: string;
+  subtitle?: string;
+  negativeButtonText: string;
+}): Promise<BiometricPromptResult> {
+  if (typeof window !== 'undefined') {
+    const mock = window.__AURA_NATIVE_MOCK__?.biometric;
+    if (mock) {
+      const next = mock.nextOutcome;
+      let outcome: BiometricPromptOutcome = 'authenticated';
+      if (Array.isArray(next)) {
+        if (next.length > 1) {
+          outcome = next.shift() ?? 'authenticated';
+        } else {
+          outcome = next[0] ?? 'authenticated';
+        }
+      } else if (next) {
+        outcome = next;
+      }
+      return outcome === 'authenticated'
+        ? { authenticated: true }
+        : { authenticated: false, reason: outcome };
+    }
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraBiometric.authenticate(options);
+      if (result?.authenticated === true) return { authenticated: true };
+      return {
+        authenticated: false,
+        errorCode: result?.errorCode,
+        reason: result?.reason ?? 'error',
+      };
+    } catch {
+      return { authenticated: false, reason: 'error' };
+    }
+  }
+
+  return { authenticated: false, reason: 'error' };
+}
+
+/**
+ * Subscribe to foreground/background changes. Real native builds use Capacitor's
+ * `appStateChange`; mock mode (and the static shell) also listens to the
+ * `aura:native-app-state` DOM event and `visibilitychange`, so a test can drive the
+ * resume lock deterministically.
+ */
+export function registerAppStateChangeHandler(onChange: (isActive: boolean) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const cleanups: Array<() => void> = [];
+
+  if (isNativePluginAvailable()) {
+    let removed = false;
+    let remove: (() => void) | null = null;
+
+    CapacitorApp.addListener('appStateChange', ({ isActive }) => onChange(isActive))
+      .then((handle) => {
+        if (removed) {
+          void handle.remove();
+          return;
+        }
+        remove = () => void handle.remove();
+      })
+      .catch(() => {});
+
+    cleanups.push(() => {
+      removed = true;
+      remove?.();
+      remove = null;
+    });
+  }
+
+  if (window.__AURA_NATIVE_MOCK__ || isNativeShell()) {
+    const onNativeState = (event: Event) => {
+      const detail = (event as CustomEvent<{ isActive?: boolean }>).detail;
+      if (typeof detail?.isActive === 'boolean') onChange(detail.isActive);
+    };
+    window.addEventListener('aura:native-app-state', onNativeState);
+    cleanups.push(() => window.removeEventListener('aura:native-app-state', onNativeState));
+
+    if (typeof document !== 'undefined') {
+      const onVisibilityChange = () => onChange(!document.hidden);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      cleanups.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+    }
+  }
+
+  return () => {
+    for (const cleanup of cleanups) cleanup();
+  };
 }
 
 /** Subscribe to the Android hardware Back button. Returns an unsubscribe function. */

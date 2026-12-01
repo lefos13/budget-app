@@ -22,6 +22,7 @@ import {
   saveWalletSnapshot,
   shouldBootOfflineSnapshot,
 } from '@/lib/offline-snapshot';
+import { clearBiometricPreferences } from '@/lib/biometric';
 
 export interface User {
   id: string;
@@ -694,6 +695,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       storeSessionToken(null);
       // Signing out (or deleting the account, which calls logout) purges the offline cache too.
       clearAllOfflineSnapshots();
+      // A biometric entry lock belongs to the account that enabled it, not the next one.
+      clearBiometricPreferences();
       setCurrentUserState(null);
       setWalletData(null);
       setWallets([]);
