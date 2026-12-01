@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Users, Gift, Trash2, ChevronDown } from 'lucide-react';
+import { Gift, Trash2, ChevronDown } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
@@ -78,10 +78,11 @@ export function BudgetOverviewCard() {
   return (
     <div
       data-test="budget-overview"
-      className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-5 sm:p-7 shadow-sm"
+      className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-4 sm:p-7 shadow-sm"
     >
       {/* Headline: what is still free to spend, after everything still to pay this month */}
-      <div className="flex flex-wrap items-center gap-2">
+      {(summary.isForecast || hasPaceVerdict) && (
+      <div className="flex flex-wrap items-center gap-2 mb-2">
         {summary.isForecast ? (
           <span
             data-test="budget-forecast"
@@ -89,9 +90,7 @@ export function BudgetOverviewCard() {
           >
             {t.budget.forecast}
           </span>
-        ) : (
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">{t.budget.monthlyStatus}</span>
-        )}
+        ) : null}
         {hasPaceVerdict && (
           <span
             data-test="budget-pace"
@@ -113,8 +112,9 @@ export function BudgetOverviewCard() {
           </span>
         )}
       </div>
+      )}
 
-      <div data-test="budget-headline" className="mt-3">
+      <div data-test="budget-headline">
         <p className="text-sm sm:text-base font-semibold text-zinc-600 dark:text-zinc-300">{t.budget.headline}</p>
         <p
           data-test="budget-free-to-spend"
@@ -141,14 +141,14 @@ export function BudgetOverviewCard() {
       </div>
 
       {/* Progress bar with today's pace marker */}
-      <div className="mt-5">
-        <div className="flex items-center justify-between gap-3 text-xs font-semibold mb-2 text-zinc-600 dark:text-zinc-400">
+      <div className="mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs font-semibold mb-2 text-zinc-600 dark:text-zinc-400">
           <span className="font-bold text-zinc-900 dark:text-white">
             {interpolate(t('budget.percentBudgetSpent'), { percent: summary.percentUsed })}
           </span>
           {!summary.isForecast && (
             <span className="text-zinc-400 text-right">
-              {t.budget.dayOfMonthTarget} <strong className="text-zinc-700 dark:text-zinc-300 font-bold">{expectedPercentage}%</strong>
+              {interpolate(t('budget.dayOfMonth'), { day: pace.daysPassed, days: pace.daysInMonth })}
             </span>
           )}
         </div>
@@ -202,10 +202,10 @@ export function BudgetOverviewCard() {
       </div>
 
       {/* Secondary figures. Single column below 360px so amounts never squeeze */}
-      <div className="mt-5 grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div className="p-3.5 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
+      <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+        <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
           <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.spent}</p>
-          <p data-test="budget-spent" className="text-lg font-black text-zinc-900 dark:text-white mt-1 tabular-nums">
+          <p data-test="budget-spent" className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums whitespace-nowrap">
             {formatCurrency(usedThisMonth, currency)}
           </p>
           <p data-test="budget-target" className="text-meta text-zinc-500 mt-0.5 tabular-nums">
@@ -213,27 +213,11 @@ export function BudgetOverviewCard() {
           </p>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
-          <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.dailyFreeToSpend}</p>
-          <p className="text-lg font-black text-zinc-900 dark:text-white mt-1 tabular-nums">
+        <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
+          <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.perDayLabel}</p>
+          <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums whitespace-nowrap">
             {formatCurrency(summary.dailyFreeToSpend, currency)}
             <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
-          </p>
-        </div>
-
-        {/* Members stay until the Month screen rebuild (#8) */}
-        <div className="p-3.5 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0 min-[360px]:col-span-2 lg:col-span-1">
-          <div className="flex items-center justify-between">
-            <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.collaborators}</p>
-            <Users className="w-3.5 h-3.5 text-indigo-500" />
-          </div>
-          <p className="text-lg font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-            {(walletData.wallet.members?.length || 1) === 1
-              ? t.budget.membersCountOne
-              : interpolate(t('budget.membersCountMany'), { count: walletData.wallet.members?.length || 1 })}
-          </p>
-          <p className="text-meta text-zinc-500 truncate">
-            {walletData.wallet.members?.slice(0, 3).map((m) => m.user?.name.split(' ')[0]).join(', ')}
           </p>
         </div>
       </div>
@@ -251,18 +235,31 @@ export function BudgetOverviewCard() {
             .join(' · ')}
         </p>
       )}
-      {(isOwner || bonuses.length > 0) && (
-        <div className="mt-3 space-y-1.5">
-          {isOwner && (
-            <button
+      {/* Secondary actions on one line: how it is calculated, and the owner's one-off bonus */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={() => setIsBreakdownOpen((open) => !open)}
+          aria-expanded={isBreakdownOpen}
+          aria-controls="budget-breakdown"
+          className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer transition-colors"
+        >
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isBreakdownOpen ? 'rotate-180' : ''}`} />
+          {isBreakdownOpen ? t.budget.hideBreakdown : t.budget.showBreakdown}
+        </button>
+        {isOwner && (
+          <button
               type="button"
               onClick={() => setIsBonusOpen(true)}
-              className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
+              className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
             >
               <Gift className="w-3.5 h-3.5" />
               {t('bonus.addButton')}
             </button>
           )}
+      </div>
+      {bonuses.length > 0 && (
+        <div className="mt-1">
           {bonuses.length > 0 && (
             <ul aria-label={t('bonus.listTitle')} className="space-y-1">
               {bonuses.map((b) => (
@@ -289,19 +286,6 @@ export function BudgetOverviewCard() {
           )}
         </div>
       )}
-
-      {/* How free to spend is calculated */}
-      <div className="mt-4">
-        <button
-          type="button"
-          onClick={() => setIsBreakdownOpen((open) => !open)}
-          aria-expanded={isBreakdownOpen}
-          aria-controls="budget-breakdown"
-          className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer transition-colors"
-        >
-          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isBreakdownOpen ? 'rotate-180' : ''}`} />
-          {isBreakdownOpen ? t.budget.hideBreakdown : t.budget.showBreakdown}
-        </button>
         {isBreakdownOpen && (
           <div
             id="budget-breakdown"
@@ -310,7 +294,6 @@ export function BudgetOverviewCard() {
             <MonthProjectionBreakdown summary={summary} currency={currency} />
           </div>
         )}
-      </div>
       {isBonusOpen && <AddBonusModal onClose={() => setIsBonusOpen(false)} />}
     </div>
   );
