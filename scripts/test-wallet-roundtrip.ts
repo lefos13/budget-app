@@ -757,7 +757,167 @@ async function run() {
 
     console.log('✓ Test 8 Passed: savings buckets, links, ledger and funded expenses roundtrip identically; invariants enforced on import.');
 
-    console.log('\n🎉 ALL 8 ROUNDTRIP & FIDELITY TEST CASES PASSED SUCCESSFULLY!\n');
+    // ------------------------------------------------------------------------
+    // Test 9: Subscriptions settle into expenses; an older file backfills on import
+    // ------------------------------------------------------------------------
+    console.log('--- Test 9: Subscription expenses roundtrip and import backfill ---');
+    const subSource = await prisma.wallet.create({
+      data: {
+        name: `Subscription Source ${timestamp}`,
+        monthlyBudget: 1000,
+        members: {
+          create: [
+            { userId: ownerUser.id, role: 'OWNER' },
+            { userId: memberUser.id, role: 'MEMBER' },
+          ],
+        },
+        categories: { create: [{ name: 'Subscriptions', icon: 'Repeat', color: '#6366f1' }] },
+      },
+      include: { categories: true },
+    });
+    createdWalletIds.push(subSource.id);
+    const subCategory = subSource.categories[0];
+
+    const settledSub = await prisma.invoiceBill.create({
+      data: {
+        walletId: subSource.id,
+        userId: ownerUser.id,
+        categoryId: subCategory.id,
+        title: `Settled streaming ${timestamp}`,
+        amount: 19.99,
+        type: 'SUBSCRIPTION',
+        dueDate: new Date('2026-10-10T00:00:00Z'),
+        status: 'PAID',
+        isRecurring: true,
+        recurrenceInterval: 'MONTHLY',
+        paidAt: new Date('2026-10-10T00:00:00Z'),
+        paidByUserId: memberUser.id,
+      },
+    });
+    await prisma.expense.create({
+      data: {
+        walletId: subSource.id,
+        userId: memberUser.id,
+        categoryId: subCategory.id,
+        invoiceId: settledSub.id,
+        title: settledSub.title,
+        amount: settledSub.amount,
+        date: new Date('2026-10-10T00:00:00Z'),
+      },
+    });
+    const legacySettledSub = await prisma.invoiceBill.create({
+      data: {
+        walletId: subSource.id,
+        userId: ownerUser.id,
+        categoryId: subCategory.id,
+        title: `Legacy settled streaming ${timestamp}`,
+        amount: 9.99,
+        type: 'SUBSCRIPTION',
+        dueDate: new Date('2026-11-05T00:00:00Z'),
+        status: 'PAID',
+        isRecurring: true,
+        recurrenceInterval: 'MONTHLY',
+        paidAt: new Date('2026-11-05T00:00:00Z'),
+        paidByUserId: memberUser.id,
+      },
+    });
+    await prisma.invoiceBill.create({
+      data: {
+        walletId: subSource.id,
+        userId: ownerUser.id,
+        categoryId: subCategory.id,
+        title: `Pending streaming ${timestamp}`,
+        amount: 14.99,
+        type: 'SUBSCRIPTION',
+        dueDate: new Date('2027-01-10T00:00:00Z'),
+        status: 'PENDING',
+        isRecurring: true,
+        recurrenceInterval: 'MONTHLY',
+      },
+    });
+
+    const subExportRes = await exportRoute(
+      new NextRequest(`http://localhost:3000/api/wallets/${subSource.id}/export`, {
+        headers: { 'x-user-id': ownerUser.id, 'x-auth-mode': 'mock' },
+      }),
+      { params: Promise.resolve({ id: subSource.id }) }
+    );
+    assert.equal(subExportRes.status, 200);
+    const subExport = await subExportRes.json();
+    assert.equal(subExport.version, '2.3');
+    assert.equal(subExport.expenses.length, 1, 'only the already-linked subscription has an expense in the file');
+    assert.equal(subExport.invoices.length, 3);
+
+    const subTarget = await prisma.wallet.create({
+      data: {
+        name: `Subscription Target ${timestamp}`,
+        monthlyBudget: 1000,
+        members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] },
+      },
+    });
+    createdWalletIds.push(subTarget.id);
+    // The member is not in the target: paid attribution resolves through the exporting user's email.
+    const subImportRes = await importSavings(subTarget.id, subExport);
+    assert.equal(subImportRes.status, 200);
+    const subImport = await subImportRes.json();
+    assert.equal(subImport.imported.invoices, 3);
+    assert.equal(subImport.imported.expenses, 1, 'the file carries the one linked expense');
+    assert.equal(subImport.imported.subscriptionExpenses, 1, 'the settled occurrence from before the change is backfilled');
+
+    const targetSettled = await prisma.invoiceBill.findFirstOrThrow({
+      where: { walletId: subTarget.id, title: settledSub.title },
+    });
+    const targetLegacy = await prisma.invoiceBill.findFirstOrThrow({
+      where: { walletId: subTarget.id, title: legacySettledSub.title },
+    });
+    assert.equal(
+      await prisma.expense.count({ where: { walletId: subTarget.id, invoiceId: targetSettled.id } }),
+      1,
+      'the exported link is re-pointed, not doubled'
+    );
+    const backfilled = await prisma.expense.findMany({ where: { walletId: subTarget.id, invoiceId: targetLegacy.id } });
+    assert.equal(backfilled.length, 1, 'the backfilled occurrence has exactly one expense');
+    assert.equal(backfilled[0].date.toISOString(), '2026-11-05T00:00:00.000Z', 'dated on its paid date');
+    assert.equal(backfilled[0].amount, 9.99);
+    assert.equal(backfilled[0].title, legacySettledSub.title);
+    assert.equal(
+      await prisma.expense.count({ where: { walletId: subTarget.id } }),
+      2,
+      'two settled subscriptions, two expenses, no extras'
+    );
+
+    // A 2.1 file (no linked expenses at all) backfills its settled subscription too.
+    const legacyTarget = await prisma.wallet.create({
+      data: {
+        name: `Subscription Legacy Target ${timestamp}`,
+        members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] },
+      },
+    });
+    createdWalletIds.push(legacyTarget.id);
+    const legacyImportRes = await importSavings(legacyTarget.id, {
+      version: '2.1',
+      invoices: [
+        {
+          title: `Old settled sub ${timestamp}`,
+          amount: 6.5,
+          type: 'SUBSCRIPTION',
+          dueDate: '2026-02-20',
+          status: 'PAID',
+          paidAt: '2026-02-20',
+          userEmail: ownerUser.email,
+          paidBy: { name: ownerUser.name, email: ownerUser.email },
+        },
+      ],
+    });
+    assert.equal(legacyImportRes.status, 200);
+    const legacyImport = await legacyImportRes.json();
+    assert.equal(legacyImport.imported.subscriptionExpenses, 1, 'a 2.1 file is backfilled on import');
+    const legacyInvoice = await prisma.invoiceBill.findFirstOrThrow({ where: { walletId: legacyTarget.id } });
+    assert.equal(await prisma.expense.count({ where: { walletId: legacyTarget.id, invoiceId: legacyInvoice.id } }), 1);
+
+    console.log('✓ Test 9 Passed: subscription expenses roundtrip with their links; older files are backfilled once.');
+
+    console.log('\n🎉 ALL 9 ROUNDTRIP & FIDELITY TEST CASES PASSED SUCCESSFULLY!\n');
   } finally {
     // ------------------------------------------------------------------------
     // Cleanup all throwaway test entities

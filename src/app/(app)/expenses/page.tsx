@@ -788,6 +788,7 @@ export default function ExpensesPage() {
               return (
                 <ItemRow
                   key={exp.id}
+                  testId="expense-row"
                   className="group px-5 sm:px-6 py-4 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                   leading={
                     exp.user?.avatarUrl ? (

@@ -130,6 +130,12 @@ nice -n 10 "$RELEASE_DIR/migrator/node_modules/.bin/prisma" migrate deploy --sch
 # before the swap, so a failure aborts the deploy with the old release still live.
 NODE_ENV=production node "$RELEASE_DIR/deploy/normalize-domain-dates.mjs"
 
+# Subscriptions settled before they created expenses get their one linked expense now, so the
+# Expenses list explains every euro (idempotent, logs per-wallet before/after month figures and
+# aborts if a month's used budget would change). Runs after the date normalisation and the
+# pre-migration backup, before the swap.
+NODE_ENV=production node "$RELEASE_DIR/deploy/backfill-subscription-expenses.mjs"
+
 # The app runs as `apps` (see ecosystem.config.cjs); keep the database it writes owned by that user,
 # including a file migrate just created on a first deploy.
 chown -R apps:apps "$(dirname "$DB_FILE")"

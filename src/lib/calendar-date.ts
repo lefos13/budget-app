@@ -193,6 +193,20 @@ export function displayInvoiceStatus(
   return isCalendarDateOverdue(invoice.dueDate, today) ? 'OVERDUE' : 'PENDING';
 }
 
+/**
+ * The date of the expense that settles a bill or subscription: the day it was paid, except when it
+ * was paid before its due month, where it belongs to that month (the month that budgeted it).
+ * `deploy/backfill-subscription-expenses.mjs` mirrors this rule in plain Node for the release;
+ * keep the two in step.
+ */
+export function settledExpenseDate(dueDate: Date | string, paidAt: Date | string): Date {
+  const dueMonthStartKey = monthCalendarDateBounds(monthKeyOfCalendarDate(dueDate)).start;
+  const paidAtKey = toCalendarDateKey(paidAt);
+  return compareCalendarDates(paidAtKey, dueMonthStartKey) < 0
+    ? calendarDateKeyToUtcDate(dueMonthStartKey)!
+    : toCalendarDate(paidAt);
+}
+
 /** Parses a user-entered 'YYYY-MM-DD' (or an instant) and returns the stored UTC-midnight date. */
 export function parseCalendarDateInput(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) return null;

@@ -44,9 +44,9 @@ export function BudgetOverviewCard() {
   // Split the sentence around the amount so the amount can be styled (and tested) on its own
   const [stillToPayBefore, stillToPayAfter = ''] = t('budget.afterStillToPay').split('{amount}');
 
-  // Bar segments (% of the month budget): spent incl. paid subscriptions, saved, still due
+  // Bar segments (% of the month budget): spent (settled payments are expenses), saved, still due
   const toPercent = (amount: number) => (effectiveBudget > 0 ? (amount / effectiveBudget) * 100 : 0);
-  const spentWidth = Math.min(100, toPercent(summary.spent + projection.subscriptionsPaid));
+  const spentWidth = Math.min(100, toPercent(summary.spent));
   const savedWidth = Math.min(100 - spentWidth, toPercent(summary.saved));
   const stillDueWidth = Math.min(100 - spentWidth - savedWidth, toPercent(stillDue));
   const filledWidth = spentWidth + savedWidth + stillDueWidth;
@@ -238,13 +238,10 @@ export function BudgetOverviewCard() {
         </div>
       </div>
 
-      {(summary.saved > 0 || projection.subscriptionsPaid > 0 || projection.boost > 0 || projection.bonus > 0) && (
+      {(summary.saved > 0 || projection.boost > 0 || projection.bonus > 0) && (
         <p className="mt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
           {[
             summary.saved > 0 ? interpolate(t('budget.inclSaved'), { amount: formatCurrency(summary.saved, currency) }) : null,
-            projection.subscriptionsPaid > 0
-              ? interpolate(t('budget.inclSubscriptions'), { amount: formatCurrency(projection.subscriptionsPaid, currency) })
-              : null,
             projection.boost > 0
               ? interpolate(t('budget.extraFromGeneral'), { amount: formatCurrency(projection.boost, currency) })
               : null,
