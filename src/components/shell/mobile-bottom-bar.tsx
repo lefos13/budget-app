@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
 import { MOBILE_BAR_SLOTS, isNavItemActive } from '@/lib/navigation';
-import { Dialog } from '@/components/ui/dialog';
-import { AddChoiceList } from '@/components/shell/add-choices';
+import { useApp } from '@/context/AppContext';
 import { usePaymentsBadge } from '@/components/shell/use-payments-badge';
 
 /*
@@ -19,7 +18,7 @@ export function MobileBottomBar() {
   const pathname = usePathname();
   const { t } = useTranslation();
   const badge = usePaymentsBadge();
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const { openAddForm } = useApp();
 
   return (
     <>
@@ -35,7 +34,7 @@ export function MobileBottomBar() {
                 <li key="add" className="flex-1 min-w-0 flex items-center justify-center">
                   <button
                     type="button"
-                    onClick={() => setIsAddOpen(true)}
+                    onClick={() => openAddForm()}
                     aria-label={t.nav.add}
                     aria-haspopup="dialog"
                     data-test="bottom-bar-add"
@@ -85,11 +84,6 @@ export function MobileBottomBar() {
         </ul>
       </nav>
 
-      {isAddOpen && (
-        <Dialog onClose={() => setIsAddOpen(false)} title={t.nav.addChoicesTitle} size="sm">
-          <AddChoiceList onPick={() => setIsAddOpen(false)} />
-        </Dialog>
-      )}
     </>
   );
 }

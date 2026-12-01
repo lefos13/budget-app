@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import { AppShell } from '@/components/app-shell';
 import { AddExpenseModal } from '@/components/modals/add-expense-modal';
 import { AddInvoiceModal } from '@/components/modals/add-invoice-modal';
+import { AddForm } from '@/components/add/add-form';
 import { InviteModal } from '@/components/modals/invite-modal';
 import { NewWalletModal } from '@/components/modals/new-wallet-modal';
 
@@ -29,6 +30,7 @@ export default function RootLayout({
           {/* Global Modals */}
           <AddExpenseModal />
           <AddInvoiceModal />
+          <AddForm />
           <InviteModal />
           <NewWalletModal />
         </AppProvider>

@@ -44,7 +44,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 export default function ExpensesPage() {
-  const { walletData, activeWalletId, isLoading, setIsAddExpenseOpen, setIsNewWalletOpen, selectedMonth } = useApp();
+  const { walletData, activeWalletId, isLoading, openAddForm, setIsNewWalletOpen, selectedMonth } = useApp();
   const { t, dateLocale } = useTranslation();
 
   const [expensesList, setExpensesList] = useState<ExpenseItem[]>([]);
@@ -171,7 +171,7 @@ export default function ExpensesPage() {
         </h1>
         <button
           type="button"
-          onClick={() => setIsAddExpenseOpen(true)}
+          onClick={() => openAddForm()}
           className="shrink-0 min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <Plus className="w-4 h-4" />

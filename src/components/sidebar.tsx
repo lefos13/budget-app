@@ -21,7 +21,6 @@ import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { roleLabel } from '@/lib/roles';
 import { NAV_ITEMS, isAuthPath, isNavItemActive } from '@/lib/navigation';
-import { AddChoiceList } from '@/components/shell/add-choices';
 import { MobileTopBar } from '@/components/shell/mobile-top-bar';
 import { MobileBottomBar } from '@/components/shell/mobile-bottom-bar';
 import { usePaymentsBadge } from '@/components/shell/use-payments-badge';
@@ -61,6 +60,7 @@ export function Sidebar() {
     setAuthMode,
     logout,
     setIsNewWalletOpen,
+    openAddForm,
   } = useApp();
 
   const { language, setLanguage, t } = useTranslation();
@@ -76,14 +76,12 @@ export function Sidebar() {
 
   const [isWalletDropdownOpen, setIsWalletDropdownOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
-  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsWalletDropdownOpen(false);
         setIsUserDropdownOpen(false);
-        setIsAddMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -99,7 +97,6 @@ export function Sidebar() {
     }
     setIsWalletDropdownOpen(false);
     setIsUserDropdownOpen(false);
-    setIsAddMenuOpen(false);
   };
 
   // Hide the chrome on authentication pages (landing/splash views never mount it: see AppShell)
@@ -178,7 +175,6 @@ export function Sidebar() {
                 onClick={() => {
                   setIsWalletDropdownOpen(!isWalletDropdownOpen);
                   setIsUserDropdownOpen(false);
-                  setIsAddMenuOpen(false);
                 }}
                 className="w-full text-left p-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-900/80 transition-all shadow-2xs cursor-pointer"
               >
@@ -285,41 +281,25 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* Add button: today's add choices until the unified add form lands */}
-          <div className="relative">
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={isAddMenuOpen}
-              aria-label={t.nav.add}
-              title={isCollapsed ? t.nav.add : undefined}
-              data-test="sidebar-add"
-              onClick={() => {
-                setIsAddMenuOpen(!isAddMenuOpen);
-                setIsWalletDropdownOpen(false);
-                setIsUserDropdownOpen(false);
-              }}
-              className={`flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-colors cursor-pointer ${
-                isCollapsed ? 'w-11 h-11 mx-auto' : 'w-full min-h-10 py-2 px-3'
-              }`}
-            >
-              <Plus className={isCollapsed ? 'w-5 h-5' : 'w-4 h-4'} />
-              {!isCollapsed && <span>{t.actions.add}</span>}
-            </button>
-            {isAddMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setIsAddMenuOpen(false)} />
-                <div
-                  role="menu"
-                  className={`absolute mt-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl z-30 animate-in fade-in zoom-in-95 ${
-                    isCollapsed ? 'left-full top-0 ml-2 mt-0 w-64' : 'left-0 w-full'
-                  }`}
-                >
-                  <AddChoiceList compact onPick={() => setIsAddMenuOpen(false)} />
-                </div>
-              </>
-            )}
-          </div>
+          {/* Add button: opens the one add form */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={t.nav.add}
+            title={isCollapsed ? t.nav.add : undefined}
+            data-test="sidebar-add"
+            onClick={() => {
+              openAddForm();
+              setIsWalletDropdownOpen(false);
+              setIsUserDropdownOpen(false);
+            }}
+            className={`flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-colors cursor-pointer ${
+              isCollapsed ? 'w-11 h-11 mx-auto' : 'w-full min-h-10 py-2 px-3'
+            }`}
+          >
+            <Plus className={isCollapsed ? 'w-5 h-5' : 'w-4 h-4'} />
+            {!isCollapsed && <span>{t.actions.add}</span>}
+          </button>
         </div>
 
         {/* Scrollable Middle Container */}

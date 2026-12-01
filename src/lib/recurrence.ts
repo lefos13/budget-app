@@ -50,6 +50,22 @@ export function addRecurrenceInterval(date: Date | string, interval: string): Da
   return calendarDateKeyToUtcDate(calendarDateKeyFromParts(targetYear, targetMonth, targetDay));
 }
 
+/**
+ * The interval a settled row rolls forward by, or null when it repeats no more. A subscription
+ * stored without an interval counts as monthly (rows from before repeating payments were unified).
+ * Settling and undoing a settle read this one rule, so they always agree on the next occurrence.
+ */
+export function rollForwardInterval(invoice: {
+  type?: string | null;
+  isRecurring?: boolean | null;
+  recurrenceInterval?: string | null;
+}): string | null {
+  const interval = invoice.recurrenceInterval;
+  const hasInterval = Boolean(interval) && interval !== 'NONE';
+  if (invoice.type === 'SUBSCRIPTION') return hasInterval ? (interval as string) : 'MONTHLY';
+  return invoice.isRecurring && hasInterval ? (interval as string) : null;
+}
+
 export interface RecurringOccurrence {
   seriesId: string;
   type?: string | null;

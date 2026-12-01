@@ -13,7 +13,9 @@ import { useDisposition, type DispositionChoice } from '@/components/savings/dis
  * Εξόφληση of one upcoming payment, as the Payments screen does it: bills go to the paid-bill
  * endpoint, one-off planned payments to "mark as spent" (which keeps the savings-funded split on the
  * server and may ask where a closed goal's leftover goes). A payment from an earlier month is dated
- * on its due day so it stays in its own month. Render `element` once for the disposition dialog.
+ * on its due day so it stays in its own month. Every settle toasts with Αναίρεση, which reverts the
+ * created expense and the rolled-forward next occurrence (a goal-linked one-off cannot be undone, so
+ * it gets no button). Render `element` once for the disposition dialog.
  */
 export function useSettlePayment() {
   const { refreshWallet, showToast, currentUser } = useApp();
@@ -30,6 +32,30 @@ export function useSettlePayment() {
     ...(currentUser?.id ? { 'x-user-id': currentUser.id } : {}),
   });
 
+  /* Toast with an undo that calls the matching revert endpoint, then refreshes every screen. */
+  const settledToast = (payment: UpcomingPayment) => {
+    const message = t('payments.settleToast').replace('{title}', payment.title);
+    if (payment.source === 'PLANNED' && payment.goal) return showToast(message);
+    const path =
+      payment.source === 'PLANNED'
+        ? `/api/planned-expenses/${payment.id}/unrealize`
+        : `/api/invoices/${payment.id}/unpay`;
+    showToast(message, {
+      label: t('payments.undo'),
+      onAction: async () => {
+        try {
+          const res = await fetch(path, { method: 'POST', headers: headers(false), credentials: 'include' });
+          showToast(
+            res.ok ? t('payments.undoneToast').replace('{title}', payment.title) : t('payments.undoFailed')
+          );
+        } catch {
+          showToast(t('payments.undoFailed'));
+        }
+        await refreshWallet();
+      },
+    });
+  };
+
   const settleInvoice = async (payment: UpcomingPayment) => {
     const body = isPastMonth(payment) ? JSON.stringify({ paidDate: payment.dueDate }) : undefined;
     const res = await fetch(`/api/invoices/${payment.id}/pay`, {
@@ -39,7 +65,7 @@ export function useSettlePayment() {
       ...(body ? { body } : {}),
     });
     if (res.ok) {
-      showToast(t('payments.settleToast').replace('{title}', payment.title));
+      settledToast(payment);
       await refreshWallet();
     } else {
       showToast(t(res.status === 403 ? 'payments.settleForbidden' : 'payments.settleFailed'));
@@ -58,7 +84,7 @@ export function useSettlePayment() {
     });
     const json = await res.json().catch(() => ({}));
     if (res.ok) {
-      showToast(t('payments.settleToast').replace('{title}', payment.title));
+      settledToast(payment);
       await refreshWallet();
     } else if (res.status === 409 && json?.error === 'Disposition required') {
       disposition.ask(json.bucketId, json.leftover, async (c) => {
