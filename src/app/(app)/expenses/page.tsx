@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { CreditCard, Plus, Search, Tag, ArrowUpDown, Users, RotateCcw, Layers, SlidersHorizontal, X, PiggyBank } from 'lucide-react';
+import { CreditCard, Plus, Search, Tag, ArrowUpDown, Users, RotateCcw, Layers, SlidersHorizontal, X, PiggyBank, UserX } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useApp, ExpenseItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -344,7 +344,11 @@ export default function ExpensesPage() {
                 className="px-4 sm:px-6 py-2.5 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                 onSelect={() => setOpenedId(exp.id)}
                 leading={
-                  exp.user?.avatarUrl ? (
+                  !exp.user ? (
+                    <div className="size-8 rounded-full bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center text-zinc-400 dark:text-zinc-500">
+                      <UserX className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  ) : exp.user.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={exp.user.avatarUrl}
@@ -354,7 +358,7 @@ export default function ExpensesPage() {
                   ) : (
                     <div className="size-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white">
                       {/* i18n-ignore: fallback avatar initial */}
-                      {exp.user?.name?.slice(0, 1) || 'U'}
+                      {exp.user.name?.slice(0, 1) || 'U'}
                     </div>
                   )
                 }

@@ -59,8 +59,9 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 409 && Array.isArray(data.blockedBudgets)) {
-        setBlockedBudgets(data.blockedBudgets as BlockedBudget[]);
-        setError(t('deleteAccount.blockedTitle'));
+        const blocked = data.blockedBudgets as BlockedBudget[];
+        setBlockedBudgets(blocked);
+        setError(blocked.length === 1 ? t('deleteAccount.blockedTitle') : t('deleteAccount.blockedTitlePlural'));
         return;
       }
       if (!res.ok) {
@@ -142,7 +143,9 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
               </div>
               {blockedBudgets.length > 0 && (
                 <div className="pl-6 space-y-1.5">
-                  <p className="font-normal text-rose-700/90 dark:text-rose-300/90">{t('deleteAccount.blockedBody')}</p>
+                  <p className="font-normal text-rose-700/90 dark:text-rose-300/90">
+                    {blockedBudgets.length === 1 ? t('deleteAccount.blockedBodySingle') : t('deleteAccount.blockedBody')}
+                  </p>
                   <ul data-test="account-deletion-blocked-budgets" className="list-disc list-inside space-y-0.5">
                     {blockedBudgets.map((budget) => (
                       <li key={budget.id} className="break-words font-semibold">
@@ -189,7 +192,7 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
               type="checkbox"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
-              className="mt-0.5 size-5 shrink-0 rounded-md border-zinc-300 dark:border-zinc-700 text-rose-600 focus:ring-2 focus:ring-rose-500 cursor-pointer"
+              className="mt-0.5 size-5 shrink-0 rounded-md accent-rose-600 dark:[color-scheme:dark] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 cursor-pointer"
             />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-zinc-800 dark:text-zinc-200">

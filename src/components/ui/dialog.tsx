@@ -202,7 +202,7 @@ export function Dialog({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4">{children}</div>
 
         {footer && (
-          <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-zinc-100 dark:border-zinc-800 [&>*]:flex-1 [&>*]:min-w-0 [&>*]:whitespace-normal sm:[&>*]:flex-none [&>*]:min-h-11 sm:[&>*]:min-h-0">
+          <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-zinc-100 dark:border-zinc-800 [&>*]:flex-1 [&>*]:min-w-0 [&>*]:whitespace-normal sm:[&>*]:flex-none max-sm:[&>*]:min-h-11">
             {footer}
           </footer>
         )}

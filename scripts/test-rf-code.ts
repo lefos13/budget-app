@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FormattedRfCode } from '../src/components/rf/rf-code-actions';
 import {
   RF_CODE_LENGTH,
   extractRfCode,
@@ -53,6 +56,24 @@ assert.equal(formatRfCode(VALID), 'RF09 5390 0754 7034 1234 5678 9', 'every 4 ch
 assert.equal(formatRfCode('rf09539007547034123456789'), 'RF09 5390 0754 7034 1234 5678 9');
 assert.equal(formatRfCode('RF0953'), 'RF09 53', 'partial input groups too');
 assert.equal(formatRfCode(''), '');
+
+// --- Formatted rendering: a narrow container breaks only between groups --------------------
+
+const formattedMarkup = renderToStaticMarkup(
+  React.createElement(FormattedRfCode, { rfCode: VALID, 'data-test': 'rf-formatted' })
+);
+assert.equal(
+  formattedMarkup.replace(/<[^>]+>/g, ''),
+  formatRfCode(VALID),
+  'the rendered textContent keeps the literal spaces between groups'
+);
+assert.equal(
+  (formattedMarkup.match(/whitespace-nowrap/g) ?? []).length,
+  formatRfCode(VALID).split(' ').length,
+  'every 4-character group is unbreakable'
+);
+assert.equal(formattedMarkup.includes('break-all'), false, 'no mid-group break is allowed');
+assert.match(formattedMarkup, /data-test="rf-formatted"/, 'the test hook is forwarded');
 
 // --- Live input feedback -------------------------------------------------------------------
 

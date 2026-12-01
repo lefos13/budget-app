@@ -48,7 +48,9 @@ interface PaymentRowProps {
 /*
  * One compact payment row on the shared ItemRow: title + amount on the first line, the due day
  * (Σήμερα / Αύριο / date) with its quiet status underneath, Εξόφληση on the right (its own
- * full-width footer line on phones). Tapping the title opens the detail sheet.
+ * full-width footer line on phones). RF payments also carry copy + QR buttons in the status
+ * slot, so the amount column stays aligned and those buttons never crowd out Εξόφληση.
+ * Tapping the title opens the detail sheet.
  */
 export function PaymentRow({ payment, today, currency, canSettle, settling, onSettle, onOpen }: PaymentRowProps) {
   const { t, dateLocale } = useTranslation();
@@ -62,7 +64,7 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
 
   return (
     <ItemRow
-      inlineActions
+      inlineActions={!payment.rfCode}
       className="px-3 py-2.5 sm:px-4"
       title={
         <button
@@ -103,23 +105,25 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
           )}
         </>
       }
+      status={
+        payment.rfCode ? (
+          <div className="relative z-10 inline-flex items-center gap-1.5">
+            <RfCodeCopyButton rfCode={payment.rfCode} compact />
+            <RfQrButton rfCode={payment.rfCode} title={payment.title} compact />
+          </div>
+        ) : undefined
+      }
       actions={
-        payment.rfCode || canSettle ? (
-          <>
-            {payment.rfCode && <RfCodeCopyButton rfCode={payment.rfCode} compact />}
-            {payment.rfCode && <RfQrButton rfCode={payment.rfCode} title={payment.title} compact />}
-            {canSettle && (
-              <RowPrimaryAction
-                icon={CheckCircle2}
-                disabled={settling}
-                onClick={onSettle}
-                data-test="payment-settle"
-                aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
-              >
-                {settling ? t('common.processing') : t('common.markPaid')}
-              </RowPrimaryAction>
-            )}
-          </>
+        canSettle ? (
+          <RowPrimaryAction
+            icon={CheckCircle2}
+            disabled={settling}
+            onClick={onSettle}
+            data-test="payment-settle"
+            aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
+          >
+            {settling ? t('common.processing') : t('common.markPaid')}
+          </RowPrimaryAction>
         ) : undefined
       }
     />
