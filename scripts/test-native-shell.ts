@@ -150,6 +150,28 @@ function run() {
   );
   console.log('✓ Test 5: support links and browser Passkeys are hidden natively');
 
+  // 5b. Adaptive icon foregrounds stay inside the 66dp circular safe zone.
+  for (const file of [
+    'android/app/src/main/res/drawable/ic_launcher_foreground.xml',
+    'android/app/src/main/res/drawable/ic_launcher_monochrome.xml',
+  ]) {
+    const icon = read(file);
+    assert.match(icon, /android:scaleX="2\.25"/, `${file} scales the 24dp glyph to 54dp`);
+    assert.match(icon, /android:scaleY="2\.25"/, `${file} keeps the glyph square`);
+    assert.match(icon, /android:translateX="27"/, `${file} centres the 54dp mark horizontally`);
+    assert.match(icon, /android:translateY="27"/, `${file} centres the 54dp mark vertically`);
+    assert.doesNotMatch(icon, /android:scaleX="2\.75"/, `${file} no longer overflows the 33dp safe radius`);
+  }
+
+  // Dev-only login helpers never reach the native shell or a production build.
+  const loginSource = read('src/app/(app)/login/page.tsx');
+  assert.match(
+    loginSource,
+    /\{!isNative && process\.env\.NODE_ENV !== 'production' && \([\s\S]*?quickTestAccounts/,
+    'quick test accounts are hidden natively and in production'
+  );
+  console.log('✓ Test 5b: adaptive icons fit the circular safe zone and dev auth helpers stay off native');
+
   // 6. Android contract: flavors, package, no notification listener in play.
   const buildGradle = read('android/app/build.gradle');
   assert.match(buildGradle, /flavorDimensions\s*[+=]/, 'product flavors define a dimension');
