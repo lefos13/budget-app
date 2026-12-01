@@ -260,31 +260,40 @@ export function BudgetOverviewCard() {
           )}
       </div>
       {bonuses.length > 0 && (
-        <div className="mt-1">
-          {bonuses.length > 0 && (
-            <ul aria-label={t('bonus.listTitle')} className="space-y-1">
-              {bonuses.map((b) => (
-                <li key={b.id} className="flex items-center gap-2 text-meta text-zinc-600 dark:text-zinc-400">
-                  <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">+{formatCurrency(b.amount, currency)}</span>
+        <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+          <p className="text-chip font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+            {t('bonus.listTitle')}
+          </p>
+          <ul data-test="month-additions" aria-label={t('bonus.listTitle')} className="space-y-1">
+            {bonuses.map((b) => (
+              <li
+                key={b.id}
+                className="flex items-center justify-between gap-2 text-meta text-zinc-600 dark:text-zinc-400 min-w-0"
+              >
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <span className="font-bold tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-400 shrink-0">
+                    +{formatCurrency(b.amount, currency)}
+                  </span>
                   <span className="truncate">
                     {[b.label, interpolate(t('bonus.by'), { name: b.user.name })].filter(Boolean).join(' · ')}
                   </span>
-                  {canRemoveMonthAddition(walletData.userRole, b.user.id, myUserId) && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveBonus(b.id)}
-                      disabled={removingId === b.id}
-                      aria-label={t('bonus.remove')}
-                      title={t('bonus.remove')}
-                      className="size-11 sm:size-7 inline-flex items-center justify-center p-1 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                </div>
+                {canRemoveMonthAddition(walletData.userRole, b.user.id, myUserId) && (
+                  <button
+                    type="button"
+                    data-test="month-addition-remove"
+                    onClick={() => handleRemoveBonus(b.id)}
+                    disabled={removingId === b.id}
+                    aria-label={t('bonus.remove')}
+                    title={t('bonus.remove')}
+                    className="size-11 sm:size-8 shrink-0 -mr-1.5 inline-flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
         {isBreakdownOpen && (

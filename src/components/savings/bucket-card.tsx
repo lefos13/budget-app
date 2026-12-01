@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRightLeft, CalendarClock, CheckCircle2, Pencil, Plus, Target, Unlink } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, CheckCircle2, Gift, Pencil, Plus, Target, Unlink } from 'lucide-react';
 import { CardHeader } from '@/components/ui/card-header';
 import { IconButton, ItemRow } from '@/components/ui/item-row';
 import { useTranslation } from '@/context/LanguageContext';
@@ -20,6 +20,7 @@ interface BucketCardProps {
   onUnlink: (expense: { id: string; title: string }) => void;
   onEditExpense?: (expense: SavingsExpense) => void;
   onDeposit: () => void;
+  onAddMoney?: () => void;
   onMove: () => void;
   /** Opens the edit dialog for this goal. */
   onEditGoal?: () => void;
@@ -36,6 +37,7 @@ export function BucketCard({
   onUnlink,
   onEditExpense,
   onDeposit,
+  onAddMoney,
   onMove,
   onEditGoal,
   onCloseGoal,
@@ -161,7 +163,7 @@ export function BucketCard({
         </div>
 
         {/* Primary & secondary actions: >= 44px touch targets on mobile */}
-        {canEdit && (canDeposit || bucket.balance > 0 || (bucket.expenses.length === 0 && onCloseGoal)) && (
+        {canEdit && (canDeposit || Boolean(onAddMoney) || bucket.balance > 0 || (bucket.expenses.length === 0 && onCloseGoal)) && (
           <div className="flex flex-wrap gap-2">
             {canDeposit && (
               <button
@@ -176,6 +178,17 @@ export function BucketCard({
                     ? `${t('savings.deposit')} (${formatCurrency(bucket.savingsDue, currency)})`
                     : t('savings.deposit')}
                 </span>
+              </button>
+            )}
+            {onAddMoney && (
+              <button
+                type="button"
+                data-test="goal-add-money"
+                onClick={onAddMoney}
+                className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-sm sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Gift className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('addMoney.action')}</span>
               </button>
             )}
             {bucket.balance > 0 && (

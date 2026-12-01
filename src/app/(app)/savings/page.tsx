@@ -17,6 +17,7 @@ import { compareMonthKeys, getCurrentMonthKey, getMonthBounds } from '@/lib/mont
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
 import { MoveMoneyModal } from '@/components/savings/move-money-modal';
 import { NewGoalModal } from '@/components/savings/new-goal-modal';
+import { canAddMoney } from '@/lib/roles';
 
 export default function SavingsPage() {
   const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense, openAddMoney } = useApp();
@@ -252,6 +253,11 @@ export default function SavingsPage() {
                     openEditPlannedExpense(pe);
                   }}
                   onDeposit={() => setDepositTarget({ id: bucket.id, name: bucket.name, suggested: bucket.savingsDue })}
+                  onAddMoney={
+                    canAddMoney(walletData.userRole)
+                      ? () => openAddMoney({ destination: 'GOAL', bucketId: bucket.id })
+                      : undefined
+                  }
                   onMove={() => setMoveSource({ id: bucket.id, name: bucket.name, balance: bucket.balance, mode: 'MOVE' })}
                   onEditGoal={() => setGoalModalState({ mode: 'edit', goal: bucket })}
                   onCloseGoal={() => void handleCloseGoal({ id: bucket.id, name: bucket.name })}
