@@ -9,6 +9,7 @@ import type { UpcomingPaymentsModel } from '@/lib/upcoming-payments';
 import type { MonthSummary } from '@/lib/month-summary';
 import { useTranslation } from '@/context/LanguageContext';
 import type { AddFormKind, RepeatValue } from '@/lib/add-form';
+import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 
 export interface User {
@@ -207,6 +208,10 @@ interface AppContextType {
   addForm: AddFormPreset | null;
   openAddForm: (preset?: AddFormPreset) => void;
   closeAddForm: () => void;
+  /** The one "Πρόσθεσε χρήματα" dialog (month bonus or savings). `null` while closed. */
+  addMoney: AddMoneyPreset | null;
+  openAddMoney: (preset?: AddMoneyPreset) => void;
+  closeAddMoney: () => void;
   openAddExpense: (dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => void;
   openAddInvoice: (dateStr?: string, type?: 'BILL' | 'SUBSCRIPTION', recurring?: boolean) => void;
   isInviteOpen: boolean;
@@ -222,6 +227,13 @@ interface AppContextType {
 export interface ToastAction {
   label: string;
   onAction: () => void | Promise<void>;
+}
+
+export interface AddMoneyPreset {
+  /** Where the money goes: «Για αυτόν τον μήνα» (default) or «Στην αποταμίευση». */
+  destination?: AddMoneyDestination;
+  /** Goal to pre-select on the savings destination. */
+  bucketId?: string | null;
 }
 
 export interface AddFormPreset {
@@ -369,6 +381,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [addForm, setAddForm] = useState<AddFormPreset | null>(null);
   const openAddForm = useCallback((preset: AddFormPreset = {}) => setAddForm(preset), []);
   const closeAddForm = useCallback(() => setAddForm(null), []);
+
+  /*
+   * The one "Πρόσθεσε χρήματα" dialog. Opening it closes the add form (one sheet at a time), so the
+   * add form's own entry point can hand over without stacking two dialogs.
+   */
+  const [addMoney, setAddMoney] = useState<AddMoneyPreset | null>(null);
+  const openAddMoney = useCallback((preset: AddMoneyPreset = {}) => {
+    setAddForm(null);
+    setAddMoney(preset);
+  }, []);
+  const closeAddMoney = useCallback(() => setAddMoney(null), []);
 
   /* Old entry points keep their signatures but all open the one add form. */
   const openAddExpense = useCallback((dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => {
@@ -688,6 +711,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addForm,
         openAddForm,
         closeAddForm,
+        addMoney,
+        openAddMoney,
+        closeAddMoney,
         openAddExpense,
         openAddInvoice,
         isInviteOpen,

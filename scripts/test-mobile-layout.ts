@@ -24,7 +24,7 @@ const MIGRATED_LISTS = [
 
 const MIGRATED_DIALOGS = [
   'src/components/savings/deposit-modal.tsx',
-  'src/components/modals/add-bonus-modal.tsx',
+  'src/components/modals/add-money-dialog.tsx',
   'src/components/modals/add-expense-modal.tsx',
   'src/components/modals/add-invoice-modal.tsx',
   'src/components/modals/category-modal.tsx',

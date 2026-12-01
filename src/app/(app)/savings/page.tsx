@@ -17,9 +17,10 @@ import { compareMonthKeys, getCurrentMonthKey, getMonthBounds } from '@/lib/mont
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
 import { MoveMoneyModal } from '@/components/savings/move-money-modal';
 import { NewGoalModal } from '@/components/savings/new-goal-modal';
+import { canAddMoney } from '@/lib/roles';
 
 export default function SavingsPage() {
-  const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense } = useApp();
+  const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense, openAddMoney } = useApp();
   const { t, dateLocale } = useTranslation();
   const { data, staleData, error, reload } = useSavings();
   const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
@@ -252,6 +253,11 @@ export default function SavingsPage() {
                     openEditPlannedExpense(pe);
                   }}
                   onDeposit={() => setDepositTarget({ id: bucket.id, name: bucket.name, suggested: bucket.savingsDue })}
+                  onAddMoney={
+                    canAddMoney(walletData.userRole)
+                      ? () => openAddMoney({ destination: 'GOAL', bucketId: bucket.id })
+                      : undefined
+                  }
                   onMove={() => setMoveSource({ id: bucket.id, name: bucket.name, balance: bucket.balance, mode: 'MOVE' })}
                   onEditGoal={() => setGoalModalState({ mode: 'edit', goal: bucket })}
                   onCloseGoal={() => void handleCloseGoal({ id: bucket.id, name: bucket.name })}
@@ -313,11 +319,12 @@ export default function SavingsPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setAdjustDirection('IN')}
+                    data-test="general-add-money"
+                    onClick={() => openAddMoney({ destination: 'GENERAL' })}
                     className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t('savings.addMoney')}</span>
+                    <span>{t('addMoney.action')}</span>
                   </button>
                   <button
                     type="button"
