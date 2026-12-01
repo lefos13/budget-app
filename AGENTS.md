@@ -71,6 +71,10 @@ The application supports two execution flows, toggleable in the sidebar / settin
 - **Month bonuses** (`MonthBonus`; math in `src/lib/month-bonus.ts`):
   - Outside money (bonus, gift...) added to ONE month's budget: `available = monthlyBudget + BUDGET_BOOST + bonus`. `Wallet.monthlyBudget` is the steady baseline and is **never** changed to cover a one-off extra.
   - A bonus is **not** an `Expense`, **not** a savings movement, and does not carry over; only `OWNER` may add/remove (`/api/wallets/[id]/bonuses`). Any place computing a month's budget MUST use `effectiveBudget()`.
+- **Month summary** (`src/lib/month-summary.ts`, pure; extends `computeMonthProjection`):
+  - The one source for the money figures of a month: free to spend (`projection.projectedRemaining`, **never** clamped at 0), still to pay (`committedTotal`), spent, saved, daily free to spend, per-category spent and still due, and the pace verdict. The wallet API returns it as `metrics.summary`; Overview figures, the category cards, the breakdown and the sidebar wallet switcher read it and never recompute a figure.
+  - **Pace**: compares *everyday* spending (expenses with no `invoiceId` and no realized `PlannedExpense` source) with the everyday allowance (free to spend + everyday spending) pro-rated over the days passed. No verdict before day 5; a future month is a forecast and has none. Settling rent or a subscription therefore cannot turn the month red.
+  - `billMonthPosition` (in `month-projection.ts`) is the one place deciding whether a bill occurrence is still due, carried over from an earlier month, or settled, so the projection and the per-category "still due" cannot drift.
 - **Export / Import**:
   - Full wallet backup via JSON (`/api/wallets/[id]/export` and `/api/wallets/[id]/import`), format `2.3` (additive): includes savings buckets, ledger and links, month bonuses, and invoice `seriesRef` (older files fall back to grouping recurring invoices by type + title); import is atomic and re-enforces the savings invariants.
 

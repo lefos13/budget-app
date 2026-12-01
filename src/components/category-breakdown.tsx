@@ -14,17 +14,16 @@ export function CategoryBreakdown() {
   const { walletData } = useApp();
   const { t } = useTranslation();
 
-  if (!walletData || !walletData.categories) return null;
+  if (!walletData?.metrics?.summary) return null;
 
   const currency = walletData.wallet.currency;
+  // Category cards read the month summary: spent plus what is still due in the category.
+  const categories = walletData.metrics.summary.categories;
 
-  const overCount = walletData.categories.filter((c) => (c.monthlyLimit || 0) > 0 && (c.spent || 0) > (c.monthlyLimit || 0)).length;
-  const warningCount = walletData.categories.filter((c) => {
-    const lim = c.monthlyLimit || 0;
-    const sp = c.spent || 0;
-    if (lim <= 0) return false;
-    const pct = (sp / lim) * 100;
-    return pct >= 85 && pct <= 100;
+  const overCount = categories.filter((c) => (c.monthlyLimit || 0) > 0 && c.percentage > 100).length;
+  const warningCount = categories.filter((c) => {
+    if ((c.monthlyLimit || 0) <= 0) return false;
+    return c.percentage >= 85 && c.percentage <= 100;
   }).length;
 
   return (
@@ -35,9 +34,9 @@ export function CategoryBreakdown() {
           <div className="flex items-center gap-2 flex-wrap">
             <span>{t('categories.cardTitle')}</span>
             <span className="text-chip font-semibold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-              {walletData.categories.length === 1
+              {categories.length === 1
                 ? t('categories.categoriesCountOne')
-                : interpolate(t('categories.categoriesCountMany'), { count: walletData.categories.length })}
+                : interpolate(t('categories.categoriesCountMany'), { count: categories.length })}
             </span>
             {overCount > 0 ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 text-chip font-bold">
@@ -72,14 +71,15 @@ export function CategoryBreakdown() {
       />
 
       <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {walletData.categories.map((cat) => {
+        {categories.map((cat) => {
           const Icon = getCategoryIcon(cat.icon);
           const limit = cat.monthlyLimit || 0;
           const spent = cat.spent || 0;
-          const percentage = limit > 0 ? Math.round((spent / limit) * 100) : 0;
+          const percentage = cat.percentage;
           const isWarning = percentage >= 85 && percentage <= 100;
           const isExceeded = percentage > 100;
-          const remaining = limit - spent;
+          const stillDue = cat.stillDue || 0;
+          const remaining = limit - spent - stillDue;
 
           return (
             <div
@@ -147,6 +147,11 @@ export function CategoryBreakdown() {
                     <span className="text-zinc-400">
                       {isExceeded ? t('categories.exceededBadge') : interpolate(t('categories.percentRemaining'), { percent: 100 - Math.min(100, percentage) })}
                     </span>
+                  </p>
+                )}
+                {stillDue > 0 && (
+                  <p className="text-meta font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+                    {interpolate(t('categories.stillDue'), { amount: formatCurrency(stillDue, currency) })}
                   </p>
                 )}
               </div>

@@ -122,7 +122,8 @@ export function Sidebar() {
   }
 
   const activeWallet = wallets.find((w) => w.id === activeWalletId);
-  const remainingBudget = walletData?.metrics?.remainingBudget ?? activeWallet?.monthlyBudget ?? 0;
+  const freeToSpend = walletData?.metrics?.summary?.freeToSpend ?? activeWallet?.monthlyBudget ?? 0;
+  const isForecast = walletData?.metrics?.summary?.isForecast ?? false;
   const alertBadge = getAlertBadgeInfo(walletData?.invoices ?? [], selectedMonth, walletData?.today);
 
   const formattedMonth = formatSelectedMonthShort(selectedMonth, language);
@@ -548,15 +549,22 @@ export function Sidebar() {
                   <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0 ml-1" />
                 </div>
                 {activeWallet && (
-                  <div className="mt-1 flex items-center justify-between text-meta text-zinc-500 dark:text-zinc-400">
-                    <span className="font-mono">
-                      {interpolate(t('wallet.remainingLeft'), {
-                        amount: formatCurrency(remainingBudget, activeWallet.currency),
-                      })}
-                    </span>
-                    <span className="font-semibold text-zinc-400 uppercase text-chip">
-                      {activeWallet.currency}
-                    </span>
+                  <div data-test="wallet-switcher-figure" className="mt-1.5 min-w-0">
+                    <p className="text-chip font-semibold text-zinc-500 dark:text-zinc-400">{t.budget.headline}</p>
+                    <p className="flex flex-wrap items-center gap-x-1.5">
+                      <span
+                        className={`text-sm font-black tabular-nums ${
+                          freeToSpend < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-900 dark:text-white'
+                        }`}
+                      >
+                        {formatCurrency(freeToSpend, activeWallet.currency)}
+                      </span>
+                      {isForecast && (
+                        <span className="px-1.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-chip font-bold text-sky-700 dark:text-sky-300 uppercase tracking-wider">
+                          {t.budget.forecast}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 )}
               </button>

@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { isValidMonthKey } from '@/lib/month';
 import { monthlyEquivalent, pickSeriesOccurrences } from '@/lib/recurrence';
-import { computeMonthProjection } from '@/lib/month-projection';
-import { computeSavingsMonth, round2 } from '@/lib/savings';
+import { computeMonthSummary } from '@/lib/month-summary';
+import { computeSavingsMonth } from '@/lib/savings';
 import { loadSavingsInputs } from '@/lib/savings-server';
 import { sumBonusForMonth } from '@/lib/month-bonus';
 import {
@@ -89,28 +89,11 @@ export async function GET(
       include: {
         category: true,
         user: true,
+        plannedSource: { select: { id: true } },
       },
       orderBy: { date: 'desc' },
     });
     const expenses = expensesInWindow.filter((exp) => isCalendarDateInMonth(exp.date, effectiveMonth));
-
-    // Only the part of an expense NOT covered by savings counts against the month (savings-funded share
-    // was already budgeted through the monthly deposits).
-    const netAmount = (exp: { amount: number; savingsFundedAmount: number }) =>
-      Math.max(0, exp.amount - (exp.savingsFundedAmount ?? 0));
-    const totalSpentMonth = round2(expenses.reduce((sum, exp) => sum + netAmount(exp), 0));
-
-    // Compute category spent
-    const categorySpending = wallet.categories.map((cat) => {
-      const spent = expenses
-        .filter((e) => e.categoryId === cat.id)
-        .reduce((sum, e) => sum + netAmount(e), 0);
-      return {
-        ...cat,
-        spent,
-        percentage: cat.monthlyLimit && cat.monthlyLimit > 0 ? Math.min(100, Math.round((spent / cat.monthlyLimit) * 100)) : 0,
-      };
-    });
 
     // Invoices/Bills
     const invoices = await prisma.invoiceBill.findMany({
@@ -199,6 +182,7 @@ export async function GET(
       status: inv.status,
       paidAt: inv.paidAt,
       linkedExpenseDate: earliestExpenseDateByInvoiceId.get(inv.id) ?? null,
+      categoryId: inv.categoryId,
     }));
 
     const { inputs: savingsInputs } = await loadSavingsInputs(prisma, id);
@@ -216,12 +200,14 @@ export async function GET(
       expectedDate: pe.expectedDate,
       status: pe.status,
       fundedAmount: savingsMonth.fundedByPlannedId[pe.id] ?? 0,
+      categoryId: pe.categoryId,
     }));
 
-    const projection = computeMonthProjection({
+    // The month summary is the one source of every money figure; its projection drives the breakdown.
+    const summary = computeMonthSummary({
       monthKey: effectiveMonth,
+      today: today,
       monthlyBudget: wallet.monthlyBudget,
-      spent: totalSpentMonth,
       bills: billInputs,
       planned: plannedInputs,
       savings: {
@@ -230,6 +216,25 @@ export async function GET(
         boost: savingsMonth.boost,
       },
       bonus: bonusTotal,
+      categories: wallet.categories,
+      expenses: expenses.map((exp) => ({
+        amount: exp.amount,
+        categoryId: exp.categoryId,
+        savingsFundedAmount: exp.savingsFundedAmount,
+        invoiceId: exp.invoiceId,
+        plannedExpenseId: exp.plannedSource?.id ?? null,
+      })),
+    });
+    const projection = summary.projection;
+    const categoriesById = new Map(summary.categories.map((category) => [category.id, category]));
+    const categorySpending = wallet.categories.map((cat) => {
+      const figures = categoriesById.get(cat.id);
+      return {
+        ...cat,
+        spent: figures?.spent ?? 0,
+        stillDue: figures?.stillDue ?? 0,
+        percentage: figures?.percentage ?? 0,
+      };
     });
 
     const bonusItems = bonuses.map((b) => ({
@@ -252,7 +257,7 @@ export async function GET(
       plannedExpenses,
       metrics: {
         monthlyBudget: wallet.monthlyBudget,
-        totalSpentMonth,
+        totalSpentMonth: summary.spent,
         remainingBudget: Math.max(0, projection.remaining),
         savings: {
           deposited: savingsMonth.deposited,
@@ -267,6 +272,8 @@ export async function GET(
         monthlySubscriptionsTotal: Math.round(monthlySubscriptionsTotal * 100) / 100,
         pendingBillsCount: bills.filter((b) => displayInvoiceStatus(b, today) !== 'PAID').length,
         projection,
+        /** One month summary: these figures are what every screen shows. */
+        summary,
       },
       categories: categorySpending,
       recentExpenses: expenses.slice(0, 8),
