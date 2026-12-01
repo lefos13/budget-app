@@ -102,7 +102,7 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   });
 
   const refreshed = response.headers.get(REFRESHED_TOKEN_HEADER);
-  if (refreshed && mobile) storeSessionToken(refreshed);
+  if (refreshed && mobile && response.status !== 401) storeSessionToken(refreshed);
 
   return response;
 }
