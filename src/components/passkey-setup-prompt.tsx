@@ -6,6 +6,7 @@ import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { useAddPasskey } from '@/components/profile/use-add-passkey';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { apiFetch } from '@/lib/api-client';
 
 const emptySubscribe = () => () => {};
@@ -14,6 +15,7 @@ export function PasskeySetupPrompt() {
   const { authMode, currentUser } = useApp();
   const { t } = useTranslation();
   const { isAdding, addPasskey } = useAddPasskey();
+  const isNative = useIsNativeShell();
 
   const [hasPasskeys, setHasPasskeys] = useState<boolean | null>(null);
   const [manuallyDismissed, setManuallyDismissed] = useState(false);
@@ -43,7 +45,7 @@ export function PasskeySetupPrompt() {
   const isDismissed = storageDismissed || manuallyDismissed;
 
   useEffect(() => {
-    if (authMode !== 'normal' || !currentUser || !isSupported || isDismissed) {
+    if (authMode !== 'normal' || !currentUser || !isSupported || isDismissed || isNative) {
       return;
     }
 
@@ -70,9 +72,10 @@ export function PasskeySetupPrompt() {
     return () => {
       isMounted = false;
     };
-  }, [authMode, currentUser, isSupported, isDismissed]);
+  }, [authMode, currentUser, isSupported, isDismissed, isNative]);
 
   if (
+    isNative ||
     authMode !== 'normal' ||
     !currentUser ||
     !isSupported ||

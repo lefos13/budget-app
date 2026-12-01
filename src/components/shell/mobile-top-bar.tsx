@@ -6,6 +6,7 @@ import { Bell, Check, ChevronDown, Globe, LogOut, Plus, Sparkles, UserRound } fr
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { NAV_ITEMS } from '@/lib/navigation';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { Dialog } from '@/components/ui/dialog';
 import { usePaymentsBadge } from '@/components/shell/use-payments-badge';
 
@@ -47,6 +48,7 @@ export function MobileTopBar() {
     logout,
   } = useApp();
   const { language, setLanguage, t } = useTranslation();
+  const isNative = useIsNativeShell();
   const badge = usePaymentsBadge();
   const [sheet, setSheet] = useState<'budgets' | 'account' | null>(null);
   const close = () => setSheet(null);
@@ -58,8 +60,9 @@ export function MobileTopBar() {
     <>
       <header
         data-test="top-bar"
-        className="md:hidden sticky top-0 z-40 w-full h-[var(--app-header-h)] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md pl-2 pr-1 flex items-center gap-1"
+        className="md:hidden sticky top-0 z-40 w-full pt-[env(safe-area-inset-top,0px)] h-[calc(var(--app-header-h)+env(safe-area-inset-top,0px))] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md"
       >
+        <div className="h-[var(--app-header-h)] pl-2 pr-1 flex items-center gap-1">
         <button
           type="button"
           onClick={() => setSheet('budgets')}
@@ -105,6 +108,7 @@ export function MobileTopBar() {
         >
           <Avatar name={currentUser?.name} url={currentUser?.avatarUrl} size="w-8 h-8" />
         </button>
+        </div>
       </header>
 
       {sheet === 'budgets' && (
@@ -188,7 +192,7 @@ export function MobileTopBar() {
               </div>
             </div>
 
-            {SHOW_DEV_MODE && (
+            {SHOW_DEV_MODE && !isNative && (
               <button
                 type="button"
                 onClick={() => setAuthMode(authMode === 'mock' ? 'normal' : 'mock')}

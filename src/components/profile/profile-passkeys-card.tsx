@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/formatters';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { useAddPasskey } from './use-add-passkey';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { IconButton } from '@/components/ui/item-row';
 import { apiFetch } from '@/lib/api-client';
 
@@ -40,6 +41,7 @@ export function ProfilePasskeysCard() {
   const { authMode, showToast } = useApp();
   const { t, dateLocale } = useTranslation();
   const { isAdding, addPasskey } = useAddPasskey();
+  const isNative = useIsNativeShell();
 
   const isSupported = useSyncExternalStore(
     emptySubscribe,
@@ -64,7 +66,7 @@ export function ProfilePasskeysCard() {
   }, []);
 
   useEffect(() => {
-    if (authMode !== 'normal') return;
+    if (authMode !== 'normal' || isNative) return;
     let isMounted = true;
     async function load() {
       try {
@@ -89,9 +91,9 @@ export function ProfilePasskeysCard() {
     return () => {
       isMounted = false;
     };
-  }, [authMode]);
+  }, [authMode, isNative]);
 
-  if (authMode !== 'normal') {
+  if (authMode !== 'normal' || isNative) {
     return null;
   }
 

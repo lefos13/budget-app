@@ -43,7 +43,7 @@ export function PublicHeader() {
   const { t, language, setLanguage } = useTranslation();
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 w-full pt-[env(safe-area-inset-top,0px)] border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <Link
           href="/"

@@ -6,6 +6,7 @@ import { Wallet } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { isLandingView, isSplashView, isPublicChromeView } from '@/lib/navigation';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { Sidebar } from '@/components/sidebar';
 import { MonthContextBar } from '@/components/month-context-bar';
 import { PublicHeader } from '@/components/public-header';
@@ -14,8 +15,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { authMode, isAuthLoading, currentUser } = useApp();
   const { t } = useTranslation();
+  const isNative = useIsNativeShell();
 
-  if (isLandingView({ pathname, authMode, isAuthLoading, hasUser: !!currentUser })) {
+  if (
+    isLandingView({
+      pathname,
+      authMode,
+      isAuthLoading,
+      hasUser: !!currentUser,
+      isNative,
+    })
+  ) {
     return <>{children}</>;
   }
 

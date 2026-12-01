@@ -18,10 +18,12 @@ import { useTranslation } from '@/context/LanguageContext';
 import { ProfileSupportCard } from '@/components/support/profile-support-card';
 import { ProfilePasskeysCard } from '@/components/profile/profile-passkeys-card';
 import { AccountDeletionCard } from '@/components/account/account-deletion-card';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { apiFetch } from '@/lib/api-client';
 
 export default function ProfilePage() {
   const { currentUser, updateCurrentUser, refreshWallet, authMode, showToast, isLoading } = useApp();
+  const isNative = useIsNativeShell();
   const { t } = useTranslation();
 
   const [name, setName] = useState('');
@@ -441,11 +443,11 @@ export default function ProfilePage() {
         </div>
       </form>
 
-      {authMode === 'normal' && <ProfilePasskeysCard />}
+      {authMode === 'normal' && !isNative && <ProfilePasskeysCard />}
 
       <AccountDeletionCard id="profile-account-deletion" />
 
-      <ProfileSupportCard />
+      {!isNative && <ProfileSupportCard />}
 
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-2 text-xs">
         <Link

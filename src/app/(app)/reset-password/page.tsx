@@ -84,7 +84,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center p-4">
+    <div className="min-h-[85vh] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="text-center mb-8">

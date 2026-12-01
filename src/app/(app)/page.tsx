@@ -16,6 +16,7 @@ import { PendingInvitesBanner } from '@/components/pending-invites-banner';
 import { PasskeySetupPrompt } from '@/components/passkey-setup-prompt';
 import { MonthlySavingsCard } from '@/components/savings/monthly-savings-card';
 import { SupportStrip } from '@/components/support-strip';
+import { useIsNativeShell } from '@/lib/native-bridge';
 
 function Dashboard() {
   const {
@@ -96,7 +97,8 @@ function Dashboard() {
 export default function HomePage() {
   const pathname = usePathname();
   const { authMode, isAuthLoading, currentUser } = useApp();
-  if (isLandingView({ pathname, authMode, isAuthLoading, hasUser: !!currentUser })) {
+  const isNative = useIsNativeShell();
+  if (isLandingView({ pathname, authMode, isAuthLoading, hasUser: !!currentUser, isNative })) {
     return <LandingPage />;
   }
   return <Dashboard />;

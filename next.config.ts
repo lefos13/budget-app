@@ -3,7 +3,15 @@ import { LANDING_SESSION_COOKIE, shouldRewriteRootToLanding } from "./src/lib/la
 import { LEGACY_PAYMENT_VIEWS } from "./src/lib/upcoming-payments";
 import { PAYMENTS_CALENDAR_HREF } from "./src/lib/payments-calendar";
 
-const nextConfig: NextConfig = {
+/*
+ * Two build shapes from one config:
+ * - web (default): standalone server, redirects and the landing rewrite.
+ * - mobile (`MOBILE_EXPORT=1`): a fully static export bundled by Capacitor; redirects and
+ *   rewrites do not exist in a static export, so the client owns routing.
+ */
+const isMobileExport = process.env.MOBILE_EXPORT === "1";
+
+const webConfig: NextConfig = {
   // Self-contained server.js + traced node_modules, so production ships a small artifact
   // and never runs pnpm install on the droplet.
   output: "standalone",
@@ -34,15 +42,25 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
-    if (!shouldRewriteRootToLanding(process.env)) return [];
-    return {
-      beforeFiles: [
-        { source: "/", missing: [{ type: "cookie", key: LANDING_SESSION_COOKIE }], destination: "/el" },
-      ],
-      afterFiles: [],
-      fallback: [],
+    // App Links verification lives under the well-known path, the handler under /api.
+    const assetLinks = {
+      source: "/.well-known/assetlinks.json",
+      destination: "/api/well-known/assetlinks",
     };
+    const beforeFiles = shouldRewriteRootToLanding(process.env)
+      ? [{ source: "/", missing: [{ type: "cookie" as const, key: LANDING_SESSION_COOKIE }], destination: "/el" }, assetLinks]
+      : [assetLinks];
+    return { beforeFiles, afterFiles: [], fallback: [] };
   },
 };
+
+const mobileConfig: NextConfig = {
+  output: "export",
+  trailingSlash: true,
+  images: { unoptimized: true },
+  devIndicators: false,
+};
+
+const nextConfig: NextConfig = isMobileExport ? mobileConfig : webConfig;
 
 export default nextConfig;

@@ -15,6 +15,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { interpolate } from '@/lib/i18n/translator';
 import { safeNextPath, authHref } from '@/lib/navigation';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 import { apiFetch } from '@/lib/api-client';
 
@@ -26,17 +27,20 @@ function LoginForm() {
   const next = searchParams.get('next');
   const { setCurrentUser, setAuthMode, refreshWallets, showToast } = useApp();
   const { t } = useTranslation();
+  const isNative = useIsNativeShell();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
-  const hasWebAuthn = useSyncExternalStore(
+  const webAuthnSupported = useSyncExternalStore(
     emptySubscribe,
     () => browserSupportsWebAuthn(),
     () => false
   );
+  // Browser WebAuthn cannot run from the native https://localhost shell against rpId budget.lnf.gr.
+  const hasWebAuthn = webAuthnSupported && !isNative;
 
   const handleAuthSuccess = async (user: {
     id: string;
@@ -62,6 +66,7 @@ function LoginForm() {
   });
 
   useEffect(() => {
+    if (isNative) return;
     let cancelled = false;
 
     const initAutofill = async () => {
@@ -111,7 +116,7 @@ function LoginForm() {
       cancelled = true;
       WebAuthnAbortService.cancelCeremony();
     };
-  }, []);
+  }, [isNative]);
 
   const handlePasskeySignIn = async () => {
     setError(null);
@@ -212,7 +217,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center p-4">
+    <div className="min-h-[85vh] flex items-center justify-center p-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
       <div className="w-full max-w-md">
         {/* Brand Header */}
         <div className="text-center mb-8">

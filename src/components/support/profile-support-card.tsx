@@ -3,10 +3,15 @@
 import React from 'react';
 import { HeartHandshake } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { SupportLinkButtons } from '@/components/support/support-link-buttons';
 
 export function ProfileSupportCard() {
   const { t } = useTranslation();
+  const isNative = useIsNativeShell();
+
+  // Google Play Payments Policy: no external donation links inside the native shell.
+  if (isNative) return null;
 
   return (
     <section
