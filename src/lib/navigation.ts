@@ -1,62 +1,60 @@
 import type { LucideIcon } from 'lucide-react';
-import { Layers, CreditCard, PiggyBank, Calendar, Users, Receipt } from 'lucide-react';
+import { Layers, CreditCard, Receipt, Target, Settings } from 'lucide-react';
 
-export type NavGroupId = 'month' | 'manage';
-
-export type NavGroupLabelKey = 'groupMonth' | 'groupManage';
+export type NavLabelKey = 'month' | 'expenses' | 'payments' | 'goals' | 'settings';
 
 export interface NavItem {
   href: string;
-  labelKey:
-    | 'overview'
-    | 'payments'
-    | 'alerts'
-    | 'expenses'
-    | 'savings'
-    | 'calendar'
-    | 'recurring'
-    | 'walletTeam';
+  labelKey: NavLabelKey;
   icon: LucideIcon;
+  /** Shows the month bar and follows the selected month. */
   monthScoped: boolean;
+  /** Has a slot in the phone bottom bar (Settings is reached from the top bar). */
   mobileBar: boolean;
 }
 
-export interface NavGroup {
-  id: NavGroupId;
-  labelKey: NavGroupLabelKey;
-  items: NavItem[];
-}
-
-export const NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'month',
-    labelKey: 'groupMonth',
-    items: [
-      { href: '/', labelKey: 'overview', icon: Layers, monthScoped: true, mobileBar: true },
-      { href: '/payments', labelKey: 'payments', icon: Receipt, monthScoped: true, mobileBar: true },
-      { href: '/expenses', labelKey: 'expenses', icon: CreditCard, monthScoped: true, mobileBar: true },
-      { href: '/savings', labelKey: 'savings', icon: PiggyBank, monthScoped: true, mobileBar: true },
-      { href: '/calendar', labelKey: 'calendar', icon: Calendar, monthScoped: true, mobileBar: true },
-    ],
-  },
-  {
-    id: 'manage',
-    labelKey: 'groupManage',
-    items: [
-      { href: '/wallet', labelKey: 'walletTeam', icon: Users, monthScoped: false, mobileBar: false },
-    ],
-  },
+/** The five destinations, in menu order. */
+export const NAV_ITEMS: NavItem[] = [
+  { href: '/', labelKey: 'month', icon: Layers, monthScoped: true, mobileBar: true },
+  { href: '/expenses', labelKey: 'expenses', icon: CreditCard, monthScoped: true, mobileBar: true },
+  { href: '/payments', labelKey: 'payments', icon: Receipt, monthScoped: true, mobileBar: true },
+  { href: '/savings', labelKey: 'goals', icon: Target, monthScoped: false, mobileBar: true },
+  { href: '/wallet', labelKey: 'settings', icon: Settings, monthScoped: false, mobileBar: false },
 ];
 
-const MONTH_SCOPED_HREFS = new Set<string>(
-  NAV_GROUPS.flatMap((g) => g.items)
-    .filter((i) => i.monthScoped)
-    .map((i) => i.href)
-);
+export type MobileBarSlot = NavItem | 'add';
+
+/** Phone bottom bar: the four bar destinations with the add button in the middle. */
+export const MOBILE_BAR_SLOTS: MobileBarSlot[] = (() => {
+  const items = NAV_ITEMS.filter((i) => i.mobileBar);
+  const mid = Math.ceil(items.length / 2);
+  return [...items.slice(0, mid), 'add', ...items.slice(mid)];
+})();
+
+/** Older screens still served (until their replacement lands) that keep the month bar. */
+const LEGACY_MONTH_SCOPED_HREFS = ['/calendar'];
+
+/** Every signed-in app route reachable from the shell or an old link (for robots/noindex). */
+export const APP_ROUTE_HREFS: string[] = [
+  ...NAV_ITEMS.map((i) => i.href),
+  ...LEGACY_MONTH_SCOPED_HREFS,
+];
+
+const MONTH_SCOPED_HREFS = new Set<string>([
+  ...NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href),
+  ...LEGACY_MONTH_SCOPED_HREFS,
+]);
 
 export function isMonthScopedPath(pathname: string): boolean {
   if (!pathname) return false;
   return MONTH_SCOPED_HREFS.has(pathname);
+}
+
+/** Which destination a path belongs to (`/` only matches itself). */
+export function isNavItemActive(item: NavItem, pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  if (item.href === '/') return pathname === '/';
+  return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
 export type AuthModeId = 'mock' | 'normal';

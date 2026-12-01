@@ -9,7 +9,10 @@ import {
   authHref,
   shouldRedirectAuthedAwayFrom,
   isMonthScopedPath,
-  NAV_GROUPS,
+  NAV_ITEMS,
+  MOBILE_BAR_SLOTS,
+  APP_ROUTE_HREFS,
+  isNavItemActive,
 } from '../src/lib/navigation';
 import { LEGACY_PAYMENT_VIEWS, paymentsViewFromQuery } from '../src/lib/upcoming-payments';
 
@@ -135,21 +138,50 @@ function run() {
   assert.equal(authHref('forgot-password', '/expenses'), '/forgot-password?next=%2Fexpenses');
   console.log('✓ Test 8: authHref keeps a safe next and the email');
 
-  // Payments replaced Alerts and Recurring in the registry; their old URLs redirect with a filter.
-  const navHrefs = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href));
-  assert.equal(navHrefs.includes('/payments'), true);
-  assert.equal(navHrefs.includes('/alerts'), false);
-  assert.equal(navHrefs.includes('/recurring'), false);
-  assert.equal(navHrefs.filter((href) => href === '/payments').length, 1);
-  const paymentsItem = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.href === '/payments')!;
-  assert.equal(paymentsItem.labelKey, 'payments');
-  assert.equal(paymentsItem.monthScoped, true, 'Payments follows the month bar');
-  assert.equal(paymentsItem.mobileBar, true);
-  assert.equal(NAV_GROUPS.some((group) => group.id === 'month' && group.items.some((item) => item.href === '/payments')), true);
-  assert.equal(isMonthScopedPath('/payments'), true);
-  assert.equal(isMonthScopedPath('/alerts'), false);
-  assert.equal(isMonthScopedPath('/recurring'), false);
-  console.log('✓ Test 9: the registry lists Payments (month-scoped, bottom bar) and drops Alerts/Recurring');
+  // Five destinations, nothing else: Alerts/Recurring/Calendar are folded into Payments.
+  assert.deepEqual(
+    NAV_ITEMS.map((i) => [i.href, i.labelKey]),
+    [
+      ['/', 'month'],
+      ['/expenses', 'expenses'],
+      ['/payments', 'payments'],
+      ['/savings', 'goals'],
+      ['/wallet', 'settings'],
+    ]
+  );
+  for (const gone of ['/alerts', '/recurring', '/calendar']) {
+    assert.equal(NAV_ITEMS.some((i) => i.href === gone), false, `${gone} is not a destination`);
+  }
+  console.log('✓ Test 9: the registry lists exactly the five destinations');
+
+  // The month bar shows on Month, Expenses and Payments only (plus the old calendar page until it redirects).
+  assert.deepEqual(NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href), ['/', '/expenses', '/payments']);
+  for (const p of ['/', '/expenses', '/payments', '/calendar']) assert.equal(isMonthScopedPath(p), true, p);
+  for (const p of ['/savings', '/wallet', '/profile', '/alerts', '/recurring', '/payments/x', '']) {
+    assert.equal(isMonthScopedPath(p), false, p);
+  }
+  console.log('✓ Test 9b: month-scoped routes are Month, Expenses, Payments');
+
+  // Phone bottom bar: Μήνας · Έξοδα · + · Πληρωμές · Στόχοι; Settings lives in the top bar.
+  assert.deepEqual(
+    MOBILE_BAR_SLOTS.map((s) => (s === 'add' ? '+' : s.href)),
+    ['/', '/expenses', '+', '/payments', '/savings']
+  );
+  assert.equal(NAV_ITEMS.find((i) => i.href === '/wallet')!.mobileBar, false);
+  console.log('✓ Test 9c: bottom bar slots with + in the middle');
+
+  const month = NAV_ITEMS[0];
+  const payments = NAV_ITEMS.find((i) => i.href === '/payments')!;
+  assert.equal(isNavItemActive(month, '/'), true);
+  assert.equal(isNavItemActive(month, '/expenses'), false);
+  assert.equal(isNavItemActive(payments, '/payments'), true);
+  assert.equal(isNavItemActive(payments, '/payments/abc'), true);
+  assert.equal(isNavItemActive(payments, '/paymentsx'), false);
+  assert.equal(isNavItemActive(payments, null), false);
+  console.log('✓ Test 9d: active destination matching');
+
+  assert.deepEqual(APP_ROUTE_HREFS, ['/', '/expenses', '/payments', '/savings', '/wallet', '/calendar']);
+  console.log('✓ Test 9e: app routes (robots) cover the destinations and the old calendar page');
 
   assert.deepEqual(LEGACY_PAYMENT_VIEWS, { '/alerts': 'overdue', '/recurring': 'repeating' });
   assert.equal(paymentsViewFromQuery('overdue'), 'overdue');
