@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
@@ -145,7 +146,7 @@ export function Dialog({
   const isRight = placement === 'right';
   const Panel = onSubmit ? 'form' : 'div';
 
-  return (
+  const overlay = (
     <div
       className={clsx(
         'fixed inset-0 w-full flex items-end bg-zinc-950/60 backdrop-blur-xs',
@@ -209,4 +210,12 @@ export function Dialog({
       </Panel>
     </div>
   );
+
+  /*
+   * Portal to document.body: a dialog opened from inside a `container-type` element, an
+   * `overflow-hidden` card or a local `z-index` stack (PaymentRow, DueSoonCard and friends) would
+   * otherwise be trapped in that stacking context and paint under the z-40 bottom bar or the
+   * z-30 sidebar/top bar, no matter its own z-50.
+   */
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 }

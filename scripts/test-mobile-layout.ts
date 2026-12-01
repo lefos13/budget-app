@@ -84,6 +84,7 @@ function run() {
   assert.match(bar, /env\(safe-area-inset-bottom/, 'bar pads the home indicator');
   assert.match(bar, /\bz-40\b/, 'bar sits under dialogs (z-50)');
   assert.match(read('src/components/ui/dialog.tsx'), /\bz-50\b/);
+  assert.match(read('src/components/ui/dialog.tsx'), /createPortal\(/, 'dialogs portal to document.body above nav bars');
   assert.match(
     read('src/components/app-shell.tsx'),
     /pb-\[calc\(var\(--app-bottom-bar-h\)\+[\d.]+rem\+env\(safe-area-inset-bottom/,
