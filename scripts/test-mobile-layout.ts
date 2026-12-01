@@ -45,7 +45,6 @@ const MIGRATED_DIALOGS = [
   'src/components/modals/import-wallet-modal.tsx',
   'src/components/modals/invite-modal.tsx',
   'src/components/modals/new-wallet-modal.tsx',
-  'src/components/savings/save-for-this-modal.tsx',
   'src/components/savings/move-money-modal.tsx',
   'src/components/savings/adjust-general-modal.tsx',
   'src/components/savings/disposition-modal.tsx',
