@@ -1,4 +1,5 @@
 import React from 'react';
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import { clsx } from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 
@@ -132,8 +133,9 @@ export function RowPrimaryAction({
     <button
       type={type}
       className={clsx(
-        'min-h-11 sm:min-h-8 px-3.5 sm:px-3 rounded-xl text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed',
+        'min-h-11 sm:min-h-8 px-3.5 sm:px-3 rounded-xl text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer',
         PRIMARY_TONES[tone],
+        DISABLED_MUTED,
         className
       )}
       {...props}

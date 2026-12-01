@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import React from 'react';
 import { Receipt } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
@@ -19,9 +20,9 @@ export function MonthFirstStep() {
       <button
         type="button"
         onClick={() => openAddForm()}
-        disabled={isOffline}
+        aria-disabled={isOffline || undefined}
         title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-        className="mt-4 min-h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className={`mt-4 min-h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors ${DISABLED_MUTED}`}
       >
         <Receipt className="w-4 h-4" aria-hidden="true" />
         {t('monthScreen.emptyAction')}

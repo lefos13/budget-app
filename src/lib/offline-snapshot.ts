@@ -290,14 +290,22 @@ export function shouldBootOfflineSnapshot(input: {
 }
 
 /** Short date + time for "updated at" copy; an invalid or missing value renders nothing. */
-export function formatSnapshotTimestamp(isoString: string, locale: string): string {
+export function formatSnapshotTimestamp(isoString: string, locale: string, now: Date = new Date()): string {
   if (typeof isoString !== 'string' || isoString.trim() === '') return '';
   const time = Date.parse(isoString);
   if (Number.isNaN(time)) return '';
   try {
-    return new Intl.DateTimeFormat(locale || 'en', { dateStyle: 'short', timeStyle: 'short' }).format(
-      new Date(time)
-    );
+    const date = new Date(time);
+    const isGreek = (locale || 'en').toLowerCase().startsWith('el');
+    const tag = isGreek ? 'el-GR' : 'en-GB';
+    const timeStr = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+    if (sameDay) return `${isGreek ? 'σήμερα' : 'today'}, ${timeStr}`;
+    const dayMonth = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' }).format(date);
+    return `${dayMonth}, ${timeStr}`;
   } catch {
     return '';
   }

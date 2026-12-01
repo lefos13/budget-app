@@ -218,8 +218,6 @@ function ForceUpdateScreen() {
 
   const serverMessage =
     language === 'el' ? evaluation.forceMessageEl : evaluation.forceMessageEn;
-  const installedLabel =
-    evaluation.installedVersionName || String(evaluation.installedVersionCode);
 
   return (
     <div
@@ -253,7 +251,7 @@ function ForceUpdateScreen() {
 
         <span className="inline-flex max-w-full items-center rounded-full bg-zinc-200/70 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 break-words">
           {interpolate(t('appUpdate.forceVersionMeta'), {
-            current: installedLabel,
+            current: String(evaluation.installedVersionCode),
             latest: String(evaluation.latestVersionCode),
           })}
         </span>
