@@ -102,6 +102,7 @@ export const API_ERROR_MAP: Record<string, string> = {
   'Viewers cannot edit bills': 'errors.viewersCannotEditBills',
   'Viewers cannot pay bills': 'errors.viewersCannotPayBills',
   'Viewers cannot realize planned expenses': 'errors.viewersCannotRealizePlannedExpenses',
+  'Viewers cannot undo payments': 'errors.viewersCannotUndoPayments',
   'Invalid month': 'errors.invalidMonth',
   'Label must be at most 80 characters': 'errors.bonusLabelLength',
   'Bonus not found': 'errors.bonusNotFound',

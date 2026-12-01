@@ -1296,6 +1296,7 @@ export const el: Dictionary = {
     viewersCannotEditBills: 'Οι θεατές δεν μπορούν να επεξεργαστούν πληρωμές.',
     viewersCannotPayBills: 'Οι θεατές δεν μπορούν να εξοφλήσουν πληρωμές.',
     viewersCannotRealizePlannedExpenses: 'Οι θεατές δεν μπορούν να σημειώσουν προγραμματισμένα έξοδα ως πραγματοποιημένα.',
+    viewersCannotUndoPayments: 'Οι θεατές δεν μπορούν να αναιρέσουν πληρωμές.',
     invalidMonth: 'Ο μήνας δεν είναι έγκυρος.',
     bonusLabelLength: 'Η ετικέτα πρέπει να έχει το πολύ 80 χαρακτήρες.',
     bonusNotFound: 'Το μπόνους δεν βρέθηκε.',

@@ -1294,6 +1294,7 @@ export const en = {
     viewersCannotEditBills: 'Viewers cannot edit payments.',
     viewersCannotPayBills: 'Viewers cannot settle payments.',
     viewersCannotRealizePlannedExpenses: 'Viewers cannot mark planned expenses as spent.',
+    viewersCannotUndoPayments: 'Viewers cannot undo payments.',
     invalidMonth: 'The month is invalid.',
     bonusLabelLength: 'The label must be at most 80 characters.',
     bonusNotFound: 'Bonus not found.',
