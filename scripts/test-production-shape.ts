@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +23,7 @@ import {
  * a target (the columns did not exist), month bonuses and bills carried over from
  * earlier months. This script builds exactly that database in a throwaway file:
  *
- *   1. migrate to the pre-rebuild migration set (`git show 63a37ad:prisma/…`),
+ *   1. migrate to the pre-rebuild migration set (the committed `scripts/fixtures/pre-rebuild-prisma` snapshot of commit 63a37ad),
  *   2. insert the rows with the old shapes and local-midnight dates,
  *   3. run the release steps in `deploy/deploy-release.sh` order:
  *      `prisma migrate deploy` → `deploy/normalize-domain-dates.mjs` →
@@ -35,7 +35,6 @@ import {
  */
 
 const ROOT = path.resolve(__dirname, '..');
-const PRE_REBUILD_COMMIT = '63a37ad';
 
 /** Athens local midnight as an instant: the shape a legacy row was written in. */
 function athensMidnight(year: number, month: number, day: number): number {
@@ -55,26 +54,13 @@ function athensMidnight(year: number, month: number, day: number): number {
   return guess - (asUtc - guess);
 }
 
-const gitShow = (file: string): string =>
-  execFileSync('git', ['show', `${PRE_REBUILD_COMMIT}:${file}`], { cwd: ROOT, encoding: 'utf8' });
+/* Snapshot of the schema and migrations production ran before the rebuild (commit 63a37ad), committed
+   as a fixture so the rehearsal works in CI's shallow checkout, where that commit is not fetched. */
+const PRE_REBUILD_FIXTURE = path.join(ROOT, 'scripts', 'fixtures', 'pre-rebuild-prisma');
 
 /** Writes the old schema and its migrations to a temp directory, exactly as production had them. */
 function writePreRebuildMigrationSet(dir: string): void {
-  fs.mkdirSync(path.join(dir, 'migrations'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'schema.prisma'), gitShow('prisma/schema.prisma'));
-  const listing = execFileSync('git', ['ls-tree', '-r', '--name-only', PRE_REBUILD_COMMIT, 'prisma/migrations'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-    .trim()
-    .split('\n')
-    .filter(Boolean);
-  for (const entry of listing) {
-    const relative = entry.replace(/^prisma\/migrations\//, '');
-    const target = path.join(dir, 'migrations', relative);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, gitShow(entry));
-  }
+  fs.cpSync(PRE_REBUILD_FIXTURE, dir, { recursive: true });
 }
 
 const deploy = (schema: string, databaseUrl: string, label: string): void => {
