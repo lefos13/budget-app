@@ -11,6 +11,7 @@ import {
   SavingsRequestError,
   transferBetweenBuckets,
 } from '@/lib/savings-server';
+import { backfillSubscriptionExpenses } from '../../../../../../deploy/backfill-subscription-expenses.mjs';
 
 /** Ledger types whose amount adds to a bucket; every other type takes money out. */
 const INFLOW_TYPES: ReadonlySet<string> = new Set(['DEPOSIT', 'TRANSFER_IN', 'ADJUSTMENT_IN']);
@@ -319,7 +320,12 @@ export async function POST(
           importedExpensesCount++;
         }
 
-        // 3b. Savings buckets: sub-buckets are created; an imported GENERAL merges into this wallet's General.
+        // 3b. A file from before subscriptions settled into expenses carries settled subscriptions
+        //     with no linked expense; the same idempotent backfill the deploy runs creates it here.
+        const backfill = await backfillSubscriptionExpenses(tx, { walletId: id, log: () => {} });
+        const importedSubscriptionExpenses = backfill.created;
+
+        // 3c. Savings buckets: sub-buckets are created; an imported GENERAL merges into this wallet's General.
         const bucketRefMap = new Map<string, string>();
         const importedGoalBucketIds: string[] = [];
         const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -568,7 +574,7 @@ export async function POST(
             walletId: id,
             userId: user.id,
             action: 'DATA_IMPORTED',
-            details: `${user.name} imported ${importedCategoriesCount} new categories, ${importedExpensesCount} expenses, ${importedInvoicesCount} invoices/subscriptions, ${importedPlannedExpensesCount} planned expenses, ${importedGoalBucketIds.length} savings buckets, ${importedSavingsTxCount} savings movements, and ${importedLogsCount} history logs`,
+            details: `${user.name} imported ${importedCategoriesCount} new categories, ${importedExpensesCount} expenses, ${importedInvoicesCount} invoices/subscriptions, ${importedSubscriptionExpenses} subscription expenses, ${importedPlannedExpensesCount} planned expenses, ${importedGoalBucketIds.length} savings buckets, ${importedSavingsTxCount} savings movements, and ${importedLogsCount} history logs`,
           },
         });
 
@@ -576,6 +582,7 @@ export async function POST(
           categories: importedCategoriesCount,
           expenses: importedExpensesCount,
           invoices: importedInvoicesCount,
+          subscriptionExpenses: importedSubscriptionExpenses,
           plannedExpenses: importedPlannedExpensesCount,
           history: importedLogsCount,
           activityLogs: importedLogsCount,

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { LANDING_SESSION_COOKIE, shouldRewriteRootToLanding } from "./src/lib/landing-routing";
 import { LEGACY_PAYMENT_VIEWS } from "./src/lib/upcoming-payments";
+import { PAYMENTS_CALENDAR_HREF } from "./src/lib/payments-calendar";
 
 const nextConfig: NextConfig = {
   // Self-contained server.js + traced node_modules, so production ships a small artifact
@@ -28,6 +29,8 @@ const nextConfig: NextConfig = {
         destination: `/payments?view=${view}`,
         permanent: true,
       })),
+      // The old Calendar page became the calendar view of Payments.
+      { source: "/calendar", destination: PAYMENTS_CALENDAR_HREF, permanent: true },
     ];
   },
   async rewrites() {

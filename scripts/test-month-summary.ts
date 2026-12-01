@@ -219,15 +219,16 @@ function run() {
         expenses: [
           { amount: 450, categoryId: 'cat-food' }, // everyday
           { amount: 80, invoiceId: 'inv-bill' }, // the settled bill below
+          { amount: 40, invoiceId: 'inv-sub' }, // the settled subscription below
         ],
         bills: [
           // still due: subscription 30 + bill 300, plus a carried-over bill 150
           { type: 'SUBSCRIPTION', amount: 30, dueDate: '2026-09-20T00:00:00.000Z', status: 'PENDING', paidAt: null, linkedExpenseDate: null },
           { type: 'BILL', amount: 300, dueDate: '2026-09-25T00:00:00.000Z', status: 'PENDING', paidAt: null, linkedExpenseDate: null },
           { type: 'BILL', amount: 150, dueDate: '2026-08-05T00:00:00.000Z', status: 'PENDING', paidAt: null, linkedExpenseDate: null },
-          // settled this month: 80 (bill) and a 40 subscription
+          // settled this month: 80 (bill) and a 40 subscription, both through their linked expense
           { type: 'BILL', amount: 80, dueDate: '2026-09-05T00:00:00.000Z', status: 'PAID', paidAt: '2026-09-06T10:00:00.000Z', linkedExpenseDate: '2026-09-06T10:00:00.000Z' },
-          { type: 'SUBSCRIPTION', amount: 40, dueDate: '2026-09-02T00:00:00.000Z', status: 'PAID', paidAt: '2026-09-02T10:00:00.000Z', linkedExpenseDate: null },
+          { type: 'SUBSCRIPTION', amount: 40, dueDate: '2026-09-02T00:00:00.000Z', status: 'PAID', paidAt: '2026-09-02T10:00:00.000Z', linkedExpenseDate: '2026-09-02T10:00:00.000Z' },
         ],
         planned: [
           { amount: 200, expectedDate: '2026-09-28T00:00:00.000Z', status: 'PENDING', fundedAmount: 50 },

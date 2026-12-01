@@ -2,6 +2,7 @@ import {
   calendarDateKeyToUtcDate,
   displayInvoiceStatus,
   formatCalendarDateValue,
+  isCalendarDateOverdue,
   todayCalendarDateKey,
   toCalendarDateKey,
   type CalendarDate,
@@ -24,10 +25,22 @@ export interface IcsBillItem {
   reminderDaysBefore?: number;
 }
 
+/** A pending one-off planned payment: a single dated event, never repeating. */
+export interface IcsPlannedItem {
+  id: string;
+  title: string;
+  amount: number;
+  currency: string;
+  expectedDate: Date | string;
+  notes?: string | null;
+  categoryName?: string | null;
+}
+
 export function generateIcsCalendar(
   walletName: string,
   bills: IcsBillItem[],
-  today: CalendarDate = todayCalendarDateKey()
+  today: CalendarDate = todayCalendarDateKey(),
+  planned: IcsPlannedItem[] = []
 ): string {
   const formatDateUtc = (d: Date) => {
     return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
@@ -129,6 +142,101 @@ export function generateIcsCalendar(
     lines.push('END:VEVENT');
   }
 
+  /* One-off payments: same alarms and overdue rule as bills, own UID namespace, no RRULE. */
+  for (const item of planned) {
+    const dueKey = toCalendarDateKey(item.expectedDate);
+    const overdue = isCalendarDateOverdue(dueKey, today);
+    const statusLabel = overdue ? 'OVERDUE' : 'PENDING';
+    const summary = `${overdue ? '⚠️ [OVERDUE] ' : '📅 [DUE] '}${item.title} (${item.currency} ${item.amount.toFixed(2)})`;
+    const dtstart = formatCalendarDateValue(dueKey);
+
+    let desc = `Amount: ${item.currency} ${item.amount.toFixed(2)}\\nStatus: ${statusLabel}\\nOne-off payment`;
+    if (item.categoryName) desc += `\\nCategory: ${cleanText(item.categoryName)}`;
+    if (item.notes) desc += `\\nNotes: ${cleanText(item.notes)}`;
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:planned-${item.id}@aurabudget.app`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+    lines.push(`DTSTART;VALUE=DATE:${dtstart}`);
+    lines.push(`DTEND;VALUE=DATE:${dtstart}`);
+    lines.push(`SUMMARY:${cleanText(summary)}`);
+    lines.push(`DESCRIPTION:${desc}`);
+    lines.push('STATUS:CONFIRMED');
+    lines.push('BEGIN:VALARM');
+    lines.push('TRIGGER:-P3D');
+    lines.push('ACTION:DISPLAY');
+    lines.push(`DESCRIPTION:${cleanText(`Reminder: ${item.title} is due in 3 days!`)}`);
+    lines.push('END:VALARM');
+    lines.push('BEGIN:VALARM');
+    lines.push('TRIGGER:-P1D');
+    lines.push('ACTION:DISPLAY');
+    lines.push(`DESCRIPTION:${cleanText(`Urgent: ${item.title} is due tomorrow!`)}`);
+    lines.push('END:VALARM');
+    lines.push('END:VEVENT');
+  }
+
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
+}
+
+/** What the feed route loads for a wallet; kept structural so the feed is testable without a database. */
+export interface CalendarFeedWallet {
+  name: string;
+  currency: string;
+  invoices: Array<{
+    id: string;
+    seriesId: string;
+    title: string;
+    amount: number;
+    type?: string | null;
+    dueDate: Date | string;
+    status: string;
+    invoiceNumber?: string | null;
+    notes?: string | null;
+    isRecurring?: boolean | null;
+    recurrenceInterval?: string | null;
+    reminderDaysBefore?: number | null;
+    category?: { name: string } | null;
+  }>;
+  plannedExpenses: Array<{
+    id: string;
+    title: string;
+    amount: number;
+    expectedDate: Date | string;
+    status: string;
+    notes?: string | null;
+    category?: { name: string } | null;
+  }>;
+}
+
+/** The whole .ics feed of a wallet: every bill and subscription plus its pending one-off payments. */
+export function calendarFeedFromWallet(wallet: CalendarFeedWallet, today: CalendarDate): string {
+  const bills: IcsBillItem[] = wallet.invoices.map((inv) => ({
+    id: inv.id,
+    seriesId: inv.seriesId,
+    title: inv.title,
+    amount: inv.amount,
+    type: inv.type ?? undefined,
+    currency: wallet.currency,
+    dueDate: inv.dueDate,
+    status: inv.status,
+    invoiceNumber: inv.invoiceNumber,
+    notes: inv.notes,
+    categoryName: inv.category?.name || 'General',
+    isRecurring: inv.isRecurring ?? undefined,
+    recurrenceInterval: inv.recurrenceInterval ?? undefined,
+    reminderDaysBefore: inv.reminderDaysBefore ?? undefined,
+  }));
+  const planned: IcsPlannedItem[] = wallet.plannedExpenses
+    .filter((p) => p.status === 'PENDING')
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      amount: p.amount,
+      currency: wallet.currency,
+      expectedDate: p.expectedDate,
+      notes: p.notes,
+      categoryName: p.category?.name ?? null,
+    }));
+  return generateIcsCalendar(wallet.name, bills, today, planned);
 }

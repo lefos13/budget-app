@@ -382,7 +382,7 @@ async function runBackendVerification() {
   if (getSubJson.invoices.length !== 1) throw new Error('GET /api/invoices did not return created subscription');
   console.log('✓ GET /api/invoices?type=SUBSCRIPTION returned filtered subscription');
 
-  // 6. Pay invoice: Subscriptions should not create expense
+  // 6. Pay invoice: a subscription settles into exactly one linked expense
   const payReq = new NextRequest(`http://localhost:3000/api/invoices/${invJson.invoice.id}/pay`, {
     method: 'POST',
     headers: { cookie: `${AUTH_COOKIE_NAME}=${sessionCookie}` },
@@ -390,9 +390,10 @@ async function runBackendVerification() {
   const payRes = await payInvoiceRoute(payReq, { params: Promise.resolve({ id: invJson.invoice.id }) });
   if (payRes.status !== 200) throw new Error('Failed to pay invoice');
 
-  const expCount = await prisma.expense.count({ where: { walletId: regJson.wallet.id, title: 'Spotify Family' } });
-  if (expCount !== 0) throw new Error('Expense was erroneously created for paid SUBSCRIPTION!');
-  console.log('✓ POST /api/invoices/[id]/pay verified: NO Expense created for paid SUBSCRIPTION.');
+  const subExpenses = await prisma.expense.findMany({ where: { invoiceId: invJson.invoice.id } });
+  if (subExpenses.length !== 1) throw new Error('A paid SUBSCRIPTION must create exactly one linked Expense!');
+  if (subExpenses[0].title !== 'Spotify Family') throw new Error('The linked Expense must carry the subscription title');
+  console.log('✓ POST /api/invoices/[id]/pay verified: paid SUBSCRIPTION settles into exactly one linked Expense.');
 
   // 7. Targeted invite creation
   const targetUserEmail = `target-${Date.now()}@target.com`;
