@@ -1032,6 +1032,7 @@ export const el: Dictionary = {
     inclBonus: '+{amount} επιπλέον',
     perDayLabel: 'Ανά ημέρα',
     perDay: '/ ημέρα',
+    monthClosed: 'Ο μήνας έκλεισε',
     percentBudgetSpent: '{percent}% Προϋπολογισμού',
     dayOfMonth: 'Ημέρα {day} από {days}',
     paceExpectedToday: 'Αναμενόμενος ρυθμός σήμερα: {percent}%',

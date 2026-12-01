@@ -1030,6 +1030,7 @@ export const en = {
     inclBonus: '+{amount} added',
     perDayLabel: 'Per day',
     perDay: '/ day',
+    monthClosed: 'The month is closed',
     percentBudgetSpent: '{percent}% Budget Spent',
     dayOfMonth: 'Day {day} of {days}',
     paceExpectedToday: 'Pace expected today: {percent}%',
