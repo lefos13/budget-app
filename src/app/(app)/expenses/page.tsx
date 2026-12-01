@@ -1,54 +1,50 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import Link from 'next/link';
-import {
-  CreditCard,
-  Plus,
-  Search,
-  Trash2,
-  Tag,
-  ArrowUpDown,
-  Users,
-  RotateCcw,
-  TrendingDown,
-  Receipt,
-  Layers,
-  CalendarClock,
-  Pencil,
-  CheckCircle2,
-  PiggyBank,
-} from 'lucide-react';
-import { useApp, ExpenseItem, PlannedExpenseItem } from '@/context/AppContext';
+import { CreditCard, Plus, Search, Tag, ArrowUpDown, Users, RotateCcw, Layers, SlidersHorizontal, X, PiggyBank } from 'lucide-react';
+import { clsx } from 'clsx';
+import { useApp, ExpenseItem } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { formatCurrency, formatDate } from '@/lib/formatters';
-import { formatCalendarDate, monthKeyOfCalendarDate, toCalendarDateKey } from '@/lib/calendar-date';
-import { getCurrentMonthKey, compareMonthKeys } from '@/lib/month';
-import { canLinkToSavings } from '@/lib/savings';
-import { SaveForThisModal } from '@/components/savings/save-for-this-modal';
-import { useSavings } from '@/components/savings/use-savings';
-import { FromSavingsBadge } from '@/components/savings/from-savings-badge';
-import { MonthlySavingsCard } from '@/components/savings/monthly-savings-card';
-import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
-import { translateApiError } from '@/lib/i18n/api-errors';
-import { ItemRow, IconButton } from '@/components/ui/item-row';
+import { formatCurrency } from '@/lib/formatters';
+import { formatCalendarDate } from '@/lib/calendar-date';
+import { ItemRow } from '@/components/ui/item-row';
+import { Dialog } from '@/components/ui/dialog';
+import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
+
+type SortKey = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc';
+const SORT_KEYS: SortKey[] = ['date-desc', 'date-asc', 'amount-desc', 'amount-asc'];
+const SORT_LABEL: Record<SortKey, string> = {
+  'date-desc': 'expenses.sortBy.newest',
+  'date-asc': 'expenses.sortBy.oldest',
+  'amount-desc': 'expenses.sortBy.highest',
+  'amount-asc': 'expenses.sortBy.lowest',
+};
+
+const selectClass =
+  'min-w-0 max-w-full text-xs py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-zinc-800 dark:text-zinc-200 font-semibold';
+
+/* A toggle chip: a thumb-sized pill inside the phone filter sheet. */
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={clsx(
+        'min-h-11 px-3.5 rounded-full border text-sm font-semibold inline-flex items-center cursor-pointer transition-colors',
+        active
+          ? 'bg-indigo-600 border-indigo-600 text-white'
+          : 'bg-zinc-50 dark:bg-zinc-950/50 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function ExpensesPage() {
-  const {
-    walletData,
-    currentUser,
-    activeWalletId,
-    isLoading,
-    refreshWallet,
-    showToast,
-    openAddExpense,
-    openEditExpense,
-    openEditPlannedExpense,
-    setIsAddExpenseOpen,
-    setIsNewWalletOpen,
-    selectedMonth,
-  } = useApp();
+  const { walletData, activeWalletId, isLoading, setIsAddExpenseOpen, setIsNewWalletOpen, selectedMonth } = useApp();
   const { t, dateLocale } = useTranslation();
 
   const [expensesList, setExpensesList] = useState<ExpenseItem[]>([]);
@@ -56,15 +52,9 @@ export default function ExpensesPage() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedUser, setSelectedUser] = useState('ALL');
-  const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deletingPlannedId, setDeletingPlannedId] = useState<string | null>(null);
-  const [isDeletingPlanned, setIsDeletingPlanned] = useState(false);
-  const [realizingPlannedId, setRealizingPlannedId] = useState<string | null>(null);
-  const [linkingPlanned, setLinkingPlanned] = useState<PlannedExpenseItem | null>(null);
-  const [confirmingRealizeId, setConfirmingRealizeId] = useState<string | null>(null);
-  const { data: savings, staleData: staleSavings, reload: reloadSavings } = useSavings();
-  const disposition = useDisposition((savings ?? staleSavings)?.buckets ?? []);
+  const [sortBy, setSortBy] = useState<SortKey>('date-desc');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openedId, setOpenedId] = useState<string | null>(null);
 
   const currentFetchKey = activeWalletId ? `${activeWalletId}:${selectedMonth}` : null;
   const isFetched = Boolean(currentFetchKey && fetchedKey === currentFetchKey);
@@ -96,17 +86,12 @@ export default function ExpensesPage() {
   const currency = walletData?.wallet.currency || 'EUR';
   const effectiveExpenses = useMemo(() => {
     if (!activeWalletId) return [];
-    if (isFetched) {
-      return expensesList;
-    }
+    if (isFetched) return expensesList;
     return walletData?.monthExpenses || [];
   }, [activeWalletId, isFetched, expensesList, walletData?.monthExpenses]);
 
   const filteredExpenses = useMemo(() => {
-    if (!effectiveExpenses || effectiveExpenses.length === 0) return [];
-
     let list = [...effectiveExpenses];
-
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
@@ -116,34 +101,27 @@ export default function ExpensesPage() {
           e.user?.name.toLowerCase().includes(q)
       );
     }
-
-    if (selectedCategory !== 'ALL') {
-      list = list.filter((e) => e.categoryId === selectedCategory);
-    }
-
-    if (selectedUser !== 'ALL') {
-      list = list.filter((e) => e.userId === selectedUser);
-    }
-
+    if (selectedCategory !== 'ALL') list = list.filter((e) => e.categoryId === selectedCategory);
+    if (selectedUser !== 'ALL') list = list.filter((e) => e.userId === selectedUser);
     list.sort((a, b) => {
       if (sortBy === 'date-desc') return new Date(b.date).getTime() - new Date(a.date).getTime();
       if (sortBy === 'date-asc') return new Date(a.date).getTime() - new Date(b.date).getTime();
       if (sortBy === 'amount-desc') return b.amount - a.amount;
-      if (sortBy === 'amount-asc') return a.amount - b.amount;
-      return 0;
+      return a.amount - b.amount;
     });
-
     return list;
   }, [effectiveExpenses, search, selectedCategory, selectedUser, sortBy]);
 
-  // Budget view: the part paid from savings was already budgeted through the monthly deposits.
+  // Budget view: the part paid from a goal was already budgeted through the monthly deposits.
   const totalFilteredSpent = filteredExpenses.reduce(
     (sum, e) => sum + Math.max(0, e.amount - (e.savingsFundedAmount ?? 0)),
     0
   );
-  const averageSpent = filteredExpenses.length > 0 ? totalFilteredSpent / filteredExpenses.length : 0;
 
+  const categoryName = walletData?.categories.find((c) => c.id === selectedCategory)?.name;
+  const payerName = walletData?.wallet.members?.find((m) => m.user.id === selectedUser)?.user.name;
   const isFiltering = search.trim() !== '' || selectedCategory !== 'ALL' || selectedUser !== 'ALL';
+  const sheetFilterCount = (selectedCategory !== 'ALL' ? 1 : 0) + (selectedUser !== 'ALL' ? 1 : 0) + (sortBy !== 'date-desc' ? 1 : 0);
 
   const resetFilters = () => {
     setSearch('');
@@ -152,143 +130,8 @@ export default function ExpensesPage() {
     setSortBy('date-desc');
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    try {
-      setDeletingId(id);
-      const res = await fetch(`/api/expenses?id=${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        showToast(interpolate(t('expenses.deletedToast'), { title }));
-        await refreshWallet();
-      }
-    } catch (err) {
-      console.error('Failed to delete expense:', err);
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const handleDeletePlanned = async (id: string, title: string, choice?: DispositionChoice): Promise<boolean> => {
-    try {
-      setIsDeletingPlanned(true);
-      const res = await fetch(`/api/planned-expenses/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(currentUser ? { 'x-user-id': currentUser.id } : {}),
-        },
-        credentials: 'include',
-        body: choice ? JSON.stringify({ disposition: choice }) : undefined,
-      });
-      if (res.ok) {
-        showToast(t('planned.deletedToast').replace('{title}', title));
-        setDeletingPlannedId(null);
-        await refreshWallet();
-        return true;
-      }
-      const json = await res.json().catch(() => ({}));
-      if (res.status === 409 && json?.error === 'Disposition required' && !choice) {
-        disposition.ask(json.bucketId, json.leftover, (c) => handleDeletePlanned(id, title, c));
-      } else {
-        showToast(t('planned.errorGeneric'));
-      }
-      return false;
-    } catch (err) {
-      console.error('Failed to delete planned expense:', err);
-      showToast(t('planned.errorGeneric'));
-      return false;
-    } finally {
-      setIsDeletingPlanned(false);
-    }
-  };
-
-  const handleRealizePlanned = async (p: PlannedExpenseItem, choice?: DispositionChoice): Promise<boolean> => {
-    if (realizingPlannedId && !choice) return false;
-    setRealizingPlannedId(p.id);
-    try {
-      const expectedDateIso = toCalendarDateKey(p.expectedDate);
-      const expectedMonth = expectedDateIso.slice(0, 7);
-      const currentRealMonth = getCurrentMonthKey();
-      const isBeforeCurrentMonth = compareMonthKeys(expectedMonth, currentRealMonth) < 0;
-
-      const payload = {
-        ...(isBeforeCurrentMonth ? { date: expectedDateIso } : {}),
-        ...(choice ? { disposition: choice } : {}),
-      };
-
-      const res = await fetch(`/api/planned-expenses/${p.id}/realize`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(currentUser ? { 'x-user-id': currentUser.id } : {}),
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json().catch(() => ({}));
-      if (res.ok) {
-        showToast(t('planned.realizedToast').replace('{title}', p.title));
-        setConfirmingRealizeId(null);
-        await refreshWallet();
-        return true;
-      } else if (res.status === 409 && json?.error === 'Disposition required' && !choice) {
-        disposition.ask(json.bucketId, json.leftover, (c) => handleRealizePlanned(p, c));
-      } else if (res.status === 409 && json?.error === 'Disposition required') {
-        showToast(translateApiError(json?.error, res.status, t));
-      } else if (res.status === 409) {
-        showToast(t('planned.alreadyRealized'));
-        await refreshWallet();
-      } else if (res.status === 403) {
-        showToast(t('planned.realizeForbidden'));
-      } else if (res.status === 400) {
-        showToast(translateApiError(json?.error, res.status, t));
-      } else {
-        showToast(t('planned.realizeFailed'));
-      }
-      return false;
-    } catch (err) {
-      console.error('Failed to realize planned expense:', err);
-      showToast(t('planned.realizeFailed'));
-      return false;
-    } finally {
-      setRealizingPlannedId(null);
-    }
-  };
-
-  const plannedExpenses = useMemo(
-    () => walletData?.plannedExpenses || [],
-    [walletData?.plannedExpenses]
-  );
-
-  const { thisMonthPlanned, futureSavingsPlanned } = useMemo(() => {
-    const thisMonth: PlannedExpenseItem[] = [];
-    const futureSavings: PlannedExpenseItem[] = [];
-
-    for (const p of plannedExpenses) {
-      const expMonth = monthKeyOfCalendarDate(p.expectedDate);
-      if (expMonth === selectedMonth) {
-        thisMonth.push(p);
-      } else if (p.savingsBucketId && p.status === 'PENDING') {
-        futureSavings.push(p);
-      }
-    }
-    return { thisMonthPlanned: thisMonth, futureSavingsPlanned: futureSavings };
-  }, [plannedExpenses, selectedMonth]);
-
-  const pendingMonthPlanned = useMemo(
-    () => thisMonthPlanned.filter((p) => p.status === 'PENDING'),
-    [thisMonthPlanned]
-  );
-  const totalPendingPlannedAmount = useMemo(
-    () => pendingMonthPlanned.reduce((sum, p) => sum + p.amount, 0),
-    [pendingMonthPlanned]
-  );
-  const totalFutureSavingsAmount = useMemo(
-    () => futureSavingsPlanned.reduce((sum, p) => sum + p.amount, 0),
-    [futureSavingsPlanned]
-  );
-
-  const isViewer = walletData?.userRole === 'VIEWER';
+  /* The opened expense is read from the live list so an edit never leaves the sheet stale. */
+  const opened = openedId ? effectiveExpenses.find((e) => e.id === openedId) ?? null : null;
 
   if (isLoading && !walletData) {
     return (
@@ -318,464 +161,173 @@ export default function ExpensesPage() {
     );
   }
 
-  /*
-   * Planned rows share one ItemRow: title + amount on the first line, category /
-   * bucket chips under it, status and icon actions on a footer line on phones.
-   * "future" rows sit under the future-savings heading (linked to a bucket, due
-   * in a later month), so they show that status and cannot be linked again.
-   */
-  const renderPlannedRow = (p: PlannedExpenseItem, variant: 'month' | 'future') => {
-    const isRealized = p.status === 'REALIZED';
-    return (
-      <div
-        key={p.id}
-        className={`group px-5 sm:px-6 py-4 transition-colors ${
-          isRealized
-            ? 'opacity-60 dark:opacity-50'
-            : 'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40'
-        }`}
-      >
-        <ItemRow
-          title={p.title}
-          titleText={p.title}
-          amount={formatCurrency(p.amount, currency)}
-          badges={
-            <>
-              {p.category ? (
-                <span
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-chip font-bold"
-                  style={{
-                    backgroundColor: `${p.category.color}15`,
-                    color: p.category.color,
-                  }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full"
-                    style={{ backgroundColor: p.category.color }}
-                  />
-                  <span>{p.category.name}</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-chip font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
-                  <span>{t('planned.uncategorised')}</span>
-                </span>
-              )}
-              {p.savingsBucket && (
-                <Link
-                  href="/savings"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-chip font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40"
-                >
-                  <PiggyBank className="w-3 h-3" />
-                  <span>{interpolate(t('savings.linkedChip'), { bucket: p.savingsBucket.name })}</span>
-                </Link>
-              )}
-              {p.trackFromMonth && compareMonthKeys(selectedMonth, p.trackFromMonth) < 0 && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-chip font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                  {interpolate(t('savings.startsIn'), {
-                    month: formatDate(new Date(`${p.trackFromMonth}-01T12:00:00`), 'MMM yyyy', dateLocale),
-                  })}
-                </span>
-              )}
-            </>
-          }
-          meta={
-            <>
-              <span>
-                {formatCalendarDate(p.expectedDate, variant === 'future' ? 'MMM d, yyyy' : 'MMM d', dateLocale)}
-              </span>
-              {p.notes && <span className="italic text-zinc-500 break-words">&quot;{p.notes}&quot;</span>}
-            </>
-          }
-          status={
-            variant === 'future' ? (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-chip font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                {t('planned.futureSavingsSection')}
-              </span>
-            ) : p.status === 'PENDING' ? (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-chip font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                {t('planned.statusPending')}
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-chip font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                {t('planned.statusSpent')}
-              </span>
-            )
-          }
-          actions={
-            <>
-              {!isViewer && p.status === 'PENDING' && (
-                <IconButton
-                  icon={CheckCircle2}
-                  disabled={realizingPlannedId === p.id || isDeletingPlanned}
-                  onClick={() =>
-                    p.savingsBucketId
-                      ? setConfirmingRealizeId(confirmingRealizeId === p.id ? null : p.id)
-                      : handleRealizePlanned(p)
-                  }
-                  aria-label={t('planned.markSpent')}
-                  title={t('planned.markSpentTitle')}
-                />
-              )}
-              {!isViewer &&
-                variant === 'month' &&
-                p.status === 'PENDING' &&
-                !p.savingsBucketId &&
-                canLinkToSavings(p.expectedDate) && (
-                  <IconButton
-                    icon={PiggyBank}
-                    onClick={() => setLinkingPlanned(p)}
-                    aria-label={t('savings.saveForThis')}
-                  />
-                )}
-              {!isViewer && p.status === 'PENDING' && (
-                <IconButton
-                  icon={Pencil}
-                  tone="amber"
-                  onClick={() => openEditPlannedExpense(p)}
-                  aria-label={t('expenseEdit.edit')}
-                />
-              )}
-              {!isViewer && (
-                <IconButton
-                  icon={Trash2}
-                  tone="rose"
-                  disabled={isDeletingPlanned}
-                  onClick={() => setDeletingPlannedId(deletingPlannedId === p.id ? null : p.id)}
-                  aria-label={t('planned.deleteButton')}
-                />
-              )}
-            </>
-          }
-        />
-
-        {confirmingRealizeId === p.id && p.savingsBucketId && (() => {
-          const bucketBalance =
-            (savings ?? staleSavings)?.buckets.find((b) => b.id === p.savingsBucketId)?.balance ?? 0;
-          const fromSavings = Math.min(Math.max(0, bucketBalance), p.amount);
-          return (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <p className="text-xs text-emerald-800 dark:text-emerald-200 font-medium tabular-nums">
-                {interpolate(t('savings.realizeSplit'), {
-                  fromSavings: formatCurrency(fromSavings, currency),
-                  fromBudget: formatCurrency(p.amount - fromSavings, currency),
-                })}
-              </p>
-              <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                <button
-                  type="button"
-                  disabled={realizingPlannedId === p.id}
-                  onClick={() => setConfirmingRealizeId(null)}
-                  className="min-h-11 sm:min-h-0 px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  disabled={realizingPlannedId === p.id}
-                  onClick={() => handleRealizePlanned(p)}
-                  className="min-h-11 sm:min-h-0 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {realizingPlannedId === p.id ? t('common.processing') : t('planned.markSpent')}
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-        {deletingPlannedId === p.id && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <p className="text-xs text-rose-800 dark:text-rose-200 font-medium">
-              {t('planned.deleteConfirm')}
-            </p>
-            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-              <button
-                type="button"
-                disabled={isDeletingPlanned}
-                onClick={() => setDeletingPlannedId(null)}
-                className="min-h-11 sm:min-h-0 px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 cursor-pointer"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={isDeletingPlanned}
-                onClick={() => handleDeletePlanned(p.id, p.title)}
-                className="min-h-11 sm:min-h-0 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                {isDeletingPlanned ? t('common.processing') : t('common.delete')}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
+  const members = walletData.wallet.members ?? [];
 
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 shadow-sm">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-800/60 shadow-xs shrink-0">
-            <CreditCard className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
-              {t('expenses.title')}
-            </h1>
-            <p className="text-xs text-zinc-500">
-              {t('expenses.subtitle')}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
+          {t('expenses.title')}
+        </h1>
+        <button
+          type="button"
+          onClick={() => setIsAddExpenseOpen(true)}
+          className="shrink-0 min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{t('expenses.addNew')}</span>
+        </button>
+      </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+      {/* Search; below sm the other filters live in a sheet, from sm they are a dropdown row. */}
+      <div className="flex flex-col md:flex-row md:items-center gap-2 p-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
+            <input
+              type="text"
+              data-test="expenses-search"
+              aria-label={t('expenses.searchLabel')}
+              placeholder={t('expenses.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full min-h-11 sm:min-h-10 pl-9 pr-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 text-xs text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
           <button
             type="button"
-            onClick={() => setIsAddExpenseOpen(true)}
-            className="min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            data-test="expenses-filters-open"
+            onClick={() => setFiltersOpen(true)}
+            className="sm:hidden shrink-0 min-h-11 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-sm font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>{t('expenses.addNew')}</span>
+            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            {t('expenses.filters.button')}
+            {sheetFilterCount > 0 && (
+              <span className="min-w-5 h-5 px-1 rounded-full bg-indigo-600 text-white text-chip font-bold inline-flex items-center justify-center tabular-nums">
+                {sheetFilterCount}
+              </span>
+            )}
           </button>
         </div>
-      </div>
 
-      {/* Top Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">
-              {t('metrics.totalSpending')}
-            </p>
-            <TrendingDown className="w-3.5 h-3.5 text-zinc-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1 tabular-nums">
-            {formatCurrency(totalFilteredSpent, currency)}
-          </p>
-          <p className="text-meta text-zinc-500 mt-0.5 font-medium">
-            {interpolate(t(filteredExpenses.length === 1 ? 'expenses.transactionsCountOne' : 'expenses.transactionsCountMany'), { count: filteredExpenses.length })}
-          </p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">
-              {t('metrics.averageExpense')}
-            </p>
-            <Receipt className="w-3.5 h-3.5 text-zinc-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1 tabular-nums">
-            {formatCurrency(averageSpent, currency)}
-          </p>
-          <p className="text-meta text-zinc-500 mt-0.5 font-medium">{t('expenses.perTransaction')}</p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">
-              {t('metrics.activeEnvelopes')}
-            </p>
-            <Tag className="w-3.5 h-3.5 text-zinc-400" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1 tabular-nums">
-            {interpolate(t((walletData?.categories.length || 0) === 1 ? 'categories.categoriesCountOne' : 'categories.categoriesCountMany'), { count: walletData?.categories.length || 0 })}
-          </p>
-          <p className="text-meta text-zinc-500 mt-0.5 font-medium">{t('expenses.withBudgetCaps')}</p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">
-              {t('metrics.payersActive')}
-            </p>
-            <Users className="w-3.5 h-3.5 text-indigo-500" />
-          </div>
-          <p className="text-lg sm:text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-            {interpolate(t((walletData?.wallet.members?.length || 1) === 1 ? 'budget.membersCountOne' : 'budget.membersCountMany'), { count: walletData?.wallet.members?.length || 1 })}
-          </p>
-          <p className="text-meta text-zinc-500 mt-0.5 font-medium">{t('expenses.sharingWallet')}</p>
-        </div>
-      </div>
-
-      {/* Savings contributions for this month (hidden when there are no buckets) */}
-      <MonthlySavingsCard />
-
-      {/* Planned / Upcoming Section */}
-      <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200/80 dark:border-amber-800/60 shadow-xs shrink-0">
-              <CalendarClock className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white">
-                  {t('planned.sectionTitle')}
-                </h2>
-                <span className="text-chip font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                  {pendingMonthPlanned.length}
-                </span>
-                {futureSavingsPlanned.length > 0 && (
-                  <span className="text-chip font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                    +{futureSavingsPlanned.length} {t('planned.futureSavingsSection')}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                {t('planned.totalLabel')}: <strong className="text-zinc-900 dark:text-white tabular-nums font-semibold">{formatCurrency(totalPendingPlannedAmount, currency)}</strong>
-                {futureSavingsPlanned.length > 0 && (
-                  <span className="ml-2 text-zinc-400">
-                    · {t('planned.futureSavingsSection')}: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums font-semibold">{formatCurrency(totalFutureSavingsAmount, currency)}</strong>
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          {!isViewer && (
-            <button
-              type="button"
-              onClick={() => openAddExpense(undefined, 'PLANNED')}
-              className="self-start sm:self-auto min-h-11 sm:min-h-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs shadow-amber-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t('planned.addPlanned')}</span>
-            </button>
-          )}
-        </div>
-
-        {thisMonthPlanned.length === 0 && futureSavingsPlanned.length === 0 ? (
-          <div className="text-center py-10 px-4">
-            <CalendarClock className="w-10 h-10 text-zinc-300 dark:text-zinc-700 mx-auto mb-2" />
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              {t('planned.emptyState')}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-            {thisMonthPlanned.length > 0 && futureSavingsPlanned.length > 0 && (
-              <div className="px-5 sm:px-6 py-2 bg-zinc-50/80 dark:bg-zinc-800/40 text-chip font-bold uppercase tracking-wider text-zinc-400">
-                {t('planned.thisMonthSection')} ({thisMonthPlanned.length})
-              </div>
-            )}
-            {thisMonthPlanned.map((p) => renderPlannedRow(p, 'month'))}
-
-            {futureSavingsPlanned.length > 0 && (
-              <>
-                <div className="px-5 sm:px-6 py-2.5 bg-emerald-50/60 dark:bg-emerald-950/20 text-chip font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800">
-                  <span className="flex items-center gap-1.5">
-                    <PiggyBank className="w-3.5 h-3.5" />
-                    <span>{t('planned.futureSavingsSection')}</span>
-                  </span>
-                  <span className="text-chip font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
-                    {futureSavingsPlanned.length}
-                  </span>
-                </div>
-                {futureSavingsPlanned.map((p) => renderPlannedRow(p, 'future'))}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Filter and Search Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
-        {/* Search */}
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            placeholder={t('expenses.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 text-xs text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Category Select */}
+        <div className="hidden sm:flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5">
-            <Tag className="w-3.5 h-3.5 text-zinc-400" />
+            <Tag className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
             <select
+              aria-label={t('expenses.filters.category')}
+              data-test="expenses-filter-category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="min-w-0 max-w-full min-h-11 sm:min-h-0 text-xs py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-zinc-800 dark:text-zinc-200 font-semibold"
+              className={selectClass}
             >
               <option value="ALL">{t('expenses.allCategories')}</option>
-              {walletData?.categories.map((c) => (
+              {walletData.categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
             </select>
           </div>
-
-          {/* Member / Payer Select */}
           <div className="flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-zinc-400" />
+            <Users className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
             <select
+              aria-label={t('expenses.filters.payer')}
+              data-test="expenses-filter-payer"
               value={selectedUser}
               onChange={(e) => setSelectedUser(e.target.value)}
-              className="min-w-0 max-w-full min-h-11 sm:min-h-0 text-xs py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-zinc-800 dark:text-zinc-200 font-semibold"
+              className={selectClass}
             >
               <option value="ALL">{t('expenses.allPayers')}</option>
-              {walletData?.wallet.members?.map((m) => (
+              {members.map((m) => (
                 <option key={m.user.id} value={m.user.id}>
                   {m.user.name}
                 </option>
               ))}
             </select>
           </div>
-
-          {/* Sort Select */}
           <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
             <select
+              aria-label={t('expenses.sortBy.label')}
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc')}
-              className="min-w-0 max-w-full min-h-11 sm:min-h-0 text-xs py-2 px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-zinc-800 dark:text-zinc-200 font-semibold"
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className={selectClass}
             >
-              <option value="date-desc">{t('expenses.sortBy.newest')}</option>
-              <option value="date-asc">{t('expenses.sortBy.oldest')}</option>
-              <option value="amount-desc">{t('expenses.sortBy.highest')}</option>
-              <option value="amount-asc">{t('expenses.sortBy.lowest')}</option>
+              {SORT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {t(SORT_LABEL[k])}
+                </option>
+              ))}
             </select>
           </div>
-
-          {/* Reset Filters */}
           {isFiltering && (
-            <IconButton
-              icon={RotateCcw}
+            <button
+              type="button"
               onClick={resetFilters}
               aria-label={t('expenses.resetFilters')}
-            />
+              title={t('expenses.resetFilters')}
+              className="size-9 rounded-xl inline-flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            </button>
           )}
         </div>
+
+        {/* Active sheet filters stay visible (and removable) on phones. */}
+        {(categoryName || payerName) && (
+          <div className="sm:hidden flex flex-wrap gap-2">
+            {categoryName && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('ALL')}
+                aria-label={interpolate(t('expenses.filters.remove'), { name: categoryName })}
+                className="min-h-11 pl-3.5 pr-2.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {categoryName}
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {payerName && (
+              <button
+                type="button"
+                onClick={() => setSelectedUser('ALL')}
+                aria-label={interpolate(t('expenses.filters.remove'), { name: payerName })}
+                className="min-h-11 pl-3.5 pr-2.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {payerName}
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Expenses Table / List */}
       <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-zinc-500">
-          <span>{interpolate(t(filteredExpenses.length === 1 ? 'expenses.transactionsMatchCountOne' : 'expenses.transactionsMatchCountMany'), { count: filteredExpenses.length })}</span>
+        <div className="px-4 sm:px-6 py-3 border-b border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-zinc-500">
+          <span data-test="expenses-count">
+            {interpolate(
+              t(filteredExpenses.length === 1 ? 'expenses.transactionsMatchCountOne' : 'expenses.transactionsMatchCountMany'),
+              { count: filteredExpenses.length }
+            )}
+          </span>
           <span>
-            {t('expenses.totalFiltered')}: <strong className="text-zinc-900 dark:text-white tabular-nums">{formatCurrency(totalFilteredSpent, currency)}</strong>
+            {t('expenses.totalFiltered')}:{' '}
+            <strong className="text-zinc-900 dark:text-white tabular-nums" data-test="expenses-total">
+              {formatCurrency(totalFilteredSpent, currency)}
+            </strong>
           </span>
         </div>
 
         {filteredExpenses.length === 0 ? (
-          <div className="text-center py-20">
+          <div className="text-center py-16 px-4">
             <CreditCard className="w-12 h-12 text-zinc-300 dark:text-zinc-700 mx-auto mb-3" />
             <p className="text-base font-bold text-zinc-800 dark:text-zinc-200">{t('expenses.noMatching')}</p>
-            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-              {t('expenses.noMatchingSub')}
-            </p>
+            <p className="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">{t('expenses.noMatchingSub')}</p>
             {isFiltering && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 transition-colors"
+                className="mt-4 min-h-11 px-4 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer"
               >
                 {t('expenses.clearAllFilters')}
               </button>
@@ -783,102 +335,131 @@ export default function ExpensesPage() {
           </div>
         ) : (
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-            {filteredExpenses.map((exp) => {
-              const isDeleting = deletingId === exp.id;
-              return (
-                <ItemRow
-                  key={exp.id}
-                  testId="expense-row"
-                  className="group px-5 sm:px-6 py-4 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
-                  leading={
-                    exp.user?.avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={exp.user.avatarUrl}
-                        alt={exp.user.name}
-                        className="w-10 h-10 rounded-full object-cover ring-1 ring-zinc-300 dark:ring-zinc-700 shadow-xs"
-                        title={interpolate(t('expenses.paidBy'), { name: exp.user.name })}
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white shadow-xs">
-                        {/* i18n-ignore: fallback avatar initial */}
-                        {exp.user?.name?.slice(0, 1) || 'U'}
-                      </div>
-                    )
-                  }
-                  title={exp.title}
-                  titleText={exp.title}
-                  badges={
-                    exp.isRecurring ? (
-                      <span className="text-chip font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
-                        {t('expenses.recurring')}
-                      </span>
-                    ) : undefined
-                  }
-                  meta={
-                    <>
-                      <span>{formatCalendarDate(exp.date, 'MMM d, yyyy', dateLocale)}</span>
-                      <span className="text-zinc-600 dark:text-zinc-300 font-semibold">{exp.user?.name}</span>
-                      {exp.category && (
-                        <span
-                          className="font-bold px-1.5 py-0.5 rounded-md text-chip"
-                          style={{
-                            backgroundColor: `${exp.category.color}15`,
-                            color: exp.category.color,
-                          }}
-                        >
-                          {exp.category.name}
-                        </span>
-                      )}
-                      {exp.notes && <span className="italic text-zinc-500 break-words">&quot;{exp.notes}&quot;</span>}
-                    </>
-                  }
-                  amount={
-                    <span className="inline-flex flex-col items-end">
-                      <span>-{formatCurrency(exp.amount, currency)}</span>
-                      <FromSavingsBadge amount={exp.savingsFundedAmount} currency={currency} />
+            {filteredExpenses.map((exp) => (
+              <ItemRow
+                key={exp.id}
+                testId="expense-row"
+                className="px-4 sm:px-6 py-2.5 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors"
+                onSelect={() => setOpenedId(exp.id)}
+                leading={
+                  exp.user?.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={exp.user.avatarUrl}
+                      alt=""
+                      className="size-8 rounded-full object-cover ring-1 ring-zinc-300 dark:ring-zinc-700"
+                    />
+                  ) : (
+                    <div className="size-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold text-white">
+                      {/* i18n-ignore: fallback avatar initial */}
+                      {exp.user?.name?.slice(0, 1) || 'U'}
+                    </div>
+                  )
+                }
+                title={exp.title}
+                titleText={exp.title}
+                badges={
+                  exp.category ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-md text-chip font-bold"
+                      style={{ backgroundColor: `${exp.category.color}15`, color: exp.category.color }}
+                    >
+                      <span className="size-1.5 rounded-full" style={{ backgroundColor: exp.category.color }} aria-hidden="true" />
+                      {exp.category.name}
                     </span>
-                  }
-                  actions={
-                    <>
-                      {!isViewer && (
-                        <IconButton
-                          icon={Pencil}
-                          onClick={() => openEditExpense(exp)}
-                          aria-label={t('expenseEdit.edit')}
-                          className="[@media(hover:hover)]:sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
-                        />
-                      )}
-                      <IconButton
-                        icon={Trash2}
-                        tone="rose"
-                        disabled={isDeleting}
-                        onClick={() => handleDelete(exp.id, exp.title)}
-                        aria-label={t('recentExpenses.deleteExpense')}
-                        className="[@media(hover:hover)]:sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
-                      />
-                    </>
-                  }
-                />
-              );
-            })}
+                  ) : undefined
+                }
+                meta={
+                  <span>
+                    {formatCalendarDate(exp.date, 'd MMM', dateLocale)}
+                    {exp.user?.name ? ` · ${exp.user.name}` : ''}
+                  </span>
+                }
+                amount={
+                  <span className="inline-flex items-center gap-1">
+                    {(exp.savingsFundedAmount ?? 0) > 0 && (
+                      <PiggyBank className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-label={t('expenses.detail.fromGoal')} />
+                    )}
+                    <span>−{formatCurrency(exp.amount, currency)}</span>
+                  </span>
+                }
+              />
+            ))}
           </div>
         )}
       </div>
 
-      {linkingPlanned && (
-        <SaveForThisModal
-          planned={linkingPlanned}
-          buckets={(savings ?? staleSavings)?.buckets ?? []}
-          onClose={() => setLinkingPlanned(null)}
-          onLinked={async () => {
-            await refreshWallet();
-            await reloadSavings();
-          }}
-        />
-      )}
+      {opened && <ExpenseDetailSheet expense={opened} onClose={() => setOpenedId(null)} />}
 
-      {disposition.element}
+      {filtersOpen && (
+        <Dialog
+          onClose={() => setFiltersOpen(false)}
+          size="sm"
+          title={t('expenses.filters.title')}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={resetFilters}
+                disabled={!isFiltering && sortBy === 'date-desc'}
+                className="min-h-12 px-4 rounded-2xl text-sm font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 cursor-pointer disabled:opacity-50"
+              >
+                {t('expenses.clearAllFilters')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                data-test="expenses-filters-apply"
+                className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer"
+              >
+                {interpolate(
+                  t(filteredExpenses.length === 1 ? 'expenses.filters.showOne' : 'expenses.filters.showMany'),
+                  { count: filteredExpenses.length }
+                )}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-5">
+            <fieldset>
+              <legend className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">{t('expenses.filters.category')}</legend>
+              <div className="flex flex-wrap gap-2">
+                <FilterChip active={selectedCategory === 'ALL'} onClick={() => setSelectedCategory('ALL')}>
+                  {t('expenses.allCategories')}
+                </FilterChip>
+                {walletData.categories.map((c) => (
+                  <FilterChip key={c.id} active={selectedCategory === c.id} onClick={() => setSelectedCategory(c.id)}>
+                    {c.name}
+                  </FilterChip>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">{t('expenses.filters.payer')}</legend>
+              <div className="flex flex-wrap gap-2">
+                <FilterChip active={selectedUser === 'ALL'} onClick={() => setSelectedUser('ALL')}>
+                  {t('expenses.allPayers')}
+                </FilterChip>
+                {members.map((m) => (
+                  <FilterChip key={m.user.id} active={selectedUser === m.user.id} onClick={() => setSelectedUser(m.user.id)}>
+                    {m.user.name}
+                  </FilterChip>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">{t('expenses.sortBy.label')}</legend>
+              <div className="flex flex-wrap gap-2">
+                {SORT_KEYS.map((k) => (
+                  <FilterChip key={k} active={sortBy === k} onClick={() => setSortBy(k)}>
+                    {t(SORT_LABEL[k])}
+                  </FilterChip>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

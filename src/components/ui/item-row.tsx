@@ -24,6 +24,9 @@ interface ItemRowProps {
   testId?: string;
   /** Keep a single primary action beside the details on narrow rows instead of a footer line. */
   inlineActions?: boolean;
+  /** Makes the whole row one tap target (opens its detail sheet); `selectLabel` is its accessible name. */
+  onSelect?: () => void;
+  selectLabel?: string;
 }
 
 /*
@@ -45,10 +48,35 @@ export function ItemRow({
   as: Tag = 'div',
   testId,
   inlineActions = false,
+  onSelect,
+  selectLabel,
 }: ItemRowProps) {
   const hasFooter = Boolean(status || actions);
   return (
-    <Tag className={clsx('item-row-box', className)} data-test={testId}>
+    <Tag
+      className={clsx(
+        'item-row-box',
+        onSelect &&
+          'cursor-pointer min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500',
+        className
+      )}
+      data-test={testId}
+      {...(onSelect
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': selectLabel,
+            onClick: onSelect,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelect();
+              }
+            },
+          }
+        : {})}
+    >
       <div
         className={clsx('item-row', !leading && 'item-row--no-lead', inlineActions && 'item-row--inline-actions')}
       >

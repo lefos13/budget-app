@@ -73,6 +73,10 @@ export interface ExpenseItem {
   date: string;
   notes: string | null;
   isRecurring: boolean;
+  /** Set when settling a bill or subscription created this expense. */
+  invoiceId?: string | null;
+  /** Set when marking a planned expense as spent created this expense. */
+  plannedSource?: { id: string } | null;
   category: { id: string; name: string; color: string; icon: string } | null;
   user: User;
 }

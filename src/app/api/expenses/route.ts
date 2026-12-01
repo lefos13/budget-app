@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
       include: {
         category: true,
         user: true,
+        plannedSource: { select: { id: true } },
       },
       orderBy: { date: 'desc' },
     });
