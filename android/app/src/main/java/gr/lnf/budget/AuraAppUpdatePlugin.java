@@ -102,7 +102,7 @@ public class AuraAppUpdatePlugin extends Plugin {
         flexibleListener = (InstallState state) -> {
             if (state.installStatus() == InstallStatus.DOWNLOADED) {
                 JSObject payload = new JSObject();
-                payload.put("versionCode", state.availableVersionCode());
+                payload.put("packageName", state.packageName());
                 notifyListeners("flexibleUpdateDownloaded", payload);
                 cleanupFlexibleListener();
             }
@@ -192,14 +192,6 @@ public class AuraAppUpdatePlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("opened", openStoreIntent(storeUrl));
         call.resolve(result);
-    }
-
-    @Override
-    protected void handleOnActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQUEST_CODE_APP_UPDATE && appUpdateManager != null) {
-            appUpdateManager.onActivityResult(requestCode, resultCode, data);
-        }
-        super.handleOnActivityResult(requestCode, resultCode, data);
     }
 
     @Override

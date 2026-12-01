@@ -17,7 +17,7 @@ const MAX_ROWS = 5;
  * model (never recomputed here), at most five rows, each with Εξόφληση. The rest live on Payments.
  */
 export function DueSoonCard() {
-  const { walletData, isOffline } = useApp();
+  const { walletData } = useApp();
   const { t } = useTranslation();
   const { settlingKey, settle, element } = useSettlePayment();
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -27,8 +27,8 @@ export function DueSoonCard() {
   const items = model.overdueItems;
   const shown = items.slice(0, MAX_ROWS);
   const currency = walletData.wallet.currency;
-  // Offline is read-only: keep the rows, the detail sheet, RF copy and QR fully interactive.
-  const canSettle = walletData.userRole !== 'VIEWER' && !isOffline;
+  // PaymentRow and PaymentDetailSheet disable Εξόφληση when offline while keeping RF copy/QR interactive.
+  const canSettle = walletData.userRole !== 'VIEWER';
   const openPayment = items.find((p) => p.key === openKey) ?? null;
 
   return (

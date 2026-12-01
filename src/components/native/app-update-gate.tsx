@@ -16,6 +16,7 @@ import {
   completeFlexibleAppUpdate,
   getAppBuildInfo,
   isNativeShell,
+  registerAppStateChangeHandler,
   registerFlexibleUpdateDownloadedHandler,
   startNativeAppUpdate,
   type AppUpdateMode,
@@ -136,20 +137,17 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
     const initialCheck = window.setTimeout(() => void checkVersion(true), 0);
     const onMaybeCheck = () => void checkVersion(false);
     const onForceCheck = () => void checkVersion(true);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') onMaybeCheck();
-    };
 
     window.addEventListener('focus', onMaybeCheck);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('aura:native-app-state', onMaybeCheck);
+    const unsubscribeAppState = registerAppStateChangeHandler((isActive) => {
+      if (isActive) onMaybeCheck();
+    });
     window.addEventListener('aura:recheck-app-version', onForceCheck);
 
     return () => {
       window.clearTimeout(initialCheck);
       window.removeEventListener('focus', onMaybeCheck);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('aura:native-app-state', onMaybeCheck);
+      unsubscribeAppState();
       window.removeEventListener('aura:recheck-app-version', onForceCheck);
     };
   }, [checkVersion]);

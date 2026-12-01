@@ -36,6 +36,15 @@ export function NativeShellController() {
     if (!isNativeShell()) return;
 
     const removeBack = registerBackButtonHandler(() => {
+      // Never pop WebView history behind a blocking Force Update or Biometric Lock gate.
+      if (
+        typeof document !== 'undefined' &&
+        document.querySelector('[data-test="force-update-screen"], [data-test="biometric-lock-screen"]')
+      ) {
+        void exitOrMinimizeApp();
+        return;
+      }
+
       // A sheet or dialog is the topmost thing on screen: Back closes it first.
       if (closeTopmostDialog()) return;
 
