@@ -39,7 +39,8 @@ function Choice({
   return (
     <label
       data-test={testId}
-      className={`min-h-11 px-3 py-2 inline-flex items-center justify-center rounded-xl text-sm font-bold leading-tight text-center cursor-pointer transition-colors border has-focus-visible:ring-2 has-focus-visible:ring-indigo-500 ${
+      data-selected={checked ? 'true' : 'false'}
+      className={`min-h-11 px-3 py-2 inline-flex items-center justify-center rounded-xl text-sm font-bold leading-tight text-center cursor-pointer border has-focus-visible:ring-2 has-focus-visible:ring-indigo-500 ${
         checked
           ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
           : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800'

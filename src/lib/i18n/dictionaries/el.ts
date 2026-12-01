@@ -942,7 +942,7 @@ export const el: Dictionary = {
     destinationLabel: 'Πού θα πάνε;',
     destinationMonth: 'Για αυτόν τον μήνα',
     destinationSavings: 'Στην αποταμίευση',
-    savingsTargetLabel: 'Σε ποιον κουμπαρά;',
+    savingsTargetLabel: 'Σε ποιον στόχο;',
     savingsNoGoal: 'Χωρίς στόχο',
     amountLabel: 'Ποσό',
     monthLabelLabel: 'Ετικέτα (προαιρετικά)',
