@@ -32,10 +32,10 @@ export function OfflineBanner() {
     <div
       role="status"
       data-test="offline-banner"
-      className="border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/80 px-4 sm:px-6 lg:px-8 py-2"
+      className="border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950 px-4 sm:px-6 lg:px-8 py-2"
     >
       <div className="max-w-7xl w-full mx-auto">
-        <div className={clsx('flex items-center justify-between gap-2', narrowColumn && 'max-w-3xl')}>
+        <div className={clsx('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1', narrowColumn && 'max-w-3xl')}>
           <div className="flex items-center gap-2 min-w-0">
             <span className="shrink-0 size-7 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <WifiOff className="w-4 h-4" aria-hidden="true" />
@@ -57,8 +57,8 @@ export function OfflineBanner() {
             )}
             <span>{isRetryingConnection ? t('offline.retrying') : t('offline.retry')}</span>
           </button>
+          <p className="col-span-2 text-xs text-amber-800/90 dark:text-amber-300/90 leading-snug text-pretty">{hint}</p>
         </div>
-        <p className={clsx('-mt-1.5 pr-1 text-xs text-amber-800/90 dark:text-amber-300/90 text-pretty', narrowColumn && 'max-w-3xl')}>{hint}</p>
       </div>
     </div>
   );
