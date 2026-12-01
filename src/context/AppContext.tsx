@@ -13,6 +13,7 @@ import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 import { apiFetch, hydrateSessionToken, storeSessionToken } from '@/lib/api-client';
 import { isNativeShell } from '@/lib/native-bridge';
+import { clearBiometricPreferences } from '@/lib/biometric';
 
 export interface User {
   id: string;
@@ -539,6 +540,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       // Native shells keep the Bearer token themselves; drop it on sign-out.
       storeSessionToken(null);
+      // A biometric entry lock belongs to the account that enabled it, not the next one.
+      clearBiometricPreferences();
       setCurrentUserState(null);
       setWalletData(null);
       setWallets([]);

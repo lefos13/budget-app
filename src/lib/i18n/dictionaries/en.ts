@@ -1488,6 +1488,31 @@ export const en = {
     failedToUpdate: 'Failed to update passkey. Please try again.',
     failedToDelete: 'Failed to delete passkey. Please try again.',
   },
+  biometric: {
+    title: 'Biometric unlock',
+    subtitle:
+      'Unlock the app with your fingerprint or face, without typing your password.',
+    toggleLabel: 'Biometric unlock',
+    enabledBadge: 'On',
+    disabledBadge: 'Off',
+    promptTitle: 'Enable biometric unlock',
+    promptSubtitle: 'Confirm your identity to turn on unlocking with biometrics.',
+    cancelButton: 'Cancel',
+    enableSuccess: 'Biometric unlock enabled.',
+    disableSuccess: 'Biometric unlock disabled.',
+    enableFailed: 'Could not enable biometric unlock. Please try again.',
+    cancelledError: 'Biometric verification was cancelled. Please try again.',
+    failedError: 'Biometric verification failed. Please try again.',
+    lockoutError: 'Biometric unlock is temporarily locked. Use your password or try again later.',
+    enrollmentRemovedError:
+      'No enrolled biometric credential was found on this device. Sign in with your password.',
+    lockTitle: 'Aura Budget is locked',
+    lockSubtitle: 'Unlock with your fingerprint or face to see your finances.',
+    checkingAvailability: 'Checking biometrics...',
+    unlockButton: 'Unlock',
+    unlockingButton: 'Unlocking...',
+    usePasswordButton: 'Sign in with password',
+  },
 };
 
 export type Dictionary = typeof en;
