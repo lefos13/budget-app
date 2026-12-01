@@ -19,6 +19,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
+import { roleLabel } from '@/lib/roles';
 import { NAV_ITEMS, isAuthPath, isNavItemActive } from '@/lib/navigation';
 import { MobileTopBar } from '@/components/shell/mobile-top-bar';
 import { MobileBottomBar } from '@/components/shell/mobile-bottom-bar';
@@ -238,7 +239,7 @@ export function Sidebar() {
                             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: w.color }} />
                             <div className="min-w-0 truncate">
                               <p className="text-xs font-semibold truncate leading-tight">{w.name}</p>
-                              <p className="text-meta text-zinc-400 truncate">{w.userRole}</p>
+                              <p className="text-meta text-zinc-400 truncate">{roleLabel(t, w.userRole)}</p>
                             </div>
                           </div>
                           {w.id === activeWalletId && <Check className="w-3.5 h-3.5 shrink-0 ml-1 text-indigo-600" />}
