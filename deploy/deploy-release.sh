@@ -127,13 +127,17 @@ nice -n 10 "$RELEASE_DIR/migrator/node_modules/.bin/prisma" migrate deploy --sch
 
 # Domain dates are calendar dates stored at UTC midnight. Rewrite any legacy local-midnight row to
 # its Europe/Athens day (idempotent, logs per-table counts). Runs after the schema is current and
-# before the swap, so a failure aborts the deploy with the old release still live.
+# before the swap, so a failure aborts the deploy with the old release still live. The whole step is
+# one transaction: the database is either fully normalised or left exactly as it was.
 NODE_ENV=production node "$RELEASE_DIR/deploy/normalize-domain-dates.mjs"
 
 # Subscriptions settled before they created expenses get their one linked expense now, so the
 # Expenses list explains every euro (idempotent, logs per-wallet before/after month figures and
 # aborts if a month's used budget would change). Runs after the date normalisation and the
-# pre-migration backup, before the swap.
+# pre-migration backup, before the swap. One transaction: a mid-run failure leaves no partial rows.
+# Remaining window: between this commit and the symlink swap below (seconds) the old release is still
+# live and counts paid subscriptions separately, so a crash right there would double-count until the
+# release is re-run (or the pre-migration backup in shared/backups/ is restored).
 NODE_ENV=production node "$RELEASE_DIR/deploy/backfill-subscription-expenses.mjs"
 
 # The app runs as `apps` (see ecosystem.config.cjs); keep the database it writes owned by that user,

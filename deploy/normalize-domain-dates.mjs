@@ -89,12 +89,24 @@ export async function normalizeDomainDates(db, options = {}) {
   return { tables, totalUpdated: tables.reduce((sum, table) => sum + table.updated, 0) };
 }
 
-/** Release/local CLI entry: connect with DATABASE_URL, normalise, report, exit non-zero on failure. */
+/**
+ * Release entry: the whole normalisation in ONE transaction, so a mid-run failure leaves every row as
+ * it was. The old release is still live until the symlink swap and must keep seeing the original data.
+ * SQLite gets a generous timeout because the step walks every row.
+ */
+export async function runNormalizeDomainDates(client, options = {}) {
+  return client.$transaction((tx) => normalizeDomainDates(tx, options), {
+    maxWait: 10000,
+    timeout: 300000,
+  });
+}
+
+/** Release/local CLI entry: connect with DATABASE_URL, normalise atomically, report, exit non-zero on failure. */
 async function main() {
   const { PrismaClient } = await import('@prisma/client');
   const prisma = new PrismaClient();
   try {
-    const summary = await normalizeDomainDates(prisma);
+    const summary = await runNormalizeDomainDates(prisma);
     console.log(`[normalize-domain-dates] done: ${summary.totalUpdated} row(s) updated`);
     if (summary.totalUpdated === 0) {
       console.log('[normalize-domain-dates] nothing to do (already normalised)');
