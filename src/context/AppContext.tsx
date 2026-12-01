@@ -259,9 +259,9 @@ function subscribeAuthMode(callback: () => void) {
 }
 
 // Production servers reject mock auth (see src/lib/session.ts), so the client never offers it there.
-// The bundled native shell is always the real (normal) auth flow.
+// Keep the default pure (env-only) so `getAuthModeServerSnapshot` never reads `window` during SSR hydration.
 function getDefaultAuthMode(): AuthMode {
-  if (process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true' || isNativeShell()) return 'normal';
+  if (process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true') return 'normal';
   if (process.env.NODE_ENV === 'production') return 'normal';
   return process.env.NEXT_PUBLIC_AUTH_MODE === 'normal' ? 'normal' : 'mock';
 }
