@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
+import { displayMemberName } from '@/lib/account-deletion';
 import { apiFetch } from '@/lib/api-client';
 
 interface ExpenseDetailSheetProps {
@@ -102,7 +103,7 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
       </span>,
     ]);
   }
-  if (expense.user) rows.push([t('expenses.detail.paidBy'), expense.user.name]);
+  rows.push([t('expenses.detail.paidBy'), displayMemberName(expense.user, t('common.formerMember'))]);
   rows.push([t('expenses.detail.origin'), origin]);
   if (fromGoal > 0) {
     rows.push([t('expenses.detail.fromGoal'), <span key="g" className="tabular-nums">{formatCurrency(fromGoal, currency)}</span>]);

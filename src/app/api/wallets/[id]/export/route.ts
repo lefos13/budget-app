@@ -49,14 +49,15 @@ export async function GET(
     // Collect all referenced user IDs to resolve author details safely
     const allUserIds = new Set<string>();
     wallet.members.forEach((m) => allUserIds.add(m.userId));
-    wallet.expenses.forEach((e) => allUserIds.add(e.userId));
+    // A deleted account leaves these references null, so only real ids are collected.
+    wallet.expenses.forEach((e) => e.userId && allUserIds.add(e.userId));
     wallet.invoices.forEach((i) => {
       allUserIds.add(i.userId);
       if (i.paidByUserId) allUserIds.add(i.paidByUserId);
     });
-    wallet.plannedExpenses.forEach((p) => allUserIds.add(p.userId));
-    wallet.savingsTransactions.forEach((t) => allUserIds.add(t.userId));
-    wallet.monthBonuses.forEach((b) => allUserIds.add(b.userId));
+    wallet.plannedExpenses.forEach((p) => p.userId && allUserIds.add(p.userId));
+    wallet.savingsTransactions.forEach((t) => t.userId && allUserIds.add(t.userId));
+    wallet.monthBonuses.forEach((b) => b.userId && allUserIds.add(b.userId));
 
     const users = await prisma.user.findMany({
       where: { id: { in: Array.from(allUserIds) } },
@@ -88,7 +89,7 @@ export async function GET(
         monthlyLimit: c.monthlyLimit,
       })),
       expenses: wallet.expenses.map((e) => {
-        const author = userMap.get(e.userId) || e.user;
+        const author = (e.userId ? userMap.get(e.userId) : null) || e.user;
         return {
           ref: e.id,
           title: e.title,
@@ -130,7 +131,7 @@ export async function GET(
         };
       }),
       plannedExpenses: wallet.plannedExpenses.map((p) => {
-        const author = userMap.get(p.userId) || p.user;
+        const author = (p.userId ? userMap.get(p.userId) : null) || p.user;
         return {
           ref: p.id,
           title: p.title,
@@ -170,7 +171,7 @@ export async function GET(
         createdAt: b.createdAt.toISOString(),
       })),
       savingsTransactions: wallet.savingsTransactions.map((t) => {
-        const author = userMap.get(t.userId);
+        const author = t.userId ? userMap.get(t.userId) : null;
         return {
           ref: t.id,
           bucketRef: t.bucketId,
@@ -187,7 +188,7 @@ export async function GET(
         };
       }),
       monthBonuses: wallet.monthBonuses.map((b) => {
-        const author = userMap.get(b.userId);
+        const author = b.userId ? userMap.get(b.userId) : null;
         return {
           monthKey: b.monthKey,
           amount: b.amount,

@@ -147,6 +147,7 @@ export const en = {
     optional: 'Optional',
     wallet: 'shared budget',
     guestUser: 'Guest User',
+    formerMember: 'Former member',
   },
   metrics: {
     monthlyBudget: 'Monthly Budget',
@@ -612,6 +613,70 @@ export const en = {
     passwordMismatch: 'New passwords do not match.',
     wrongCurrentPassword: 'Current password is incorrect.',
     mockModeNote: 'Password management is not available in Dev Mock Mode because mock accounts do not use credentials.',
+  },
+  legal: {
+    privacyLink: 'Privacy Policy',
+    deleteAccountLink: 'Delete account',
+    navLabel: 'Legal and privacy links',
+    backToApp: 'Back to Aura Budget',
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    subtitle: 'How Aura Budget handles your data — on the web and in the Android app.',
+    updated: 'Last updated: 1 December 2026',
+    intro:
+      'Aura Budget is a shared household budget. This page explains what we store, why, and what never leaves your device.',
+    accountDataTitle: 'Account data',
+    accountDataBody:
+      'We store your name, email address, optional avatar image address and a salted password hash, plus the shared budgets you belong to. Expenses, upcoming payments, savings goals, month bonuses and activity history are stored on our server so every member of a shared budget sees the same figures. We do not sell data, run advertising SDKs or share your budget with third parties.',
+    cameraTitle: 'Optional camera scanning',
+    cameraBody:
+      'On Android you can point the camera at a printed or on-screen bill to read its RF code. The scan runs entirely on your device with Google ML Kit: the photo is never uploaded and we do not request camera access until you tap the scan button. Camera scanning is optional — you can always type the code by hand.',
+    notificationsTitle: 'Notifications stay on your device',
+    notificationsBody:
+      'In the full Android build you may grant Notification Access so Aura Budget can recognise card and bill payments from the banking and wallet apps you choose. Notifications are parsed on your device, filtered locally (OTP codes, incoming credits and marketing are discarded) and never transmitted to our servers. Only a payment you approve in the Pending payments queue (Προς έγκριση) becomes a stored record. You can revoke Notification Access in Android settings at any time.',
+    sharedBudgetsTitle: 'Shared budgets',
+    sharedBudgetsBody:
+      'When a member deletes their account, the expenses, planned payments, savings entries, month bonuses and activity they created stay in the shared budget, labelled "Former member" («Πρώην μέλος»), so the other members\' totals and savings balances do not change. Budgets only that person belonged to are deleted with the account.',
+    retentionTitle: 'Retention and deletion',
+    retentionBody:
+      'You can delete your account at any time from Profile or from the /delete-account page. Deletion is immediate and permanent: credentials, passkeys, reset tokens and sessions are removed, solo budgets are deleted, and shared history is anonymised. Backups you exported yourself are outside our control.',
+    rightsTitle: 'Your rights',
+    rightsBody:
+      'You can export every shared budget you belong to as JSON from Settings (Export), correct your profile at any time, and delete your account yourself. For any other request about your personal data, contact the developer.',
+    contactTitle: 'Contact',
+    contactBody: 'Questions about this policy or your data? Open an issue in the project repository.',
+    deleteAccountCta: 'Delete your account',
+  },
+  deleteAccount: {
+    title: 'Delete your account',
+    subtitle: 'Permanently remove your Aura Budget account and everything only you own.',
+    signedOutTitle: 'Sign in to delete your account',
+    signedOutBody:
+      'For your safety, deleting an account needs a signed-in session and your password. Sign in with the account you want to remove, then come back to this page.',
+    signInToDelete: 'Sign in',
+    sectionTitle: 'Delete account',
+    sectionBody:
+      'This permanently deletes your account. Shared budgets keep their history under "Former member"; budgets only you belong to are removed entirely.',
+    passwordLabel: 'Confirm your password',
+    passwordPlaceholder: '••••••••',
+    confirmLabel: 'I understand this cannot be undone',
+    confirmHint: 'Enter your password and tick the box to enable deletion.',
+    deleteButton: 'Delete my account permanently',
+    deleting: 'Deleting...',
+    passwordRequired: 'Enter your password to continue.',
+    wrongPassword: 'That password is not correct.',
+    blockedTitle: 'You are the only owner of a shared budget',
+    blockedBody:
+      'Transfer ownership of these shared budgets (or delete them) before deleting your account, so the other members are not locked out:',
+    soloNotice: 'Budgets only you belong to will be deleted. Anything in a shared budget stays for the other members.',
+    sharedNotice:
+      'In shared budgets your past expenses, payments, savings entries and bonuses stay, labelled "Former member".',
+    successToast: 'Your account has been deleted',
+    failed: 'Could not delete your account. Please try again.',
+    mockModeNote:
+      'Account deletion is available with a real account. Mock Mode accounts are shared demo profiles and are not deleted.',
+    privacyLink: 'Read the Privacy Policy',
   },
   month: {
     previous: 'Previous month',

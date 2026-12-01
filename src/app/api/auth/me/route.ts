@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  attachSession,
+  clearSessionCookie,
+  createSessionToken,
+  hashPassword,
+  isMobileClientRequest,
+  verifyPassword,
+} from '@/lib/auth';
 import { getCurrentUser } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
-import { verifyPassword, hashPassword, createSessionToken, attachSession, isMobileClientRequest } from '@/lib/auth';
+import { deleteAccount } from '@/lib/account-deletion-server';
 
 export async function GET(req: NextRequest) {
   try {
@@ -126,3 +134,55 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+
+/**
+ * DELETE /api/auth/me — permanent account deletion (ADR-0003, ticket #19).
+ * Requires the account password when one is set; 409 while the account solely owns a shared budget.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser(req, false);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 });
+    }
+
+    const body = (await req.json().catch(() => ({}))) as { password?: unknown };
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, passwordHash: true },
+    });
+    if (!dbUser) {
+      return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 });
+    }
+
+    // A password-set account must confirm it; mock/passkey-only accounts have nothing to confirm.
+    if (dbUser.passwordHash) {
+      if (!password) {
+        return NextResponse.json({ error: 'Password confirmation required' }, { status: 400 });
+      }
+      if (!verifyPassword(password, dbUser.passwordHash)) {
+        return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
+      }
+    }
+
+    const outcome = await deleteAccount(prisma, user.id);
+    if (outcome.status === 'blocked') {
+      return NextResponse.json(
+        {
+          error: 'Sole owner of a shared budget with other members',
+          blockedBudgets: outcome.blockedBudgets,
+        },
+        { status: 409 }
+      );
+    }
+
+    const response = NextResponse.json({ ok: true });
+    clearSessionCookie(response);
+    return response;
+  } catch (error) {
+    console.error('Error deleting account:', error);
+    return NextResponse.json({ error: 'Failed to delete account' }, { status: 500 });
+  }
+}

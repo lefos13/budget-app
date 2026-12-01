@@ -140,6 +140,61 @@ function run() {
   assert.doesNotMatch(css, /html\s*\{[^}]*font-size:\s*\d+px/, 'text size follows the reader\'s setting');
   console.log('✓ Test 4d: every shared control is a thumb-sized target');
 
+  /* Play Store legal surfaces: public, bilingual, and as strict about touch targets and overflow. */
+  const LEGAL_SCREENS = [
+    'src/app/(app)/privacy/page.tsx',
+    'src/app/(app)/delete-account/page.tsx',
+    'src/components/account/account-deletion-card.tsx',
+    'src/components/legal/legal-footer-links.tsx',
+  ];
+  for (const file of LEGAL_SCREENS) {
+    const src = read(file);
+    assert.doesNotMatch(src, /text-\[(9|10|11)px\]/, `${file} uses the text-size floor`);
+    assert.doesNotMatch(src, /\bmin-w-max\b|\bw-max\b/, `${file} never forces its intrinsic width`);
+    assert.doesNotMatch(src, /fixed inset-0/, `${file} does not hand-roll an overlay`);
+    for (const match of src.matchAll(/\b(?:w|min-w)-\[(\d+)px\]/g)) {
+      assert.ok(Number(match[1]) <= 300, `${file}: fixed ${match[0]} would overflow a 320px phone`);
+    }
+  }
+  assert.doesNotMatch(read('src/app/(app)/privacy/page.tsx'), /useApp\(/, 'the policy reads without an account');
+  assert.match(read('src/app/(app)/privacy/page.tsx'), /t\('privacy\./, 'the policy text comes from the dictionaries');
+  assert.match(
+    read('src/app/(app)/delete-account/page.tsx'),
+    /AccountDeletionCard/,
+    'the public deletion page uses the same confirmed-deletion form as Profile'
+  );
+  assert.match(
+    read('src/components/account/account-deletion-card.tsx'),
+    /t\('deleteAccount\.deleteButton'\)/,
+    'the deletion form localizes its action'
+  );
+  assert.match(
+    read('src/components/account/account-deletion-card.tsx'),
+    /min-h-11/,
+    'the destructive action is a thumb-sized target'
+  );
+  assert.match(read('src/app/(app)/profile/page.tsx'), /AccountDeletionCard/, 'Profile carries the deletion section');
+  assert.match(read('src/app/(app)/profile/page.tsx'), /'\/privacy'|"\/privacy"/, 'Profile links the policy');
+  for (const authPage of [
+    'src/app/(app)/login/page.tsx',
+    'src/app/(app)/register/page.tsx',
+    'src/app/(app)/forgot-password/page.tsx',
+    'src/app/(app)/reset-password/page.tsx',
+  ]) {
+    assert.match(read(authPage), /LegalFooterLinks/, `${authPage} links the privacy policy`);
+  }
+  assert.match(
+    read('src/components/legal/legal-footer-links.tsx'),
+    /href="\/privacy"/,
+    'the shared auth footer links the policy'
+  );
+  assert.match(
+    read('src/components/legal/legal-footer-links.tsx'),
+    /href="\/delete-account"/,
+    'the shared auth footer links the web deletion page'
+  );
+  console.log('✓ Test 4e: legal pages are public, localized and phone-safe');
+
   /* A stacked dialog and its parent can unmount in the same commit, parent first. */
   const body = { overflow: 'auto' };
   lockScroll(body); // parent dialog

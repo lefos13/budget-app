@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
+import { displayMemberName } from '@/lib/account-deletion';
 import { ItemRow } from '@/components/ui/item-row';
 import { Dialog } from '@/components/ui/dialog';
 import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
@@ -99,7 +100,7 @@ export default function ExpensesPage() {
         (e) =>
           e.title.toLowerCase().includes(q) ||
           (e.notes && e.notes.toLowerCase().includes(q)) ||
-          e.user?.name.toLowerCase().includes(q)
+          e.user?.name?.toLowerCase().includes(q)
       );
     }
     if (selectedCategory !== 'ALL') list = list.filter((e) => e.categoryId === selectedCategory);
@@ -373,7 +374,7 @@ export default function ExpensesPage() {
                 meta={
                   <span>
                     {formatCalendarDate(exp.date, 'd MMM', dateLocale)}
-                    {exp.user?.name ? ` · ${exp.user.name}` : ''}
+                    {` · ${displayMemberName(exp.user, t('common.formerMember'))}`}
                   </span>
                 }
                 amount={

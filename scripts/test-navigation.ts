@@ -41,6 +41,13 @@ function run() {
   assert.equal(isPublicPath('/expenses'), false);
   assert.equal(isPublicPath('/invitefoo'), false);
   assert.equal(isPublicPath(null), false);
+  /* Play Store compliance: the policy and the web deletion entry are readable without an account. */
+  assert.equal(isPublicPath('/privacy'), true);
+  assert.equal(isPublicPath('/delete-account'), true);
+  assert.equal(isAuthPath('/privacy'), false);
+  assert.equal(isAuthPath('/delete-account'), false);
+  assert.equal(shouldRedirectAuthedAwayFrom('/privacy'), false);
+  assert.equal(shouldRedirectAuthedAwayFrom('/delete-account'), false);
   console.log('✓ Test 1: isAuthPath / isPublicPath');
 
   assert.equal(shouldRedirectAuthedAwayFrom('/login'), true);
@@ -95,6 +102,13 @@ function run() {
   assert.equal(isPublicChromeView({ pathname: '/reset-password', authMode: 'normal', isAuthLoading: false, hasUser: false }), false);
   assert.equal(isPublicChromeView({ pathname: '/expenses', authMode: 'normal', isAuthLoading: false, hasUser: false }), false);
   assert.equal(isPublicChromeView({ pathname: '/', authMode: 'normal', isAuthLoading: false, hasUser: false }), false);
+
+  // The policy and the web deletion entry use the minimal public chrome when signed out.
+  assert.equal(view('/privacy', 'normal', false, false), 'public-chrome');
+  assert.equal(view('/privacy', 'normal', false, true), 'app');
+  assert.equal(view('/delete-account', 'normal', true, false), 'splash');
+  assert.equal(view('/delete-account', 'normal', false, false), 'public-chrome');
+  assert.equal(view('/delete-account', 'normal', false, true), 'app');
 
   // full view resolution for /invite/x
   assert.equal(view('/invite/x', 'normal', true, false), 'splash');

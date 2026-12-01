@@ -81,7 +81,8 @@ export interface ExpenseItem {
   /** Set when marking a planned expense as spent created this expense. */
   plannedSource?: { id: string } | null;
   category: { id: string; name: string; color: string; icon: string } | null;
-  user: User;
+  /** Null when the author deleted their account: rendered as "Former member" / «Πρώην μέλος». */
+  user: User | null;
 }
 
 export interface InvoiceItem {
@@ -135,7 +136,8 @@ export interface MonthBonusItem {
   amount: number;
   label: string | null;
   createdAt: string;
-  user: { id: string; name: string };
+  /** Null when the member who added it deleted their account. */
+  user: { id: string; name: string } | null;
 }
 
 export interface WalletDetailData {

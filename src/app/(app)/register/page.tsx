@@ -9,6 +9,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { interpolate } from '@/lib/i18n/translator';
 import { safeNextPath, authHref } from '@/lib/navigation';
+import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 import { apiFetch } from '@/lib/api-client';
 
 function RegisterForm() {
@@ -246,6 +247,8 @@ function RegisterForm() {
               {t.auth.signInInstead}
             </Link>
           </div>
+
+          <LegalFooterLinks className="mt-4" />
         </div>
 
         {/* Dev Mode Simulator Bypass Shortcut (mock auth is disabled in production) */}

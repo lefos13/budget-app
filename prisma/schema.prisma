@@ -113,7 +113,8 @@ model Category {
 model Expense {
   id                  String               @id @default(cuid())
   walletId            String
-  userId              String
+  /// Null once the member deleted their account: the shared budget keeps the row (ADR-0003).
+  userId              String?
   categoryId          String?
   invoiceId           String?
   title               String
@@ -123,7 +124,7 @@ model Expense {
   savingsFundedAmount Float                @default(0)
   isRecurring         Boolean              @default(false)
   wallet              Wallet               @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  user                User                 @relation(fields: [userId], references: [id])
+  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   category            Category?            @relation(fields: [categoryId], references: [id])
   invoice             InvoiceBill?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   plannedSource       PlannedExpense?
@@ -149,6 +150,7 @@ model InvoiceBill {
   rfCode             String?
   notes              String?
   paidAt             DateTime?
+  /// Null once the payer deleted their account: the settled bill keeps its history (ADR-0003).
   paidByUserId       String?
   /// Stable id shared by every occurrence of one recurring bill/subscription (roll-forward copies it).
   seriesId           String    @default(cuid())
@@ -158,7 +160,7 @@ model InvoiceBill {
   adoptedFromId      String?
   wallet             Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
   category           Category? @relation(fields: [categoryId], references: [id])
-  paidByUser         User?     @relation("PaidByUser", fields: [paidByUserId], references: [id])
+  paidByUser         User?     @relation("PaidByUser", fields: [paidByUserId], references: [id], onDelete: SetNull)
   expenses           Expense[]
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -169,18 +171,20 @@ model InvoiceBill {
 model ActivityLog {
   id        String   @id @default(cuid())
   walletId  String
-  userId    String
+  /// Null once the author deleted their account: the entry stays in the shared history (ADR-0003).
+  userId    String?
   action    String
   details   String
   wallet    Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   timestamp DateTime @default(now())
 }
 
 model PlannedExpense {
   id                  String               @id @default(cuid())
   walletId            String
-  userId              String
+  /// Null once the member deleted their account: the shared budget keeps the row (ADR-0003).
+  userId              String?
   categoryId          String?
   title               String
   amount              Float
@@ -193,7 +197,7 @@ model PlannedExpense {
   savingsBucketId     String?
   realizedExpenseId   String?              @unique
   wallet              Wallet               @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  user                User                 @relation(fields: [userId], references: [id])
+  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   category            Category?            @relation(fields: [categoryId], references: [id])
   realizedExpense     Expense?             @relation(fields: [realizedExpenseId], references: [id], onDelete: SetNull)
   savingsBucket       SavingsBucket?       @relation(fields: [savingsBucketId], references: [id], onDelete: SetNull)
@@ -235,7 +239,8 @@ model SavingsTransaction {
   id               String          @id @default(cuid())
   walletId         String
   bucketId         String
-  userId           String
+  /// Null once the member deleted their account: the ledger entry keeps its amount (ADR-0003).
+  userId           String?
   type             String // DEPOSIT | TRANSFER_IN | TRANSFER_OUT | EXPENSE_DRAW | BUDGET_BOOST | ADJUSTMENT_IN | ADJUSTMENT_OUT
   amount           Float
   date             DateTime
@@ -245,7 +250,7 @@ model SavingsTransaction {
   note             String?
   wallet           Wallet          @relation(fields: [walletId], references: [id], onDelete: Cascade)
   bucket           SavingsBucket   @relation(fields: [bucketId], references: [id], onDelete: Cascade)
-  user             User            @relation(fields: [userId], references: [id])
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   plannedExpense   PlannedExpense? @relation(fields: [plannedExpenseId], references: [id], onDelete: SetNull)
   expense          Expense?        @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   createdAt        DateTime        @default(now())
@@ -258,12 +263,13 @@ model SavingsTransaction {
 model MonthBonus {
   id        String   @id @default(cuid())
   walletId  String
-  userId    String
+  /// Null once the member deleted their account: the month keeps the extra money (ADR-0003).
+  userId    String?
   monthKey  String // YYYY-MM
   amount    Float
   label     String?
   wallet    Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
 
   @@index([walletId, monthKey])

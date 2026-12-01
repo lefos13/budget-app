@@ -132,6 +132,9 @@ export const API_ERROR_MAP: Record<string, string> = {
   'Passkey not found': 'passkeys.notFound',
   'Failed to update passkey': 'passkeys.failedToUpdate',
   'Failed to delete passkey': 'passkeys.failedToDelete',
+  'Password confirmation required': 'deleteAccount.passwordRequired',
+  'Sole owner of a shared budget with other members': 'deleteAccount.blockedTitle',
+  'Failed to delete account': 'deleteAccount.failed',
 };
 
 export const STATUS_ERROR_MAP: Record<number, string> = {

@@ -8,6 +8,7 @@ import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { canAddMoney, canRemoveMonthAddition } from '@/lib/roles';
+import { displayMemberName } from '@/lib/account-deletion';
 import { MonthProjectionBreakdown } from '@/components/month-projection-breakdown';
 import { apiFetch } from '@/lib/api-client';
 
@@ -282,10 +283,12 @@ export function BudgetOverviewCard() {
                     +{formatCurrency(b.amount, currency)}
                   </span>
                   <span className="truncate">
-                    {[b.label, interpolate(t('bonus.by'), { name: b.user.name })].filter(Boolean).join(' · ')}
+                    {[b.label, interpolate(t('bonus.by'), { name: displayMemberName(b.user, t('common.formerMember')) })]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </div>
-                {canRemoveMonthAddition(walletData.userRole, b.user.id, myUserId) && (
+                {canRemoveMonthAddition(walletData.userRole, b.user?.id, myUserId) && (
                   <button
                     type="button"
                     data-test="month-addition-remove"
