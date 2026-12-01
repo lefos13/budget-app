@@ -187,6 +187,51 @@ async function main() {
     assert.equal((await call(`/api/planned-expenses/${linked.id}/unrealize`, owner.id)).status, 409);
     assert.equal((await prisma.plannedExpense.findUnique({ where: { id: linked.id } }))?.status, 'REALIZED');
 
+    console.log('9. A hand-entered next-month bill survives the undo (it is released, not deleted)...');
+    const manualTitle = `Unpay Manual ${suffix}`;
+    const manualNow = await makeInvoice({
+      title: manualTitle,
+      isRecurring: true,
+      recurrenceInterval: 'MONTHLY',
+      dueDate: new Date('2031-07-10T00:00:00Z'),
+    });
+    const manualNext = await makeInvoice({
+      title: manualTitle,
+      isRecurring: true,
+      recurrenceInterval: 'MONTHLY',
+      dueDate: new Date('2031-08-10T00:00:00Z'),
+    });
+    assert.ok(manualNext.seriesId !== manualNow.seriesId, 'the hand-entered row starts in its own series');
+    seriesIds.push(manualNow.seriesId, manualNext.seriesId);
+    assert.equal((await call(`/api/invoices/${manualNow.id}/pay`, owner.id)).status, 200);
+    const adopted = await prisma.invoiceBill.findUnique({ where: { id: manualNext.id } });
+    assert.equal(adopted?.seriesId, manualNow.seriesId, 'settling adopts the look-alike into the series');
+    assert.equal(adopted?.adoptedFromId, manualNow.id, 'and records that it was adopted');
+    assert.equal((await call(`/api/invoices/${manualNow.id}/unpay`, owner.id)).status, 200);
+    const released = await prisma.invoiceBill.findUnique({ where: { id: manualNext.id } });
+    assert.ok(released, 'undo must not delete a bill the household entered by hand');
+    assert.notEqual(released.seriesId, manualNow.seriesId, 'it goes back to its own series');
+    assert.equal(released.adoptedFromId, null, 'the adoption marker is cleared');
+    assert.equal(released.status, 'PENDING');
+    assert.equal(await prisma.expense.count({ where: { invoiceId: manualNext.id } }), 0);
+    assert.equal((await prisma.invoiceBill.findUnique({ where: { id: manualNow.id } }))?.status, 'PENDING');
+
+    console.log('10. A rolled-forward row moved to another date is still the one the undo removes...');
+    const movedTitle = `Unpay Moved ${suffix}`;
+    const moved = await makeInvoice({
+      title: movedTitle,
+      isRecurring: true,
+      recurrenceInterval: 'MONTHLY',
+      dueDate: new Date('2031-09-10T00:00:00Z'),
+    });
+    assert.equal((await call(`/api/invoices/${moved.id}/pay`, owner.id)).status, 200);
+    const rolled = await prisma.invoiceBill.findFirst({ where: { rolledFromId: moved.id } });
+    assert.ok(rolled, 'settling records the row it created');
+    await prisma.invoiceBill.update({ where: { id: rolled.id }, data: { dueDate: new Date('2031-11-15T00:00:00Z') } });
+    assert.equal((await call(`/api/invoices/${moved.id}/unpay`, owner.id)).status, 200);
+    assert.equal(await prisma.invoiceBill.count({ where: { seriesId: moved.seriesId } }), 1, 'no second open occurrence is left behind');
+    assert.equal(await prisma.invoiceBill.findUnique({ where: { id: rolled.id } }), null);
+
     console.log('✅ Unpay API tests passed.');
   } finally {
     await prisma.savingsTransaction.deleteMany({ where: { bucketId: { in: bucketIds } } });

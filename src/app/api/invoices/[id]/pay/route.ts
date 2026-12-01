@@ -204,9 +204,14 @@ export async function POST(
             const existingNext = candidates.find((row) => toCalendarDateKey(row.dueDate) === nextKey);
 
             if (existingNext && existingNext.seriesId !== updatedInvoice.seriesId) {
+              // The household entered next month's bill by hand: it joins the series (one occurrence per
+              // series) and remembers the settlement that adopted it, so an undo releases it again.
               await tx.invoiceBill.update({
                 where: { id: existingNext.id },
-                data: { seriesId: updatedInvoice.seriesId },
+                data: {
+                  seriesId: updatedInvoice.seriesId,
+                  adoptedFromId: updatedInvoice.id,
+                },
               });
             }
 
@@ -231,6 +236,8 @@ export async function POST(
                   dueDate: nextDueDate,
                   status: nextStatus,
                   seriesId: updatedInvoice.seriesId,
+                  // This row exists only because of this settlement: undo removes exactly this one.
+                  rolledFromId: updatedInvoice.id,
                 },
               });
             }

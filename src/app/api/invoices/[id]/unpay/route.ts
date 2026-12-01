@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
 import { toCalendarDateKey } from '@/lib/calendar-date';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 
 class UndoRefusedError extends Error {
   constructor(
@@ -59,17 +61,38 @@ export async function POST(
       const interval = rollForwardInterval(invoice);
       const nextDue = interval ? addRecurrenceInterval(invoice.dueDate, interval) : null;
       if (nextDue) {
-        const nextKey = toCalendarDateKey(nextDue);
-        const candidates = await tx.invoiceBill.findMany({
-          where: { walletId: invoice.walletId, seriesId: invoice.seriesId, id: { not: id } },
-        });
-        const next = candidates.find((row) => toCalendarDateKey(row.dueDate) === nextKey);
-        if (next) {
-          if (next.status === 'PAID') {
+        // Remove only the row this settlement created. A hand-entered next occurrence that settling
+        // adopted into the series is released back to its own series, never deleted.
+        const created = await tx.invoiceBill.findFirst({ where: { rolledFromId: invoice.id } });
+        if (created) {
+          if (created.status === 'PAID') {
             throw new UndoRefusedError('Next occurrence already settled', 409);
           }
-          await tx.expense.deleteMany({ where: { invoiceId: next.id } });
-          await tx.invoiceBill.delete({ where: { id: next.id } });
+          await tx.expense.deleteMany({ where: { invoiceId: created.id } });
+          await tx.invoiceBill.delete({ where: { id: created.id } });
+        } else {
+          const adopted = await tx.invoiceBill.findFirst({ where: { adoptedFromId: invoice.id } });
+          if (adopted) {
+            await tx.invoiceBill.update({
+              where: { id: adopted.id },
+              data: { seriesId: randomUUID(), adoptedFromId: null },
+            });
+          } else {
+            // Legacy settlements (before the origin columns) carry no record of what they created:
+            // match the series row on the next due date, as the old implementation did.
+            const nextKey = toCalendarDateKey(nextDue);
+            const candidates = await tx.invoiceBill.findMany({
+              where: { walletId: invoice.walletId, seriesId: invoice.seriesId, id: { not: id } },
+            });
+            const legacyNext = candidates.find((row) => toCalendarDateKey(row.dueDate) === nextKey);
+            if (legacyNext) {
+              if (legacyNext.status === 'PAID') {
+                throw new UndoRefusedError('Next occurrence already settled', 409);
+              }
+              await tx.expense.deleteMany({ where: { invoiceId: legacyNext.id } });
+              await tx.invoiceBill.delete({ where: { id: legacyNext.id } });
+            }
+          }
         }
       }
 
@@ -91,7 +114,10 @@ export async function POST(
         },
       });
 
-      return tx.invoiceBill.findUnique({ where: { id }, include: { category: true, paidByUser: true } });
+      return tx.invoiceBill.findUnique({
+        where: { id },
+        include: { category: true, paidByUser: { select: SAFE_USER_SELECT } },
+      });
     });
 
     return NextResponse.json({ invoice: result });

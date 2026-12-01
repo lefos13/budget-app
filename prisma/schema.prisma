@@ -150,6 +150,10 @@ model InvoiceBill {
   paidByUserId       String?
   /// Stable id shared by every occurrence of one recurring bill/subscription (roll-forward copies it).
   seriesId           String    @default(cuid())
+  /// The occurrence this row was created from when settling (roll-forward). Null for rows entered by hand.
+  rolledFromId       String?
+  /// Set when settling adopted a hand-entered look-alike into the series; an undo releases it again.
+  adoptedFromId      String?
   wallet             Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
   category           Category? @relation(fields: [categoryId], references: [id])
   paidByUser         User?     @relation("PaidByUser", fields: [paidByUserId], references: [id])
