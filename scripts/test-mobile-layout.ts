@@ -17,7 +17,7 @@ import { lockScroll, unlockScroll } from '../src/lib/scroll-lock';
 const ROOT = path.resolve(__dirname, '..');
 
 const MIGRATED_LISTS = [
-  'src/app/(app)/payments/page.tsx',
+  'src/components/payments/payment-row.tsx',
   'src/components/upcoming-bills-card.tsx',
   'src/components/calendar/bills-list-view.tsx',
   'src/app/(app)/expenses/page.tsx',

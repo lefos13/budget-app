@@ -72,6 +72,8 @@ export interface UpcomingPayment {
   repeatInterval: RecurrenceInterval | null;
   /** Savings bucket (goal) linked to a planned expense; bills have no link. */
   goal: PaymentGoal | null;
+  /** Invoice reference (RF / invoice number); shown only in a payment's detail, never in lists. */
+  reference: string | null;
   overdue: boolean;
   /** Due today through today + 7 days, never true when overdue. */
   dueSoon: boolean;
@@ -90,6 +92,7 @@ export interface UpcomingPaymentInvoiceInput {
   recurrenceInterval?: string | null;
   seriesId?: string | null;
   category?: PaymentCategory | null;
+  invoiceNumber?: string | null;
 }
 
 export interface UpcomingPaymentPlannedInput {
@@ -231,6 +234,7 @@ export function buildUpcomingPayments(input: UpcomingPaymentsInput): UpcomingPay
       dueDate,
       repeatInterval: repeatIntervalOf(invoice),
       goal: null,
+      reference: invoice.invoiceNumber?.trim() || null,
       overdue,
       dueSoon,
       carriedOver: compareCalendarDates(dueDate, monthStart) < 0,
@@ -253,6 +257,7 @@ export function buildUpcomingPayments(input: UpcomingPaymentsInput): UpcomingPay
       dueDate,
       repeatInterval: null,
       goal: goalOf(planned),
+      reference: null,
       overdue,
       dueSoon,
       carriedOver: compareCalendarDates(dueDate, monthStart) < 0,

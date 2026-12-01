@@ -20,6 +20,8 @@ interface ItemRowProps {
   /** Container visuals (padding, border, background) differ per list. */
   className?: string;
   as?: 'div' | 'li';
+  /** Keep a single primary action beside the details on narrow rows instead of a footer line. */
+  inlineActions?: boolean;
 }
 
 /*
@@ -39,11 +41,14 @@ export function ItemRow({
   actions,
   className,
   as: Tag = 'div',
+  inlineActions = false,
 }: ItemRowProps) {
   const hasFooter = Boolean(status || actions);
   return (
     <Tag className={clsx('item-row-box', className)}>
-      <div className={clsx('item-row', !leading && 'item-row--no-lead')}>
+      <div
+        className={clsx('item-row', !leading && 'item-row--no-lead', inlineActions && 'item-row--inline-actions')}
+      >
         {leading && <div className="item-row__lead">{leading}</div>}
         <p
           className="item-row__title text-sm font-bold leading-snug text-zinc-900 dark:text-white line-clamp-2"

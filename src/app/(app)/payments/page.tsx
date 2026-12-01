@@ -3,30 +3,22 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import {
-  AlertCircle,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  Layers,
-  PiggyBank,
-  Receipt,
-  Repeat,
-  Wallet,
-} from 'lucide-react';
+import { Layers, Plus, Wallet } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
-import { formatCalendarDate, monthKeyOfCalendarDate, userTodayCalendarDateKey } from '@/lib/calendar-date';
+import { monthKeyOfCalendarDate, userTodayCalendarDateKey } from '@/lib/calendar-date';
 import { compareMonthKeys } from '@/lib/month';
 import { interpolate } from '@/lib/i18n/translator';
 import {
+  PAYMENTS_VIEWS,
   filterPaymentsByView,
   paymentsViewFromQuery,
   type PaymentsView,
   type UpcomingPayment,
 } from '@/lib/upcoming-payments';
-import { ItemRow, RowPrimaryAction } from '@/components/ui/item-row';
+import { PaymentRow } from '@/components/payments/payment-row';
+import { PaymentDetailSheet } from '@/components/payments/payment-detail-sheet';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
 
@@ -46,12 +38,13 @@ export default function PaymentsPage() {
 }
 
 function PaymentsScreen() {
-  const { walletData, isLoading, refreshWallet, showToast, currentUser } = useApp();
-  const { t, dateLocale } = useTranslation();
+  const { walletData, isLoading, refreshWallet, showToast, currentUser, openAddInvoice } = useApp();
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
   const view: PaymentsView = paymentsViewFromQuery(searchParams.get('view'));
 
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const { data: savings, staleData: staleSavings } = useSavings();
   const disposition = useDisposition((savings ?? staleSavings)?.buckets ?? []);
 
@@ -79,7 +72,7 @@ function PaymentsScreen() {
           className="min-h-11 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition-all cursor-pointer"
         >
           <Layers className="w-4 h-4" />
-          <span>{t.alerts.goToOverview}</span>
+          <span>{t('payments.goToMonth')}</span>
         </Link>
       </div>
     );
@@ -191,46 +184,78 @@ function PaymentsScreen() {
     repeating: t('payments.filterRepeating'),
   };
 
-  const sourceIcon = (payment: UpcomingPayment) =>
-    payment.source === 'SUBSCRIPTION' ? Repeat : payment.source === 'PLANNED' ? CalendarClock : Receipt;
+  /* One sentence under the title that answers "how much" for the active filter. */
+  const summaryLine =
+    view === 'repeating'
+      ? interpolate(t('payments.monthlyCost'), { amount: formatCurrency(model.summary.monthlyRepeatingCost, currency) })
+      : view === 'overdue'
+        ? interpolate(t('payments.summaryOverdue'), {
+            amount: formatCurrency(items.reduce((sum, p) => sum + p.amount, 0), currency),
+          })
+        : interpolate(t('payments.summaryMonth'), { amount: formatCurrency(model.summary.monthTotal, currency) });
+
+  const empty = {
+    month: { text: t('payments.emptyMonth'), action: t('payments.emptyMonthAction') },
+    overdue: { text: t('payments.emptyOverdue'), action: t('payments.emptyOverdueAction') },
+    repeating: { text: t('payments.emptyRepeating'), action: t('payments.emptyRepeatingAction') },
+  }[view];
+
+  const emptyActionClass =
+    'min-h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer';
+
+  const openPayment = items.find((p) => p.key === openKey) ?? null;
 
   return (
-    <div className="space-y-6" data-testid="payments-page">
-      {/* Header: what this screen is and how many payments each filter holds. */}
-      <div className="p-5 sm:p-6 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 shadow-sm">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200/80 dark:border-indigo-800/60 shadow-xs shrink-0">
-            <Receipt className="w-6 h-6" />
-          </div>
+    <div className="max-w-3xl space-y-4" data-testid="payments-page">
+      <header className="space-y-3">
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight truncate">
+            <h1 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
               {t('payments.pageTitle')}
             </h1>
-            <p className="text-xs text-zinc-500 mt-0.5">{t('payments.pageSubtitle')}</p>
+            <p
+              className="text-sm text-zinc-600 dark:text-zinc-300 mt-0.5 tabular-nums"
+              data-testid={view === 'repeating' ? 'payments-monthly-cost' : 'payments-summary'}
+            >
+              {summaryLine}
+            </p>
           </div>
+          {!isViewer && (
+            <button
+              type="button"
+              onClick={() => openAddInvoice(undefined, view === 'repeating' ? 'SUBSCRIPTION' : undefined)}
+              className="min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>{t('payments.add')}</span>
+            </button>
+          )}
         </div>
 
-        {/* Filters are links, so old URLs redirect straight into one and the back button works. */}
-        <nav aria-label={t('payments.pageTitle')} className="mt-4 flex flex-wrap gap-2">
-          {(Object.keys(filterLabels) as PaymentsView[]).map((key) => {
-            const href = key === 'month' ? '/payments' : `/payments?view=${key}`;
+        {/* Filters are links, so old Alerts/Recurring URLs land on one and the back button works. */}
+        <nav aria-label={t('payments.filtersLabel')} className="flex flex-wrap gap-2">
+          {PAYMENTS_VIEWS.map((key) => {
             const isActive = key === view;
             return (
               <Link
                 key={key}
-                href={href}
+                href={key === 'month' ? '/payments' : `/payments?view=${key}`}
                 data-testid={`payments-filter-${key}`}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-11 inline-flex items-center gap-2 pl-3.5 pr-2.5 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                    ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900'
+                    : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                 }`}
               >
                 <span>{filterLabels[key]}</span>
                 <span
-                  className={`text-chip font-black px-1.5 py-0.5 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+                  className={`min-w-6 text-center text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-full ${
+                    isActive
+                      ? 'bg-white/20 dark:bg-zinc-900/10'
+                      : key === 'overdue' && model.summary.overdueCount > 0
+                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
                   }`}
                 >
                   {counts[key]}
@@ -239,124 +264,69 @@ function PaymentsScreen() {
             );
           })}
         </nav>
-
-        {view === 'repeating' && (
-          <p
-            className="mt-3 text-sm font-bold text-zinc-700 dark:text-zinc-200 tabular-nums"
-            data-testid="payments-monthly-cost"
-          >
-            {t('payments.monthlyCost').replace(
-              '{amount}',
-              formatCurrency(model.summary.monthlyRepeatingCost, currency)
-            )}
-          </p>
-        )}
-      </div>
+      </header>
 
       {items.length === 0 ? (
         <div
-          className="p-8 sm:p-12 rounded-3xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-b from-emerald-50/80 via-white to-white dark:from-emerald-950/20 dark:via-zinc-900/90 dark:to-zinc-900 shadow-sm text-center"
+          className="px-5 py-10 rounded-3xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center"
           data-testid="payments-empty"
         >
-          <div className="w-16 h-16 rounded-3xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4 border border-emerald-200 dark:border-emerald-800/60">
-            <CheckCircle2 className="w-8 h-8" />
+          <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">{empty.text}</p>
+          <div className="mt-4">
+            {view === 'overdue' ? (
+              <Link href="/payments" className={emptyActionClass}>
+                {empty.action}
+              </Link>
+            ) : !isViewer ? (
+              <button
+                type="button"
+                onClick={() => openAddInvoice(undefined, view === 'repeating' ? 'SUBSCRIPTION' : undefined, view === 'repeating')}
+                className={emptyActionClass}
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                {empty.action}
+              </button>
+            ) : null}
           </div>
-          <h2 className="text-xl font-black text-zinc-900 dark:text-white tracking-tight">
-            {t('payments.emptyTitle')}
-          </h2>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mt-2 leading-relaxed">
-            {t('payments.emptyBody')}
-          </p>
         </div>
       ) : (
-        <ul className="space-y-2.5" data-testid="payments-list">
-          {items.map((payment) => {
-            const Icon = sourceIcon(payment);
-            const repeatLabel = payment.repeatInterval
-              ? t(`bills.intervals.${payment.repeatInterval.toLowerCase()}`)
-              : null;
-            const typeLabel =
-              payment.source === 'SUBSCRIPTION'
-                ? t('payments.typeSubscription')
-                : payment.source === 'PLANNED'
-                  ? t('payments.typePlanned')
-                  : t('payments.typeBill');
-
-            return (
+        <>
+          <ul
+            className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden"
+            data-testid="payments-list"
+          >
+            {items.map((payment) => (
               <li key={payment.key} data-testid="payment-row" data-payment-key={payment.key}>
-                <ItemRow
-                  className="p-3 rounded-2xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 hover:border-indigo-200 dark:hover:border-indigo-800/70 transition-colors"
-                  leading={
-                    <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                  }
-                  title={payment.title}
-                  titleText={payment.title}
-                  amount={formatCurrency(payment.amount, currency)}
-                  badges={
-                    <>
-                      <span className="text-chip font-semibold px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-                        {typeLabel}
-                      </span>
-                      {repeatLabel && (
-                        <span className="text-chip font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
-                          {repeatLabel}
-                        </span>
-                      )}
-                      {payment.goal && (
-                        <span className="inline-flex items-center gap-1 text-chip font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                          <PiggyBank className="w-3 h-3" aria-hidden="true" />
-                          {t('payments.goal').replace('{name}', payment.goal.name)}
-                        </span>
-                      )}
-                      {payment.carriedOver && (
-                        <span className="text-chip font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
-                          {t('payments.carriedOver')}
-                        </span>
-                      )}
-                    </>
-                  }
-                  meta={<span className="font-medium">{formatCalendarDate(payment.dueDate, 'MMM d, yyyy', dateLocale)}</span>}
-                  status={
-                    payment.overdue ? (
-                      <span className="text-chip font-bold px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-900/60">
-                        <AlertCircle className="w-3 h-3 inline -mt-0.5 mr-1" aria-hidden="true" />
-                        {t('payments.overdue')}
-                      </span>
-                    ) : payment.dueSoon ? (
-                      <span className="text-chip font-bold px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-900/60">
-                        <Clock className="w-3 h-3 inline -mt-0.5 mr-1" aria-hidden="true" />
-                        {t('payments.dueSoon')}
-                      </span>
-                    ) : undefined
-                  }
-                  actions={
-                    isViewer ? (
-                      <span className="text-meta font-semibold text-zinc-400 dark:text-zinc-500">
-                        {t('payments.viewerReason')}
-                      </span>
-                    ) : (
-                      <RowPrimaryAction
-                        icon={CheckCircle2}
-                        disabled={settlingKey === payment.key}
-                        onClick={() => handleSettle(payment)}
-                        aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
-                      >
-                        {settlingKey === payment.key ? t('common.processing') : t('common.markPaid')}
-                      </RowPrimaryAction>
-                    )
-                  }
+                <PaymentRow
+                  payment={payment}
+                  today={model.today}
+                  currency={currency}
+                  canSettle={!isViewer}
+                  settling={settlingKey === payment.key}
+                  onSettle={() => handleSettle(payment)}
+                  onOpen={() => setOpenKey(payment.key)}
                 />
-                {payment.goal && (
-                  <p className="px-3 pt-1 text-meta text-emerald-700/80 dark:text-emerald-300/80">
-                    {t('payments.savingsHint')}
-                  </p>
-                )}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          {isViewer && (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 px-1">{t('payments.viewerReason')}</p>
+          )}
+        </>
+      )}
+
+      {openPayment && (
+        <PaymentDetailSheet
+          payment={openPayment}
+          currency={currency}
+          canSettle={!isViewer}
+          settling={settlingKey === openPayment.key}
+          onSettle={async () => {
+            await handleSettle(openPayment);
+            setOpenKey(null);
+          }}
+          onClose={() => setOpenKey(null)}
+        />
       )}
 
       {disposition.element}
