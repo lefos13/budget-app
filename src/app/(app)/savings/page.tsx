@@ -15,12 +15,14 @@ import { useSavings } from '@/components/savings/use-savings';
 import { compareMonthKeys, getCurrentMonthKey, getMonthBounds } from '@/lib/month';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
 import { MoveMoneyModal } from '@/components/savings/move-money-modal';
+import { NewGoalModal } from '@/components/savings/new-goal-modal';
 
 export default function SavingsPage() {
   const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense } = useApp();
   const { t, dateLocale } = useTranslation();
   const { data, staleData, error, reload } = useSavings();
   const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
+  const [isNewGoalOpen, setIsNewGoalOpen] = useState(false);
   const [depositTarget, setDepositTarget] = useState<{ id: string; name: string; suggested: number } | null>(null);
   const [adjustDirection, setAdjustDirection] = useState<'IN' | 'OUT' | null>(null);
   const [moveSource, setMoveSource] = useState<{ id: string; name: string; balance: number; mode: 'MOVE' | 'BOOST' } | null>(null);
@@ -123,17 +125,61 @@ export default function SavingsPage() {
     }
   };
 
+  /* Closing a goal with money in it asks where the money goes (the existing disposition rule). */
+  const handleCloseGoal = async (bucket: { id: string; name: string }, choice?: DispositionChoice): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/savings/${bucket.id}/close`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(currentUser ? { 'x-user-id': currentUser.id } : {}),
+        },
+        credentials: 'include',
+        body: JSON.stringify(choice ? { disposition: choice } : {}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast(interpolate(t('savings.goalClosedToast'), { name: bucket.name }));
+        await refreshWallet();
+        reload();
+        return true;
+      }
+      if (res.status === 409 && json?.error === 'Disposition required' && !choice) {
+        disposition.ask(json.bucketId, json.leftover, (c) => handleCloseGoal(bucket, c));
+      } else {
+        showToast(translateApiError(json?.error, res.status, t));
+      }
+      return false;
+    } catch {
+      showToast(t('savings.errorGeneric'));
+      return false;
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="p-5 sm:p-6 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/90 shadow-sm">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl flex items-center justify-center border shadow-xs shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60">
-            <PiggyBank className="w-6 h-6" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+            <div className="w-11 h-11 rounded-2xl flex items-center justify-center border shadow-xs shrink-0 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60">
+              <PiggyBank className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">{t('savings.pageTitle')}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t('savings.pageSubtitle')}</p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">{t('savings.pageTitle')}</h1>
-            <p className="text-xs text-zinc-500 mt-0.5">{t('savings.pageSubtitle')}</p>
-          </div>
+          {canEdit && (
+            <button
+              type="button"
+              data-test="new-goal"
+              onClick={() => setIsNewGoalOpen(true)}
+              className="w-full sm:w-auto shrink-0 min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('savings.newGoal')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -279,13 +325,25 @@ export default function SavingsPage() {
               </div>
               <h2 className="text-lg font-black text-zinc-900 dark:text-white">{t('savings.emptyTitle')}</h2>
               <p className="text-sm text-zinc-500 mt-2 max-w-md mx-auto">{t('savings.emptyText')}</p>
-              <Link
-                href="/expenses"
-                className="min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-2 mt-5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all"
-              >
-                <CreditCard className="w-3.5 h-3.5" />
-                <span>{t('savings.goToExpenses')}</span>
-              </Link>
+              <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2">
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setIsNewGoalOpen(true)}
+                    className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('savings.newGoal')}</span>
+                  </button>
+                )}
+                <Link
+                  href="/expenses"
+                  className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-bold text-xs transition-all"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>{t('savings.goToExpenses')}</span>
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -319,6 +377,7 @@ export default function SavingsPage() {
                   }}
                   onDeposit={() => setDepositTarget({ id: bucket.id, name: bucket.name, suggested: bucket.savingsDue })}
                   onMove={() => setMoveSource({ id: bucket.id, name: bucket.name, balance: bucket.balance, mode: 'MOVE' })}
+                  onCloseGoal={() => void handleCloseGoal({ id: bucket.id, name: bucket.name })}
                   onRename={(name) => handleRename(bucket.id, name)}
                 />
               ))}
@@ -382,6 +441,16 @@ export default function SavingsPage() {
           destinations={moveDestinations(moveSource.id)}
           onClose={() => setMoveSource(null)}
           onDone={refreshWallet}
+        />
+      )}
+
+      {isNewGoalOpen && (
+        <NewGoalModal
+          onClose={() => setIsNewGoalOpen(false)}
+          onDone={async () => {
+            await refreshWallet();
+            reload();
+          }}
         />
       )}
 

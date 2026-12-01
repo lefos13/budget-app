@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import { Plus } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
@@ -11,10 +11,13 @@ import { userTodayCalendarDateKey } from '@/lib/calendar-date';
 import {
   REPEAT_CHOICES,
   addFormTarget,
+  canSaveForAddForm,
   defaultAddFormCategory,
   parseAmountInput,
   readLastCategory,
   rememberLastCategory,
+  savingsLinkBody,
+  type AddFormGoalChoice,
   type AddFormKind,
   type RepeatValue,
 } from '@/lib/add-form';
@@ -78,10 +81,37 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
     activeWalletId ? defaultAddFormCategory(readLastCategory(activeWalletId), categories) : ''
   );
   const [date, setDate] = useState(preset.date ?? userTodayCalendarDateKey());
+  const [wantsGoal, setWantsGoal] = useState(false);
+  const [goalChoice, setGoalChoice] = useState<AddFormGoalChoice>({ mode: 'NEW' });
+  const [newGoalName, setNewGoalName] = useState('');
+  const [goals, setGoals] = useState<Array<{ id: string; name: string }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const target = addFormTarget(kind, repeat);
+  /* Only a one-off payment dated in a later month can be saved for (the linking API's own rule). */
+  const canSaveFor = canSaveForAddForm(kind, repeat, date, userTodayCalendarDateKey());
+
+  /* Goals for the picker, loaded when the option is turned on. */
+  useEffect(() => {
+    if (!wantsGoal || !activeWalletId) return;
+    let cancelled = false;
+    fetch(`/api/wallets/${activeWalletId}/savings`, {
+      headers: currentUser ? { 'x-user-id': currentUser.id } : {},
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        setGoals((json.buckets ?? []).map((b: { id: string; name: string }) => ({ id: b.id, name: b.name })));
+      })
+      .catch(() => {
+        /* the picker simply offers "new goal" if the list cannot be loaded */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsGoal, activeWalletId, currentUser]);
 
   const post = (path: string, body: Record<string, unknown>) =>
     fetch(path, {
@@ -124,10 +154,35 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
         setError(t(res.status === 403 ? 'addForm.errorForbidden' : 'addForm.errorGeneric'));
         return;
       }
+
+      /* Saving for the payment is a second step: create it, then link it to the chosen (or a new) goal. */
+      const linkBody =
+        target === 'PLANNED' && canSaveFor && wantsGoal
+          ? savingsLinkBody(goalChoice, newGoalName || finalTitle)
+          : null;
+      let linked = false;
+      if (linkBody) {
+        const created = await res.json().catch(() => null);
+        const plannedId = created?.plannedExpense?.id;
+        if (typeof plannedId === 'string') {
+          const linkRes = await post(`/api/planned-expenses/${plannedId}/savings`, linkBody);
+          linked = linkRes.ok;
+        }
+        if (!linked) showToast(t('addForm.errorSavings'));
+      }
+
       rememberLastCategory(activeWalletId, categoryId);
       showToast(
         interpolate(
-          t(target === 'EXPENSE' ? 'addForm.addedDone' : target === 'PLANNED' ? 'addForm.addedPlanned' : 'addForm.addedRepeating'),
+          t(
+            linked
+              ? 'addForm.addedPlannedSaved'
+              : target === 'EXPENSE'
+                ? 'addForm.addedDone'
+                : target === 'PLANNED'
+                  ? 'addForm.addedPlanned'
+                  : 'addForm.addedRepeating'
+          ),
           { title: finalTitle }
         )
       );
@@ -273,7 +328,57 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
           </fieldset>
         )}
 
-        {/* Ticket #12 adds "Θέλω να μαζεύω χρήματα γι' αυτό" here: only for Θα πληρωθεί, one-off, in a later month. */}
+        {/* Saving for a future payment: one-off, Θα πληρωθεί, in a later month (the linking rule). */}
+        {canSaveFor && (
+          <fieldset data-test="add-form-goal">
+            <legend className={LABEL}>{t('addForm.goalLabel')}</legend>
+            <label className="flex items-center gap-2 min-h-11 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 cursor-pointer">
+              <input
+                type="checkbox"
+                data-test="add-form-goal-toggle"
+                checked={wantsGoal}
+                onChange={(e) => setWantsGoal(e.target.checked)}
+                className="size-4 accent-emerald-600"
+              />
+              <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t('addForm.goalOption')}</span>
+            </label>
+            {wantsGoal && (
+              <div className="mt-2 space-y-2">
+                <select
+                  data-test="add-form-goal-select"
+                  aria-label={t('addForm.goalLabel')}
+                  value={goalChoice.mode === 'EXISTING' ? goalChoice.bucketId : '__new'}
+                  onChange={(e) =>
+                    setGoalChoice(
+                      e.target.value === '__new'
+                        ? { mode: 'NEW' }
+                        : { mode: 'EXISTING', bucketId: e.target.value }
+                    )
+                  }
+                  className={FIELD}
+                >
+                  <option value="__new">{t('addForm.goalNew')}</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+                {goalChoice.mode === 'NEW' && (
+                  <input
+                    type="text"
+                    data-test="add-form-goal-name"
+                    maxLength={60}
+                    placeholder={t('addForm.goalNamePlaceholder')}
+                    value={newGoalName}
+                    onChange={(e) => setNewGoalName(e.target.value)}
+                    className={FIELD}
+                  />
+                )}
+              </div>
+            )}
+          </fieldset>
+        )}
 
         {isViewer && (
           <p role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">

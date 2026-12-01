@@ -2,6 +2,7 @@
  * Pure rules of the one add form (the shell's + button): how a typed amount is read, what a choice
  * is stored as, and which category is pre-selected. No React and no I/O, so they are unit-tested.
  */
+import { compareMonthKeys } from './month';
 
 export type AddFormKind = 'DONE' | 'TO_PAY';
 export type RepeatValue = 'NONE' | 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
@@ -56,6 +57,38 @@ export function addFormTarget(kind: AddFormKind, repeat: RepeatValue): AddFormTa
 /** The last used category if it still belongs to the wallet, else none (the General category). */
 export function defaultAddFormCategory(lastUsedId: string | null, categories: ReadonlyArray<{ id: string }>): string {
   return lastUsedId && categories.some((c) => c.id === lastUsedId) ? lastUsedId : '';
+}
+
+/**
+ * "Θέλω να μαζεύω χρήματα γι' αυτό" is offered only where linking is allowed: a payment that is still
+ * to come, one-off, dated in a later month than today. A repeating payment has no single month to save for.
+ */
+export function canSaveForAddForm(
+  kind: AddFormKind,
+  repeat: RepeatValue,
+  dateKey: string,
+  todayKey: string
+): boolean {
+  if (kind !== 'TO_PAY' || repeat !== 'NONE') return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !/^\d{4}-\d{2}-\d{2}$/.test(todayKey)) return false;
+  return compareMonthKeys(dateKey.slice(0, 7), todayKey.slice(0, 7)) > 0;
+}
+
+/** Where the money of a future payment is saved: an existing goal or a new one named after the payment. */
+export type AddFormGoalChoice = { mode: 'NONE' } | { mode: 'NEW' } | { mode: 'EXISTING'; bucketId: string };
+
+/**
+ * The body of `POST /api/planned-expenses/:id/savings` for the chosen goal, or null when the payment
+ * is not saved for. A new goal keeps today's linked-goal behaviour: no target, per-expense rule.
+ */
+export function savingsLinkBody(
+  choice: AddFormGoalChoice,
+  newGoalName: string
+): Record<string, unknown> | null {
+  if (choice.mode === 'NONE') return null;
+  if (choice.mode === 'EXISTING') return choice.bucketId ? { bucketId: choice.bucketId } : null;
+  const name = newGoalName.trim().slice(0, 60);
+  return name ? { newBucket: { name } } : null;
 }
 
 const lastCategoryKey = (walletId: string) => `aura_add_last_category:${walletId}`;

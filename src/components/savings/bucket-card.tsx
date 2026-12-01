@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRightLeft, CalendarClock, Check, Pencil, PiggyBank, Plus, Unlink, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Check, CheckCircle2, Pencil, PiggyBank, Plus, Unlink, X } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -19,6 +19,8 @@ interface BucketCardProps {
   onEditExpense?: (expense: SavingsExpense) => void;
   onDeposit: () => void;
   onMove: () => void;
+  /** Closes the goal; leftover money goes through the disposition step. */
+  onCloseGoal?: () => void;
   /** Resolves true when the rename was saved. */
   onRename: (name: string) => Promise<boolean>;
 }
@@ -33,6 +35,7 @@ export function BucketCard({
   onEditExpense,
   onMove,
   onDeposit,
+  onCloseGoal,
   onRename,
 }: BucketCardProps) {
   const { t, dateLocale } = useTranslation();
@@ -121,39 +124,52 @@ export function BucketCard({
                   </button>
                 </form>
               )}
-              {bucket.nextDueDate && (
+              {bucket.isFreeStanding && bucket.targetMonth ? (
+                <p className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
+                  <CalendarClock className="w-3 h-3" />
+                  {interpolate(t('savings.goalUntil'), {
+                    month: formatDate(new Date(`${bucket.targetMonth}-01T12:00:00`), 'MMM yyyy', dateLocale),
+                  })}
+                </p>
+              ) : bucket.nextDueDate ? (
                 <p className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
                   <CalendarClock className="w-3 h-3" />
                   {interpolate(t('savings.nextDue'), {
                     date: formatCalendarDate(bucket.nextDueDate, 'MMM yyyy', dateLocale),
                   })}
                 </p>
-              )}
+              ) : null}
             </div>
           </div>
           <div className="text-right shrink-0">
             <p className="text-lg font-black text-zinc-900 dark:text-white tabular-nums">
               {formatCurrency(bucket.balance, currency)}
             </p>
-            <p className="text-meta text-zinc-500 tabular-nums">
-              {interpolate(t('savings.savedOfTarget'), {
-                saved: `${percent}%`,
-                target: formatCurrency(bucket.target, currency),
-              })}
-            </p>
+            {bucket.target > 0 ? (
+              <p className="text-meta text-zinc-500 tabular-nums">
+                {interpolate(t('savings.savedOfTarget'), {
+                  saved: `${percent}%`,
+                  target: formatCurrency(bucket.target, currency),
+                })}
+              </p>
+            ) : (
+              <p className="text-meta text-zinc-500">{t('savings.saved')}</p>
+            )}
           </div>
         </div>
 
-        <div
-          className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label={t('savings.saved')}
-        >
-          <div className="h-full rounded-full transition-all" style={{ width: `${percent}%`, backgroundColor: bucket.color }} />
-        </div>
+        {bucket.target > 0 && (
+          <div
+            className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-label={t('savings.saved')}
+          >
+            <div className="h-full rounded-full transition-all" style={{ width: `${percent}%`, backgroundColor: bucket.color }} />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
           <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
@@ -175,12 +191,12 @@ export function BucketCard({
         </div>
 
         {canEdit && (canDeposit || bucket.balance > 0) && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {canDeposit && (
               <button
                 type="button"
                 onClick={onDeposit}
-                className="flex-1 min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                className="flex-1 min-w-[8rem] min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>
@@ -200,11 +216,23 @@ export function BucketCard({
                 <span>{t('savings.move')}</span>
               </button>
             )}
+            {/* A goal that no longer saves for a payment can be closed on purpose. */}
+            {bucket.expenses.length === 0 && onCloseGoal && (
+              <button
+                type="button"
+                onClick={onCloseGoal}
+                className="min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-bold transition-all cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{t('savings.closeGoal')}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      <div className="border-t border-zinc-100 dark:border-zinc-800">
+      {bucket.expenses.length > 0 && (
+        <div className="border-t border-zinc-100 dark:border-zinc-800">
         <p className="px-5 pt-3 text-chip font-bold uppercase tracking-wider text-zinc-400">{t('savings.expensesInBucket')}</p>
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
           {bucket.expenses.map((e) => (
@@ -262,7 +290,8 @@ export function BucketCard({
             </li>
           ))}
         </ul>
-      </div>
+        </div>
+      )}
     </article>
   );
 }
