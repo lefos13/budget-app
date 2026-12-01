@@ -9,6 +9,7 @@ import { formatCurrency } from '@/lib/formatters';
 import { addDaysToCalendarDateKey, formatCalendarDate } from '@/lib/calendar-date';
 import { interpolate } from '@/lib/i18n/translator';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
+import { RfCodeCopyButton, RfQrButton } from '@/components/rf/rf-code-actions';
 
 export const paymentTypeKey = (payment: UpcomingPayment) =>
   payment.source === 'SUBSCRIPTION'
@@ -103,16 +104,22 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
         </>
       }
       actions={
-        canSettle ? (
-          <RowPrimaryAction
-            icon={CheckCircle2}
-            disabled={settling}
-            onClick={onSettle}
-            data-test="payment-settle"
-            aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
-          >
-            {settling ? t('common.processing') : t('common.markPaid')}
-          </RowPrimaryAction>
+        payment.rfCode || canSettle ? (
+          <>
+            {payment.rfCode && <RfCodeCopyButton rfCode={payment.rfCode} compact />}
+            {payment.rfCode && <RfQrButton rfCode={payment.rfCode} title={payment.title} compact />}
+            {canSettle && (
+              <RowPrimaryAction
+                icon={CheckCircle2}
+                disabled={settling}
+                onClick={onSettle}
+                data-test="payment-settle"
+                aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
+              >
+                {settling ? t('common.processing') : t('common.markPaid')}
+              </RowPrimaryAction>
+            )}
+          </>
         ) : undefined
       }
     />

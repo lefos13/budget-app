@@ -21,6 +21,7 @@ import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date
 import { canLinkToSavings } from '@/lib/savings';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
+import { RfCodeField } from '@/components/rf/rf-code-field';
 
 const NEW_BUCKET = '__new__';
 
@@ -99,6 +100,7 @@ function AddExpenseModalDialog() {
     if (editingPlannedExpense) return editingPlannedExpense.notes ?? '';
     return '';
   });
+  const [rfCode, setRfCode] = useState(() => editingPlannedExpense?.rfCode ?? '');
   const [isRecurring] = useState(() => {
     if (editingExpense) return editingExpense.isRecurring;
     return false;
@@ -218,6 +220,7 @@ function AddExpenseModalDialog() {
               categoryId: categoryId || null,
               notes: notes.trim() || null,
               trackFromMonth: trackFromMonth || null,
+              rfCode: rfCode || null,
               ...(choice ? { disposition: choice } : {}),
             }),
           });
@@ -259,6 +262,7 @@ function AddExpenseModalDialog() {
             categoryId: categoryId || null,
             notes: notes.trim() || null,
             trackFromMonth: trackFromMonth || null,
+            rfCode: rfCode || null,
           }),
         });
 
@@ -523,6 +527,16 @@ function AddExpenseModalDialog() {
               ))}
             </select>
           </div>
+
+          {kind === 'PLANNED' && (
+            <RfCodeField
+              value={rfCode}
+              onChange={setRfCode}
+              onExtractAmount={(found) => {
+                if (!amount) setAmount(String(found));
+              }}
+            />
+          )}
 
           {showSavingsChoice && (
             <div>
