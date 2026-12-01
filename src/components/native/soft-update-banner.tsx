@@ -40,7 +40,7 @@ export function SoftUpdateBanner() {
     <div
       data-test="soft-update-banner"
       role="status"
-      className="w-full border-b border-indigo-200/70 bg-indigo-50 text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/60 dark:text-indigo-50"
+      className="w-full border-b border-indigo-200/70 bg-indigo-50 text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950 dark:text-indigo-50"
     >
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -80,7 +80,7 @@ export function SoftUpdateBanner() {
             type="button"
             data-test="soft-update-dismiss"
             onClick={dismissSoftUpdate}
-            className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center rounded-lg cursor-pointer border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-900 transition hover:bg-indigo-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-100 dark:hover:bg-indigo-900/80 dark:focus-visible:ring-offset-indigo-950"
+            className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center rounded-lg cursor-pointer border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-900 transition hover:bg-indigo-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-700 dark:bg-indigo-900 dark:text-indigo-100 dark:hover:bg-indigo-900/80 dark:focus-visible:ring-offset-indigo-950"
           >
             {t('appUpdate.softDismiss')}
           </button>

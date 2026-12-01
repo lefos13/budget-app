@@ -286,7 +286,7 @@ export function BiometricLockGate({ children }: { children: React.ReactNode }) {
           <p
             role="alert"
             data-test="biometric-lock-error"
-            className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/50 text-xs font-medium text-rose-700 dark:text-rose-300 text-left text-pretty"
+            className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/50 text-xs font-medium text-rose-700 dark:text-rose-300 text-left [overflow-wrap:anywhere]"
           >
             {errorMessage}
           </p>

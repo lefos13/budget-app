@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex-1 min-w-0 flex flex-col">
         {/* One sticky stack: month bar, update nudge and offline banner pin together and never overlap. */}
-        <div className="sticky z-30 top-[calc(var(--app-header-h)+env(safe-area-inset-top,0px))] md:top-0">
+        <div className="sticky z-30 bg-zinc-50 dark:bg-zinc-950 top-[calc(var(--app-header-h)+env(safe-area-inset-top,0px))] md:top-0">
           <MonthContextBar />
           <SoftUpdateBanner />
           <OfflineBanner />

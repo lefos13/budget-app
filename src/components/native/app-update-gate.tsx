@@ -1,6 +1,7 @@
 'use client';
 
 import React, {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -249,11 +250,18 @@ function ForceUpdateScreen() {
           </p>
         </div>
 
-        <span className="inline-flex max-w-full items-center rounded-full bg-zinc-200/70 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 break-words">
+        <span className="inline-flex flex-wrap max-w-full items-center justify-center gap-x-1.5 gap-y-0.5 rounded-2xl bg-zinc-200/70 dark:bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           {interpolate(t('appUpdate.forceVersionMeta'), {
             current: String(evaluation.installedVersionCode),
             latest: String(evaluation.latestVersionCode),
-          })}
+          })
+            .split(' · ')
+            .map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && <span aria-hidden="true">·</span>}
+                <span className="whitespace-nowrap">{part}</span>
+              </Fragment>
+            ))}
         </span>
 
         <button

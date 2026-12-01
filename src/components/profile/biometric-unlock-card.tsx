@@ -106,7 +106,7 @@ export function BiometricUnlockCard() {
       aria-labelledby="profile-biometric-title"
       className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:gap-y-1">
         <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
           <Fingerprint className="w-5 h-5" aria-hidden="true" />
         </div>
@@ -156,12 +156,11 @@ export function BiometricUnlockCard() {
             </span>
           </span>
         </button>
+
+        <p className="col-span-3 sm:col-start-2 sm:col-span-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed text-pretty">
+          {t('biometric.subtitle')}
+        </p>
       </div>
-
-
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed text-pretty">
-        {t('biometric.subtitle')}
-      </p>
 
       {error && (
         <p
