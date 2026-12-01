@@ -163,7 +163,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Expense id is required' }, { status: 400 });
     }
 
-    const expense = await prisma.expense.findUnique({ where: { id } });
+    const expense = await prisma.expense.findUnique({
+      where: { id },
+      include: { plannedSource: { select: { id: true } } },
+    });
     if (!expense) {
       return NextResponse.json({ error: 'Expense not found' }, { status: 404 });
     }
@@ -176,6 +179,12 @@ export async function DELETE(req: NextRequest) {
     }
     if (membership.role === 'VIEWER') {
       return NextResponse.json({ error: 'Viewers cannot edit expenses' }, { status: 403 });
+    }
+
+    // A settled payment's expense is not an ordinary expense: deleting it would leave the payment
+    // PAID while its money vanished from the month. Undo the settlement instead (unpay/unrealize).
+    if (expense.invoiceId || expense.plannedSource) {
+      return NextResponse.json({ error: 'Undo the settlement instead of deleting its expense' }, { status: 409 });
     }
 
     await prisma.expense.delete({
