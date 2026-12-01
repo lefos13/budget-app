@@ -144,6 +144,28 @@ function runTests() {
   }
   console.log(`  ✓ ${roleMessages.size} role error messages mapped with correct role names`);
 
+  // Regression (review item 9): the goal and payment error strings added by the UX rebuild were
+  // missing from the map, so they reached the user as raw English in a Greek UI.
+  console.log('Test 7: Reviewed goal and payment error strings are mapped in en and el');
+  const reviewedMessages = [
+    'Target month cannot be in the past',
+    'A target month needs a target amount',
+    'Target amount must be a positive finite number',
+    'Invalid target month',
+    'A closed goal cannot be edited',
+    'This goal is still saving for a payment',
+    'This goal is already closed',
+    'General savings cannot be closed',
+    'Invalid due date',
+  ];
+  for (const message of reviewedMessages) {
+    assert.ok(message in API_ERROR_MAP, `"${message}" is missing from API_ERROR_MAP`);
+    const key = API_ERROR_MAP[message];
+    assert.ok(tEn(key) !== key, `en translation for "${message}" is missing (${key})`);
+    assert.ok(tEl(key) !== key, `el translation for "${message}" is missing (${key})`);
+  }
+  console.log(`  ✓ ${reviewedMessages.length} reviewed error strings translated in both languages`);
+
   console.log('\n🎉 All API error tests passed successfully!\n');
 }
 
