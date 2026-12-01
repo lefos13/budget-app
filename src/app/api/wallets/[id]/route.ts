@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { MEMBER_USER_SELECT, SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import { monthlyEquivalent, pickSeriesOccurrences } from '@/lib/recurrence';
@@ -38,7 +39,7 @@ export async function GET(
       include: {
         members: {
           include: {
-            user: true,
+            user: { select: MEMBER_USER_SELECT },
           },
         },
         categories: true,
@@ -49,7 +50,7 @@ export async function GET(
           take: 10,
           orderBy: { timestamp: 'desc' },
           include: {
-            user: true,
+            user: { select: SAFE_USER_SELECT },
           },
         },
       },
@@ -59,9 +60,12 @@ export async function GET(
       return NextResponse.json({ error: 'Wallet not found' }, { status: 404 });
     }
 
-    // Check membership
+    // Only members may read a shared budget; everybody else gets the same 403 as an unknown id.
     const membership = wallet.members.find((m) => m.userId === user.id);
-    const userRole = membership ? membership.role : 'VIEWER';
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const userRole = membership.role;
 
     // Effective month and calendar-date window. "Today" comes from the client (the user's timezone),
     // falling back to the household timezone; the server clock never decides the day.
@@ -90,7 +94,7 @@ export async function GET(
       },
       include: {
         category: true,
-        user: true,
+        user: { select: SAFE_USER_SELECT },
         plannedSource: { select: { id: true } },
       },
       orderBy: { date: 'desc' },
@@ -102,7 +106,7 @@ export async function GET(
       where: { walletId: id },
       include: {
         category: true,
-        paidByUser: true,
+        paidByUser: { select: SAFE_USER_SELECT },
       },
       orderBy: { dueDate: 'asc' },
     });

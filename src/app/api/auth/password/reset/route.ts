@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     const resetToken = await prisma.passwordResetToken.findUnique({
       where: { tokenHash },
-      include: { user: true },
+      include: { user: { select: { id: true } } },
     });
 
     if (

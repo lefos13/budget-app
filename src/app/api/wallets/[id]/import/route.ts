@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { MEMBER_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import { displayInvoiceStatus, parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
@@ -57,7 +58,7 @@ export async function POST(
       where: { id },
       include: {
         members: {
-          include: { user: true },
+          include: { user: { select: MEMBER_USER_SELECT } },
         },
         categories: true,
       },

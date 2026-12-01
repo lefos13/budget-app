@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
 import {
@@ -111,7 +112,7 @@ export async function POST(
       where: { id },
       include: {
         category: true,
-        paidByUser: true,
+        paidByUser: { select: SAFE_USER_SELECT },
       },
     });
 
@@ -165,7 +166,7 @@ export async function POST(
         where: { id },
         include: {
           category: true,
-          paidByUser: true,
+          paidByUser: { select: SAFE_USER_SELECT },
         },
       });
 

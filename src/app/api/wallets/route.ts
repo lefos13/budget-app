@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { MEMBER_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function GET(req: NextRequest) {
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
           include: {
             members: {
               include: {
-                user: true,
+                user: { select: MEMBER_USER_SELECT },
               },
             },
             categories: true,
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
           wallet: {
             include: {
               members: {
-                include: { user: true },
+                include: { user: { select: MEMBER_USER_SELECT } },
               },
             },
           },

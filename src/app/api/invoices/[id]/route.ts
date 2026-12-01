@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   displayInvoiceStatus,
@@ -239,7 +240,7 @@ export async function PATCH(
       },
       include: {
         category: true,
-        paidByUser: true,
+        paidByUser: { select: SAFE_USER_SELECT },
       },
     });
 

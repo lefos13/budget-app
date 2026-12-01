@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { SAFE_USER_SELECT } from '@/lib/safe-user';
 import { encodeActivityDetails } from '@/lib/activity-log';
 
 class UndoRefusedError extends Error {
@@ -67,7 +68,7 @@ export async function POST(
           }),
         },
       });
-      return tx.plannedExpense.findUnique({ where: { id }, include: { category: true, user: true } });
+      return tx.plannedExpense.findUnique({ where: { id }, include: { category: true, user: { select: SAFE_USER_SELECT } } });
     });
 
     return NextResponse.json({ plannedExpense: result });

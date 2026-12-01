@@ -74,6 +74,7 @@ export const API_ERROR_MAP: Record<string, string> = {
   'Failed to update expense': 'errors.failedToUpdateExpense',
   'Failed to create planned expense': 'errors.failedToCreatePlannedExpense',
   'Failed to delete expense': 'errors.failedToDeleteExpense',
+  'Undo the settlement instead of deleting its expense': 'errors.undoSettlementInstead',
   'Only pending planned expenses can be linked to savings': 'errors.savingsOnlyPending',
   'Only planned expenses in a future month can be linked to savings': 'errors.savingsOnlyFuture',
   'Invalid savings bucket': 'errors.invalidSavingsBucket',

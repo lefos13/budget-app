@@ -263,6 +263,9 @@ export const en = {
       notes: 'Notes',
       viewerReason: 'Viewers cannot change expenses.',
       deleteFailed: 'The expense could not be deleted.',
+      undoSettlement: 'Undo settlement',
+      undoGoalLinked: 'A payment paid from a goal cannot be undone.',
+      undoFailed: 'The settlement was not undone. Try again.',
     },
     resetFilters: 'Reset filters',
     clearAllFilters: 'Clear all filters',
@@ -1246,6 +1249,8 @@ export const en = {
     failedToUpdateExpense: 'Failed to update expense. Please try again.',
     failedToCreatePlannedExpense: 'Failed to create planned expense. Please try again.',
     failedToDeleteExpense: 'Failed to delete expense. Please try again.',
+    undoSettlementInstead:
+      'This expense belongs to a settled payment. Undo the settlement instead of deleting it.',
     savingsOnlyPending: 'Only pending planned expenses can be saved for.',
     savingsOnlyFuture: 'Only planned expenses in a future month can be saved for.',
     invalidSavingsBucket: 'Invalid goal.',
