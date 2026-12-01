@@ -11,6 +11,7 @@ import { InviteModal } from '@/components/modals/invite-modal';
 import { NewWalletModal } from '@/components/modals/new-wallet-modal';
 import { NativeShellController } from '@/components/native/native-shell-controller';
 import { BiometricLockGate } from '@/components/native/biometric-lock-gate';
+import { AppUpdateGate } from '@/components/native/app-update-gate';
 
 // i18n-ignore: static fallback metadata; document.title is localised client-side
 export const metadata: Metadata = {
@@ -37,9 +38,11 @@ export default function RootLayout({
       <LanguageProvider>
         <AppProvider>
           <NativeShellController />
-          <BiometricLockGate>
-            <AppShell>{children}</AppShell>
-          </BiometricLockGate>
+          <AppUpdateGate>
+            <BiometricLockGate>
+              <AppShell>{children}</AppShell>
+            </BiometricLockGate>
+          </AppUpdateGate>
           {/* Global Modals */}
           <AddExpenseModal />
           <AddInvoiceModal />

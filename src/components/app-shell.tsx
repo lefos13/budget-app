@@ -12,6 +12,7 @@ import { MonthContextBar } from '@/components/month-context-bar';
 import { PublicHeader } from '@/components/public-header';
 import { OfflineBanner } from '@/components/offline/offline-banner';
 import { OfflineEmptyState } from '@/components/offline/offline-empty-state';
+import { SoftUpdateBanner } from '@/components/native/soft-update-banner';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -63,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950">
         <PublicHeader />
+        <SoftUpdateBanner />
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
           {children}
         </main>
@@ -76,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         <MonthContextBar />
         {/* Below the sticky month bar, above the page: sticky headers never collide with it. */}
+        <SoftUpdateBanner />
         <OfflineBanner />
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[calc(var(--app-bottom-bar-h)+2rem+env(safe-area-inset-bottom,0px))] md:pb-12">
           {children}

@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AuraSecureStoragePlugin.class);
         registerPlugin(AuraShellPlugin.class);
         registerPlugin(AuraBiometricPlugin.class);
+        registerPlugin(AuraAppUpdatePlugin.class);
 
         super.onCreate(savedInstanceState);
 
