@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
 import { round2 } from '../src/lib/savings';
+import { toCalendarDate } from '../src/lib/calendar-date';
 
 async function main() {
   const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -389,8 +390,8 @@ async function main() {
     assert.equal(marAfter.projection.projectedRemaining, marBefore.projection.projectedRemaining, 'Due month projection must be unchanged by paying');
     console.log('   ✓ Early payment charges the due month; projection unchanged, payment month untouched');
 
-    // 5. Subscription pay -> no Expense, invoice PAID
-    console.log('5. Testing subscription pay (no Expense, invoice PAID)...');
+    // 5. Subscription pay -> exactly one linked Expense, invoice PAID; a retry never duplicates it
+    console.log('5. Testing subscription pay (one linked Expense, invoice PAID, retry no duplicate)...');
     const expCountBeforeSub = await prisma.expense.count({ where: { walletId: wallet.id } });
     const invSub = await prisma.invoiceBill.create({
       data: {
@@ -417,11 +418,32 @@ async function main() {
     assert.equal(subPayData.invoice?.status, 'PAID');
 
     const expCountAfterSub = await prisma.expense.count({ where: { walletId: wallet.id } });
-    assert.equal(expCountAfterSub, expCountBeforeSub, 'Subscription pay must NEVER create an Expense');
+    assert.equal(expCountAfterSub, expCountBeforeSub + 1, 'Subscription pay must create exactly ONE Expense');
 
     const subExpenseInDb = await prisma.expense.findFirst({ where: { invoiceId: invSub.id } });
-    assert.equal(subExpenseInDb, null, 'No Expense row should exist for subscription');
-    console.log('   ✓ Subscription marked PAID with 0 expenses created');
+    assert.ok(subExpenseInDb, 'A settled subscription must have its linked expense, so the Expenses list explains it');
+    assert.equal(subExpenseInDb.amount, 17.99);
+    assert.equal(subExpenseInDb.title, invSub.title);
+    assert.equal(subExpenseInDb.categoryId, wallet.categories[0].id);
+    assert.equal(subExpenseInDb.userId, ownerUser.id);
+    assert.equal(
+      subExpenseInDb.date.toISOString(),
+      toCalendarDate(subPayData.invoice.paidAt).toISOString(),
+      'the expense is dated on the day it was paid'
+    );
+    createdExpenseIds.push(subExpenseInDb.id);
+
+    const resSubRetry = await fetch(`${BASE_URL}/api/invoices/${invSub.id}/pay`, {
+      method: 'POST',
+      headers: { 'x-user-id': ownerUser.id },
+    });
+    assert.equal(resSubRetry.status, 200);
+    assert.equal(
+      await prisma.expense.count({ where: { invoiceId: invSub.id } }),
+      1,
+      'Retrying a settled subscription must not create a second expense'
+    );
+    console.log('   ✓ Subscription marked PAID with exactly one linked Expense; a retry did not duplicate it');
 
     // 6. Two parallel pay requests -> exactly ONE Expense
     console.log('6. Testing two parallel pay requests -> exactly ONE Expense...');
@@ -463,8 +485,9 @@ async function main() {
     createdExpenseIds.push(createdParExp.id);
     console.log('   ✓ Two parallel pay requests created exactly ONE Expense (both 200)');
 
-    // 7. Pay a temp MONTHLY subscription due 2026-01-31 -> exactly one new PENDING/OVERDUE row with dueDate 2026-02-28, same title/amount/category, no Expense created
-    console.log('7. Testing recurring subscription roll-forward (MONTHLY due 2026-01-31 -> next due 2026-02-28, no expense)...');
+    // 7. Pay a temp MONTHLY subscription due 2026-01-31 -> exactly one new PENDING/OVERDUE row with
+    //    dueDate 2026-02-28, same title/amount/category; one expense on the paid occurrence only
+    console.log('7. Testing recurring subscription roll-forward (MONTHLY due 2026-01-31 -> next due 2026-02-28)...');
     const expCountBefore7 = await prisma.expense.count({ where: { walletId: wallet.id } });
     const invRollSub = await prisma.invoiceBill.create({
       data: {
@@ -516,8 +539,16 @@ async function main() {
     assert.equal(rolledRow7.seriesId, invRollSub.seriesId, 'Rolled forward row must stay in the same series');
 
     const expCountAfter7 = await prisma.expense.count({ where: { walletId: wallet.id } });
-    assert.equal(expCountAfter7, expCountBefore7, 'Subscription roll-forward must NOT create any Expense records');
-    console.log('   ✓ Recurring subscription rolled forward to 2026-02-28 with correct fields and 0 expenses');
+    assert.equal(expCountAfter7, expCountBefore7 + 1, 'Only the settled occurrence becomes an expense');
+    const rolledExpense7 = await prisma.expense.findFirst({ where: { invoiceId: invRollSub.id } });
+    assert.ok(rolledExpense7, 'The settled occurrence has its linked expense');
+    createdExpenseIds.push(rolledExpense7.id);
+    assert.equal(
+      await prisma.expense.count({ where: { invoiceId: rolledRow7.id } }),
+      0,
+      'The rolled-forward occurrence has no expense until it is settled'
+    );
+    console.log('   ✓ Recurring subscription rolled forward to 2026-02-28 with correct fields and one expense');
 
     // 8. Pay the SAME invoice again -> still exactly one next row
     console.log('8. Testing pay the SAME subscription again -> still exactly one next row...');
@@ -535,7 +566,12 @@ async function main() {
       },
     });
     assert.equal(subNextRows8.length, 2, 'Paying the same invoice again must not create another next row');
-    console.log('   ✓ Paying same subscription again preserves single next row');
+    assert.equal(
+      await prisma.expense.count({ where: { invoiceId: invRollSub.id } }),
+      1,
+      'Paying the same subscription again must not create another expense'
+    );
+    console.log('   ✓ Paying same subscription again preserves single next row and one expense');
 
     // 9. Create the Feb row first manually then pay Jan -> no duplicate
     console.log('9. Testing manual Feb row exists before paying Jan -> no duplicate next row...');
@@ -635,7 +671,10 @@ async function main() {
     const rolledParSub = parSubRows.find((r) => r.id !== invParSub.id);
     assert.ok(rolledParSub);
     createdInvoiceIds.push(rolledParSub.id);
-    console.log('   ✓ Parallel pays of subscription created exactly ONE next row');
+    const parSubExpenses = await prisma.expense.findMany({ where: { invoiceId: invParSub.id } });
+    assert.equal(parSubExpenses.length, 1, 'Parallel pays must create exactly ONE expense for the settled occurrence');
+    createdExpenseIds.push(parSubExpenses[0].id);
+    console.log('   ✓ Parallel pays of subscription created exactly ONE next row and ONE expense');
 
     // 11. Non-recurring bill -> no next row
     console.log('11. Testing non-recurring bill -> no next row...');
@@ -767,8 +806,9 @@ async function main() {
     assert.equal(rolledNoneSub.recurrenceInterval, 'MONTHLY');
 
     const noneSubExp = await prisma.expense.findFirst({ where: { invoiceId: invNoneSub.id } });
-    assert.equal(noneSubExp, null, 'Subscription must create 0 expenses');
-    console.log('   ✓ Subscription with interval NONE successfully rolled forward as MONTHLY with 0 expenses');
+    assert.ok(noneSubExp, 'A settled subscription has its linked expense');
+    createdExpenseIds.push(noneSubExp.id);
+    console.log('   ✓ Subscription with interval NONE rolled forward as MONTHLY with one expense');
 
     console.log('\n✅ All test-pay-invoice assertions passed successfully!');
   } finally {

@@ -56,12 +56,10 @@ export interface MonthProjection {
   plannedPending: number;
   billsDue: number;
   subscriptionsDue: number;
-  /** Subscriptions paid as of month end (they never create expenses, so they are counted here). */
-  subscriptionsPaid: number;
   carryOver: number;
   carryOverBills: number;
   carryOverSubscriptions: number;
-  /** Budget already used: spent + savingsDeposited + subscriptionsPaid. */
+  /** Budget already used: spent + savingsDeposited. Settled subscriptions are expenses, inside `spent`. */
   used: number;
   /** Budget left before anything still due: budget + boost + bonus − used. */
   remaining: number;
@@ -88,8 +86,8 @@ const round2 = (x: number): number => Math.round(x * 100) / 100;
  * occurrence is still to pay (inside the month or carried over from an earlier one) or already
  * settled, so the projection and the per-category figures cannot drift apart.
  *
- * A subscription uses `paidInMonth` (it never creates an expense); a bill's settled money is its
- * linked expense and is counted as `spent` instead.
+ * A settled bill and a settled subscription count the same way: its linked expense is the money
+ * that left the budget, and it is counted as `spent` in the month the expense landed in.
  */
 export interface BillMonthPosition {
   isSubscription: boolean;
@@ -99,8 +97,6 @@ export interface BillMonthPosition {
   dueInMonth: number;
   /** Part of `stillToPay` due before the month (unpaid carry-over). */
   carriedOver: number;
-  /** Settled subscription amount charged to this month's budget. */
-  paidInMonth: number;
 }
 
 export function billMonthPosition(
@@ -113,7 +109,6 @@ export function billMonthPosition(
     stillToPay: 0,
     dueInMonth: 0,
     carriedOver: 0,
-    paidInMonth: 0,
   };
   const dueKey = toKey(bill.dueDate);
   if (dueKey === null || compareCalendarDates(dueKey, monthEnd) > 0) {
@@ -121,24 +116,9 @@ export function billMonthPosition(
   }
   const inMonth = compareCalendarDates(dueKey, monthStart) >= 0;
 
-  if (bill.type === 'SUBSCRIPTION') {
-    const paidAtKey = toKey(bill.paidAt);
-    const isUnpaidAsOfE = bill.status !== 'PAID' || (paidAtKey !== null && compareCalendarDates(paidAtKey, monthEnd) > 0);
-    if (inMonth) {
-      if (isUnpaidAsOfE) return { ...none, stillToPay: bill.amount, dueInMonth: bill.amount };
-      return { ...none, paidInMonth: bill.amount };
-    }
-    if (isUnpaidAsOfE) {
-      return { ...none, stillToPay: bill.amount, carriedOver: bill.amount };
-    }
-    // Paid late: the money uses the budget of the month it was paid in.
-    if (paidAtKey !== null && compareCalendarDates(paidAtKey, monthStart) >= 0) {
-      return { ...none, paidInMonth: bill.amount };
-    }
-    return none;
-  }
-
-  // One-off bill: settled as of the month end when its linked expense or paid date is inside it.
+  // Settled as of the month end when its linked expense or paid date is inside it. A subscription
+  // settled before this change may still lack its linked expense (the one-off backfill creates it),
+  // so its paid date keeps deciding settledness meanwhile — the amount is never counted twice.
   const linkedExpenseKey = toKey(bill.linkedExpenseDate);
   let isPaidAsOfE = false;
   if (linkedExpenseKey !== null) {
@@ -155,7 +135,7 @@ export function billMonthPosition(
 /**
  * Computes projected remaining budget for a given month key.
  *
- * used = spent + savingsDeposited + subscriptionsPaid
+ * used = spent + savingsDeposited
  * remaining = B + boost + bonus − used
  * committedTotal = plannedPending + savingsDue + billsDue + subscriptionsDue + carryOver
  * projectedRemaining = remaining − committedTotal (the month's "free to spend")
@@ -176,7 +156,6 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
 
   let billsDue = 0;
   let subscriptionsDue = 0;
-  let subscriptionsPaid = 0;
   let carryOverBills = 0;
   let carryOverSubscriptions = 0;
 
@@ -185,7 +164,6 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
     if (position.isSubscription) {
       subscriptionsDue += position.dueInMonth;
       carryOverSubscriptions += position.carriedOver;
-      subscriptionsPaid += position.paidInMonth;
     } else {
       billsDue += position.dueInMonth;
       carryOverBills += position.carriedOver;
@@ -201,12 +179,11 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
   const rPlannedPending = round2(plannedPending);
   const rBillsDue = round2(billsDue);
   const rSubscriptionsDue = round2(subscriptionsDue);
-  const rSubscriptionsPaid = round2(subscriptionsPaid);
   const rCarryOverBills = round2(carryOverBills);
   const rCarryOverSubscriptions = round2(carryOverSubscriptions);
   const carryOver = round2(rCarryOverBills + rCarryOverSubscriptions);
   const committedTotal = round2(rPlannedPending + savingsDue + rBillsDue + rSubscriptionsDue + carryOver);
-  const used = round2(spent + savingsDeposited + rSubscriptionsPaid);
+  const used = round2(spent + savingsDeposited);
   const remaining = round2(budget + boost + bonus - used);
   let projectedRemaining = round2(remaining - committedTotal);
   if (projectedRemaining === 0) {
@@ -225,7 +202,6 @@ export function computeMonthProjection(input: MonthProjectionInput): MonthProjec
     plannedPending: rPlannedPending,
     billsDue: rBillsDue,
     subscriptionsDue: rSubscriptionsDue,
-    subscriptionsPaid: rSubscriptionsPaid,
     carryOver,
     carryOverBills: rCarryOverBills,
     carryOverSubscriptions: rCarryOverSubscriptions,

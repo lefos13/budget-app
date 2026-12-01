@@ -102,6 +102,7 @@ export function RecurringPaymentsSection({ onAddSubscription }: { onAddSubscript
     return (
       <ItemRow
         key={sub.id}
+        testId="recurring-payment-row"
         className="p-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 transition-colors"
         leading={
           <div

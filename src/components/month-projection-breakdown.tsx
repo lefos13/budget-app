@@ -57,9 +57,6 @@ export function MonthProjectionBreakdown({ summary, currency }: { summary: Month
       {projection.savingsDeposited > 0 && (
         <Row label={t.projection.savingsDeposited} amount={fmt(projection.savingsDeposited)} sign="−" />
       )}
-      {projection.subscriptionsPaid > 0 && (
-        <Row label={t.projection.subscriptionsPaid} amount={fmt(projection.subscriptionsPaid)} sign="−" />
-      )}
 
       <div className="border-t border-zinc-200 dark:border-zinc-800 my-1.5" />
       <div className="flex items-center justify-between text-xs sm:text-sm py-1.5">

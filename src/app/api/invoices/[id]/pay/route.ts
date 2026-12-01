@@ -1,18 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { addRecurrenceInterval } from '@/lib/recurrence';
 import {
-  calendarDateKeyToUtcDate,
-  compareCalendarDates,
   displayInvoiceStatus,
-  monthCalendarDateBounds,
-  monthKeyOfCalendarDate,
   parseCalendarDateInput,
-  toCalendarDate,
+  settledExpenseDate,
   toCalendarDateKey,
   todayCalendarDateKey,
 } from '@/lib/calendar-date';
+
+type InvoiceRow = {
+  id: string;
+  walletId: string;
+  userId: string;
+  type: string;
+  title: string;
+  amount: number;
+  categoryId: string | null;
+  dueDate: Date;
+  paidAt: Date | null;
+  invoiceNumber: string | null;
+};
+
+/**
+ * The one linked expense of a settled bill or subscription. Called after the settle update and on
+ * a retry of an already-settled subscription whose occurrence predates this behaviour (the one-off
+ * backfill creates those too), so retrying never duplicates and never leaves the expense missing.
+ */
+async function ensureSettledExpense(
+  db: Prisma.TransactionClient | typeof prisma,
+  invoice: InvoiceRow,
+  actingUserId: string
+) {
+  const existing = await db.expense.findFirst({ where: { invoiceId: invoice.id } });
+  if (existing) return existing;
+
+  const paidAt = invoice.paidAt ?? new Date();
+  const label = invoice.type === 'SUBSCRIPTION' ? 'subscription' : 'bill';
+  const reference = invoice.invoiceNumber ? ` #${invoice.invoiceNumber}` : '';
+  return db.expense.create({
+    data: {
+      walletId: invoice.walletId,
+      userId: actingUserId,
+      categoryId: invoice.categoryId,
+      title: invoice.title,
+      amount: invoice.amount,
+      date: settledExpenseDate(invoice.dueDate, paidAt),
+      invoiceId: invoice.id,
+      notes: `Paid ${label}${reference} on ${toCalendarDateKey(paidAt)}`,
+    },
+  });
+}
 
 function parsePaidDate(value: unknown): { date?: Date; error?: string } {
   if (value === undefined) {
@@ -95,8 +135,13 @@ export async function POST(
       return NextResponse.json({ error: 'Viewers cannot pay bills' }, { status: 403 });
     }
 
-    // Idempotent: if already PAID, return existing row without changing paidAt/paidBy and without creating anything
+    // Idempotent: if already PAID, return existing row without changing paidAt/paidBy and without
+    // creating a second expense. A subscription settled before subscriptions created expenses gets
+    // its one linked expense here (and from the one-off backfill at deploy time).
     if (invoice.status === 'PAID') {
+      if (invoice.type === 'SUBSCRIPTION') {
+        await ensureSettledExpense(prisma, invoice, invoice.paidByUserId ?? invoice.userId);
+      }
       return NextResponse.json({ invoice });
     }
 
@@ -128,38 +173,9 @@ export async function POST(
       }
 
       if (updateResult.count === 1) {
-        // Subscriptions MUST NEVER be counted as variable expenses and MUST NOT create Expense records
-        if (updatedInvoice.type !== 'SUBSCRIPTION') {
-          const existingExpense = await tx.expense.findFirst({
-            where: {
-              invoiceId: invoice.id,
-            },
-          });
-
-          if (!existingExpense) {
-            // A bill is budgeted in the month it is due. Paying it early (before that month starts) must still
-            // charge the due month, otherwise it leaves that month's commitments without landing in its spending.
-            const dueMonthStartKey = monthCalendarDateBounds(monthKeyOfCalendarDate(invoice.dueDate)).start;
-            const paidAtKey = toCalendarDateKey(effectivePaidAt);
-            const expenseDate =
-              compareCalendarDates(paidAtKey, dueMonthStartKey) < 0
-                ? calendarDateKeyToUtcDate(dueMonthStartKey)!
-                : toCalendarDate(effectivePaidAt);
-
-            await tx.expense.create({
-              data: {
-                walletId: invoice.walletId,
-                userId: user.id,
-                categoryId: invoice.categoryId,
-                title: invoice.title,
-                amount: invoice.amount,
-                date: expenseDate,
-                invoiceId: invoice.id,
-                notes: `Paid bill ${invoice.invoiceNumber || ''} on ${effectivePaidAt.toLocaleDateString()}`.trim(),
-              },
-            });
-          }
-        }
+        // A settled bill and a settled subscription both become exactly one linked expense: the
+        // expense list then explains every euro that left the budget.
+        await ensureSettledExpense(tx, updatedInvoice, user.id);
 
         // Recurring roll-forward: when a recurring bill or subscription is paid, create the next occurrence
         const isSubscription = updatedInvoice.type === 'SUBSCRIPTION';
