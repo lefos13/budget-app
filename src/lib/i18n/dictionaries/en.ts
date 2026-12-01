@@ -1116,6 +1116,7 @@ export const en = {
     generic: 'Activity',
   },
   activityDetails: {
+    byAuthor: 'by {by}',
     WALLET_CREATED: 'Created shared budget "{name}"',
     WALLET_UPDATED: 'Updated shared budget settings (Budget: {currency} {budget})',
     EXPENSE_ADDED: '{user} added expense "{title}" (€{amount})',

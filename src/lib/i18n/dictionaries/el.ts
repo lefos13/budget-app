@@ -1118,6 +1118,7 @@ export const el: Dictionary = {
     generic: 'Δραστηριότητα',
   },
   activityDetails: {
+    byAuthor: 'από {by}',
     WALLET_CREATED: 'Δημιουργήθηκε ο κοινός προϋπολογισμός «{name}»',
     WALLET_UPDATED: 'Ενημερώθηκαν οι ρυθμίσεις του κοινού προϋπολογισμού (Προϋπολογισμός: {currency} {budget})',
     EXPENSE_ADDED: 'Ο/Η {user} πρόσθεσε το έξοδο «{title}» (€{amount})',

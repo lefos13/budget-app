@@ -17,6 +17,30 @@ import { backfillSubscriptionExpenses } from '../../../../../../deploy/backfill-
 /** Ledger types whose amount adds to a bucket; every other type takes money out. */
 const INFLOW_TYPES: ReadonlySet<string> = new Set(['DEPOSIT', 'TRANSFER_IN', 'ADJUSTMENT_IN']);
 
+/**
+ * Carries an author who is not a member of this wallet. Encoded details get a `by` parameter (so the
+ * JSON stays valid and the reader's language renders "(by X)" / "(από X)"); a legacy plain string
+ * keeps the old ` (by X)` suffix.
+ */
+export function withOutsideAuthor(details: string, authorName: string): string {
+  const base = details ?? '';
+  if (base.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(base) as { key?: unknown; params?: unknown };
+      if (parsed && typeof parsed === 'object' && typeof parsed.key === 'string') {
+        const params =
+          parsed.params && typeof parsed.params === 'object' && !Array.isArray(parsed.params)
+            ? (parsed.params as Record<string, unknown>)
+            : {};
+        return JSON.stringify({ ...parsed, params: { ...params, by: authorName } });
+      }
+    } catch {
+      /* not JSON after all: fall through to the legacy suffix */
+    }
+  }
+  return base ? `${base} (by ${authorName})` : `(by ${authorName})`;
+}
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -548,8 +572,7 @@ export async function POST(
           } else {
             logUserId = user.id;
             if (typeof log.userName === 'string' && log.userName.trim()) {
-              const authorName = log.userName.trim();
-              finalDetails = baseDetails ? `${baseDetails} (by ${authorName})` : `(by ${authorName})`;
+              finalDetails = withOutsideAuthor(baseDetails, log.userName.trim());
             }
           }
 

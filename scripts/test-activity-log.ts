@@ -62,6 +62,16 @@ function run() {
     assert.ok(!/μπόνους/i.test(v), `Leftover μπόνους in el.activityDetails.${k}: ${v}`);
   }
 
+  // 8. A non-member author carried by an import renders as "(by X)" / "(από X)", in the reader's language
+  const authored = JSON.stringify({
+    key: 'EXPENSE_ADDED',
+    params: { user: 'Alex', title: 'Coffee', amount: '3.50', by: 'Departed Member' },
+  });
+  const enAuthored = renderActivityDetails(authored, en);
+  const elAuthored = renderActivityDetails(authored, el);
+  assert.ok(enAuthored.endsWith('(by Departed Member)'), `English author suffix: ${enAuthored}`);
+  assert.ok(elAuthored.endsWith('(από Departed Member)'), `Greek author suffix: ${elAuthored}`);
+
   console.log('test-activity-log: ALL PASSED');
 }
 
