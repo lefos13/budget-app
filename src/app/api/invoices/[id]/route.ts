@@ -8,6 +8,7 @@ import {
   parseCalendarDateInput,
   toCalendarDateKey,
 } from '@/lib/calendar-date';
+import { isValidRfCode, normalizeRfCode } from '@/lib/rf-code';
 
 export async function PATCH(
   req: NextRequest,
@@ -60,6 +61,7 @@ export async function PATCH(
       categoryId,
       invoiceNumber,
       notes,
+      rfCode,
       isRecurring,
       recurrenceInterval,
       reminderDaysBefore,
@@ -149,6 +151,18 @@ export async function PATCH(
       }
     }
 
+    // Validate rfCode: null/'' clears it, a string must be a valid ISO 11649 reference.
+    let finalRfCode: string | null = invoice.rfCode;
+    if (rfCode !== undefined) {
+      if (rfCode === null || rfCode === '') {
+        finalRfCode = null;
+      } else if (typeof rfCode === 'string' && isValidRfCode(rfCode)) {
+        finalRfCode = normalizeRfCode(rfCode);
+      } else {
+        return NextResponse.json({ error: 'Invalid RF code' }, { status: 400 });
+      }
+    }
+
     // Validate isRecurring
     if (isRecurring !== undefined) {
       if (typeof isRecurring !== 'boolean') {
@@ -234,6 +248,7 @@ export async function PATCH(
         categoryId: finalCategoryId,
         invoiceNumber: finalInvoiceNumber,
         notes: finalNotes,
+        rfCode: finalRfCode,
         isRecurring: finalIsRecurring,
         recurrenceInterval: finalRecurrenceInterval,
         reminderDaysBefore: finalReminderDaysBefore,

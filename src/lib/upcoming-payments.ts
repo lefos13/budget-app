@@ -72,8 +72,10 @@ export interface UpcomingPayment {
   repeatInterval: RecurrenceInterval | null;
   /** Savings bucket (goal) linked to a planned expense; bills have no link. */
   goal: PaymentGoal | null;
-  /** Invoice reference (RF / invoice number); shown only in a payment's detail, never in lists. */
+  /** Invoice reference (invoice number); shown only in a payment's detail, never in lists. */
   reference: string | null;
+  /** Greek DIAS payment reference (25-character ISO 11649 code), when the payment has one. */
+  rfCode: string | null;
   overdue: boolean;
   /** Due today through today + 7 days, never true when overdue. */
   dueSoon: boolean;
@@ -93,6 +95,7 @@ export interface UpcomingPaymentInvoiceInput {
   seriesId?: string | null;
   category?: PaymentCategory | null;
   invoiceNumber?: string | null;
+  rfCode?: string | null;
 }
 
 export interface UpcomingPaymentPlannedInput {
@@ -104,6 +107,7 @@ export interface UpcomingPaymentPlannedInput {
   category?: PaymentCategory | null;
   savingsBucketId?: string | null;
   savingsBucket?: PaymentGoal | null;
+  rfCode?: string | null;
 }
 
 export interface UpcomingPaymentsSummary {
@@ -235,6 +239,7 @@ export function buildUpcomingPayments(input: UpcomingPaymentsInput): UpcomingPay
       repeatInterval: repeatIntervalOf(invoice),
       goal: null,
       reference: invoice.invoiceNumber?.trim() || null,
+      rfCode: invoice.rfCode?.trim() || null,
       overdue,
       dueSoon,
       carriedOver: compareCalendarDates(dueDate, monthStart) < 0,
@@ -258,6 +263,7 @@ export function buildUpcomingPayments(input: UpcomingPaymentsInput): UpcomingPay
       repeatInterval: null,
       goal: goalOf(planned),
       reference: null,
+      rfCode: planned.rfCode?.trim() || null,
       overdue,
       dueSoon,
       carriedOver: compareCalendarDates(dueDate, monthStart) < 0,

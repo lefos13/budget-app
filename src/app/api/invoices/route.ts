@@ -13,6 +13,7 @@ import {
   todayCalendarDateKey,
   type CalendarDate,
 } from '@/lib/calendar-date';
+import { isValidRfCode, normalizeRfCode } from '@/lib/rf-code';
 
 function resolveToday(req: NextRequest): CalendarDate {
   const param = new URL(req.url).searchParams.get('today');
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
       categoryId,
       invoiceNumber,
       notes,
+      rfCode,
       isRecurring = false,
       recurrenceInterval = 'NONE',
       reminderDaysBefore = 3,
@@ -100,6 +102,15 @@ export async function POST(req: NextRequest) {
 
     if (!walletId || !title || amount === undefined || !dueDate) {
       return NextResponse.json({ error: 'Missing required bill fields' }, { status: 400 });
+    }
+
+    // The RF code is optional, but a code that is present must be a valid 25-character ISO 11649 reference.
+    let finalRfCode: string | null = null;
+    if (rfCode !== undefined && rfCode !== null && rfCode !== '') {
+      if (typeof rfCode !== 'string' || !isValidRfCode(rfCode)) {
+        return NextResponse.json({ error: 'Invalid RF code' }, { status: 400 });
+      }
+      finalRfCode = normalizeRfCode(rfCode);
     }
 
     const membership = await prisma.walletMember.findUnique({
@@ -134,6 +145,7 @@ export async function POST(req: NextRequest) {
         reminderDaysBefore: parseInt(reminderDaysBefore) || 3,
         invoiceNumber: invoiceNumber ? invoiceNumber.trim() : null,
         notes: notes ? notes.trim() : null,
+        rfCode: finalRfCode,
       },
       include: {
         category: true,

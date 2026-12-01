@@ -228,7 +228,7 @@ async function run() {
     assert.equal(exportRes.status, 200, 'Export route must return 200 for member');
     const exportJson = await exportRes.json();
 
-    assert.equal(exportJson.version, '2.4', 'Export version must be 2.4 (additive goal target fields)');
+    assert.equal(exportJson.version, '2.5', 'Export version must be 2.5 (additive RF code fields)');
     assert.equal(exportJson.categories.length, 2, 'Categories count should match');
     assert.equal(exportJson.expenses.length, 3, 'Expenses count should match');
     assert.equal(exportJson.invoices.length, 3, 'Invoices count should match');
@@ -250,6 +250,7 @@ async function run() {
     const exportedPaidBill = exportJson.invoices.find((i: { title: string }) => i.title === 'Electricity Bill Q1');
     assert.ok(exportedPaidBill, 'Paid bill must exist in export');
     assert.equal(exportedPaidBill.status, 'PAID');
+    assert.equal(exportedPaidBill.rfCode, null, 'a bill without an RF code exports null');
     assert.ok(exportedPaidBill.paidBy, 'Paid bill must have paidBy');
     assert.equal(exportedPaidBill.paidBy.email, memberUser.email);
 
@@ -866,7 +867,7 @@ async function run() {
     );
     assert.equal(subExportRes.status, 200);
     const subExport = await subExportRes.json();
-    assert.equal(subExport.version, '2.4');
+    assert.equal(subExport.version, '2.5');
     assert.equal(subExport.expenses.length, 1, 'only the already-linked subscription has an expense in the file');
     assert.equal(subExport.invoices.length, 3);
 
@@ -940,11 +941,11 @@ async function run() {
     console.log('✓ Test 9 Passed: subscription expenses roundtrip with their links; older files are backfilled once.');
 
     // ------------------------------------------------------------------------
-    // Test 10: Every documented export format imports; 2.4 restores goals, series and expenses
+    // Test 10: Every documented export format imports; 2.5 restores RF codes, goals, series and expenses
     // ------------------------------------------------------------------------
-    console.log('--- Test 10: Exported formats 1.0 → 2.4 import, and 2.4 roundtrips exactly ---');
+    console.log('--- Test 10: Exported formats 1.0 → 2.5 import, and 2.5 roundtrips exactly ---');
     const fixtureDir = path.join(__dirname, 'fixtures/wallet-formats');
-    const formats = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4'] as const;
+    const formats = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4', '2.5'] as const;
 
     for (const version of formats) {
       const payload = JSON.parse(fs.readFileSync(path.join(fixtureDir, `${version}.json`), 'utf8'));
@@ -986,7 +987,7 @@ async function run() {
         assert.equal(goal, null, '1.0 has no savings buckets');
         assert.equal(bonus.length, 0, '1.0 has no month bonus');
       }
-      if (version === '2.0' || version === '2.1' || version === '2.4') {
+      if (version === '2.0' || version === '2.1' || version === '2.4' || version === '2.5') {
         assert.ok(goal, `${version}: the goal survives`);
         assert.equal(goal!.status, 'ACTIVE', `${version}: a goal with a pending payment stays active`);
         assert.ok(planned.some((p) => p.savingsBucketId === goal!.id), `${version}: the payment stays linked`);
@@ -1019,17 +1020,32 @@ async function run() {
           '2.3 keeps the settled occurrence linked to its expense'
         );
       }
-      if (version === '2.4') {
-        assert.equal(goal!.targetAmount, 1200, '2.4 carries the goal target amount');
-        assert.equal(goal!.targetMonth, '2027-03', '2.4 carries the goal target month');
-        assert.equal(bonus.length, 1, '2.4 carries the month bonus');
+      if (version === '2.4' || version === '2.5') {
+        assert.equal(goal!.targetAmount, 1200, `${version} carries the goal target amount`);
+        assert.equal(goal!.targetMonth, '2027-03', `${version} carries the goal target month`);
+        assert.equal(bonus.length, 1, `${version} carries the month bonus`);
         const series = new Set(invoices.map((invoice) => invoice.seriesId));
-        assert.equal(series.size, 1, '2.4 seriesRef keeps both rent occurrences in one series');
+        assert.equal(series.size, 1, `${version} seriesRef keeps both rent occurrences in one series`);
         assert.equal(invoices.length, 2);
+      }
+      if (version === '2.5') {
+        assert.equal(
+          invoices.find((invoice) => invoice.title === 'Ενοίκιο' && invoice.status !== 'PAID')?.rfCode,
+          'RF09539007547034123456789',
+          '2.5 carries the RF code on a repeating upcoming payment'
+        );
+        assert.equal(planned[0].rfCode, 'RF71ABC123456789012345678', '2.5 carries the RF code on a one-off upcoming payment');
+      } else {
+        for (const invoice of invoices) {
+          assert.equal(invoice.rfCode, null, `${version} files have no RF codes`);
+        }
+        for (const payment of planned) {
+          assert.equal(payment.rfCode, null, `${version} files have no RF codes`);
+        }
       }
     }
 
-    /* A fresh 2.4 export of a rebuilt wallet restores goals, repeating payments and expenses exactly. */
+    /* A fresh 2.5 export of a rebuilt wallet restores RF codes, goals, repeating payments and expenses exactly. */
     const exactSource = await prisma.wallet.create({
       data: {
         name: `Exact Source ${timestamp}`,
@@ -1059,6 +1075,7 @@ async function run() {
         amount: 1500,
         expectedDate: new Date('2027-06-15T00:00:00Z'),
         savingsBucketId: exactGoal.id,
+        rfCode: 'RF71ABC123456789012345678',
       },
     });
     await prisma.savingsTransaction.create({
@@ -1085,6 +1102,7 @@ async function run() {
         isRecurring: true,
         recurrenceInterval: 'MONTHLY',
         seriesId: exactSeriesId,
+        rfCode: 'RF09539007547034123456789',
         paidAt: new Date('2026-11-04T00:00:00Z'),
         paidByUserId: ownerUser.id,
       },
@@ -1133,7 +1151,7 @@ async function run() {
       { params: Promise.resolve({ id: exactSource.id }) }
     );
     const exactExport = await exactExportRes.json();
-    assert.equal(exactExport.version, '2.4');
+    assert.equal(exactExport.version, '2.5');
 
     const exactTarget = await prisma.wallet.create({
       data: {
@@ -1173,6 +1191,17 @@ async function run() {
     };
     assert.deepEqual(seriesOf(exactTargetExport), seriesOf(exactExport), 'repeating payments restore as one series each');
 
+    const rfCodesOf = (file: { invoices: { rfCode: string | null }[]; plannedExpenses: { rfCode: string | null }[] }) => ({
+      invoices: file.invoices.map((invoice) => invoice.rfCode).sort(),
+      plannedExpenses: file.plannedExpenses.map((payment) => payment.rfCode).sort(),
+    });
+    assert.deepEqual(
+      rfCodesOf(exactTargetExport),
+      { invoices: ['RF09539007547034123456789', null], plannedExpenses: ['RF71ABC123456789012345678'] },
+      'RF codes restore on both the repeating bill and the one-off upcoming payment'
+    );
+    assert.deepEqual(rfCodesOf(exactTargetExport), rfCodesOf(exactExport), 'RF codes round-trip exactly');
+
     const goalsOf = (file: { savingsBuckets: { kind: string; name: string; targetAmount: number | null; targetMonth: string | null }[] }) =>
       file.savingsBuckets
         .filter((bucket) => bucket.kind === 'GOAL')
@@ -1187,7 +1216,7 @@ async function run() {
     };
     assert.equal(await goalBalance(exactTarget.id), await goalBalance(exactSource.id), 'goal balance restores exactly');
 
-    console.log('✓ Test 10 Passed: formats 1.0 → 2.4 import, and a fresh 2.4 export restores goals, series and expenses exactly.');
+    console.log('✓ Test 10 Passed: formats 1.0 → 2.5 import, and a fresh 2.5 export restores RF codes, goals, series and expenses exactly.');
 
     console.log('\n🎉 ALL 10 ROUNDTRIP & FIDELITY TEST CASES PASSED SUCCESSFULLY!\n');
   } finally {
