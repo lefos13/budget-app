@@ -68,7 +68,7 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
           type="button"
           onClick={onOpen}
           data-test="payment-row-open"
-          className="text-left cursor-pointer hover:underline underline-offset-2 decoration-zinc-300 after:absolute after:inset-x-0 after:-inset-y-3 relative focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
+          className="text-left cursor-pointer hover:underline underline-offset-2 decoration-zinc-300 break-words max-w-full after:absolute after:inset-x-0 after:-inset-y-3 relative focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
         >
           {payment.title}
         </button>

@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "exportedAt": "2025-11-30T12:00:00.000Z",
+  "wallet": { "name": "Legacy 1.0 Household", "currency": "EUR", "monthlyBudget": 1800, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Σπίτι", "icon": "Home", "color": "#6366f1", "monthlyLimit": 900 },
+    { "name": "Τρόφιμα", "icon": "ShoppingCart", "color": "#10b981", "monthlyLimit": 400 }
+  ],
+  "invoices": [
+    {
+      "ref": "bill-rent",
+      "title": "Ενοίκιο",
+      "amount": 850,
+      "type": "BILL",
+      "dueDate": "2025-11-05T00:00:00.000Z",
+      "status": "PAID",
+      "categoryName": "Σπίτι",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY",
+      "paidAt": "2025-11-04T00:00:00.000Z",
+      "paidBy": { "name": "Legacy Owner", "email": "legacy@example.com" },
+      "userEmail": "legacy@example.com"
+    },
+    {
+      "ref": "bill-power",
+      "title": "ΔΕΗ",
+      "amount": 95.4,
+      "type": "BILL",
+      "dueDate": "2025-12-05T00:00:00.000Z",
+      "status": "PENDING",
+      "categoryName": "Σπίτι",
+      "isRecurring": false,
+      "recurrenceInterval": "NONE"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-market",
+      "title": "Μπακάλικο",
+      "amount": 65.2,
+      "date": "2025-11-06T00:00:00.000Z",
+      "categoryName": "Τρόφιμα",
+      "invoiceRef": null
+    }
+  ]
+}

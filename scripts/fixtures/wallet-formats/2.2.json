@@ -1,0 +1,42 @@
+{
+  "version": "2.2",
+  "exportedAt": "2026-04-01T12:00:00.000Z",
+  "wallet": { "name": "Legacy 2.2 Household", "currency": "EUR", "monthlyBudget": 2400, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Σπίτι", "icon": "Home", "color": "#6366f1", "monthlyLimit": 1100 }
+  ],
+  "invoices": [
+    {
+      "ref": "bill-power",
+      "title": "Ρεύμα",
+      "amount": 92.4,
+      "type": "BILL",
+      "dueDate": "2026-04-10T00:00:00.000Z",
+      "status": "PENDING",
+      "categoryName": "Σπίτι",
+      "isRecurring": false,
+      "recurrenceInterval": "NONE"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-market",
+      "title": "Μπακάλικο",
+      "amount": 54.6,
+      "date": "2026-04-02T00:00:00.000Z",
+      "categoryName": "Σπίτι"
+    }
+  ],
+  "plannedExpenses": [],
+  "savingsBuckets": [],
+  "savingsTransactions": [],
+  "monthBonuses": [
+    {
+      "monthKey": "2026-04",
+      "amount": 250,
+      "label": "Δώρο Πάσχα",
+      "createdAt": "2026-04-03T09:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    }
+  ]
+}

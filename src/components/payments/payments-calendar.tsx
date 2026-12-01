@@ -94,7 +94,7 @@ export function PaymentsCalendar({ model, monthKey, currency, canSettle, settlin
                   <div className="flex items-center justify-center md:justify-between gap-1">
                     <span
                       className={clsx(
-                        'size-7 inline-flex items-center justify-center rounded-full text-sm tabular-nums',
+                        'size-[28px] inline-flex items-center justify-center rounded-full text-sm tabular-nums',
                         day.isToday
                           ? 'bg-indigo-600 text-white font-bold'
                           : isSelected
@@ -155,12 +155,12 @@ export function PaymentsCalendar({ model, monthKey, currency, canSettle, settlin
 
       {selected && (
         <section aria-live="polite" className="space-y-2" data-test="calendar-day-list" data-date={selected.date}>
-          <div className="flex items-baseline justify-between gap-3 px-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 px-1">
             <h2 className="text-base font-bold text-zinc-900 dark:text-white first-letter:uppercase">
               {formatCalendarDate(selected.date, 'EEEE d MMMM', dateLocale)}
             </h2>
             {selected.payments.length > 0 && (
-              <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums whitespace-nowrap">
+              <span className="text-sm font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums break-words">
                 {formatCurrency(selected.total, currency)}
               </span>
             )}

@@ -20,7 +20,7 @@ interface CardHeaderProps {
 export function CardHeader({ icon, title, description, actions, as: Heading = 'h2', className }: CardHeaderProps) {
   return (
     <div className={clsx('flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}>
-      <div className="flex items-center gap-3 min-w-0 flex-1 basis-48">
+      <div className="flex items-center gap-3 min-w-0 flex-1 basis-[192px]">
         {icon && <div className="shrink-0">{icon}</div>}
         <div className="min-w-0">
           <Heading className="text-base font-extrabold text-zinc-900 dark:text-white">{title}</Heading>

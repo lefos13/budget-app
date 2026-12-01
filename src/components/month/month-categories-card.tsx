@@ -67,10 +67,10 @@ export function MonthCategoriesCard() {
                 <span className="min-w-0 flex-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate" title={cat.name}>
                   {cat.name}
                 </span>
-                <span className="shrink-0 text-right whitespace-nowrap text-sm font-black tabular-nums text-zinc-900 dark:text-white">
-                  {formatCurrency(cat.spent, currency)}
+                <span className="min-w-0 text-right text-sm font-black tabular-nums break-words text-zinc-900 dark:text-white">
+                  <span className="block">{formatCurrency(cat.spent, currency)}</span>
                   {limit > 0 && (
-                    <span className={clsx('ml-1 text-meta font-medium', isOver ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400')}>
+                    <span className={clsx('block text-meta font-medium', isOver ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-400')}>
                       {interpolate(t('monthScreen.categoryOfLimit'), { amount: formatCurrency(limit, currency) })}
                     </span>
                   )}
@@ -89,7 +89,7 @@ export function MonthCategoriesCard() {
                 {cat.stillDue > 0 && (
                   <span
                     data-test="month-category-still-due"
-                    className="shrink-0 text-meta font-semibold text-amber-700 dark:text-amber-400 tabular-nums whitespace-nowrap"
+                    className="min-w-0 text-meta font-semibold text-amber-700 dark:text-amber-400 tabular-nums break-words"
                   >
                     {interpolate(t('monthScreen.categoryStillDue'), { amount: formatCurrency(cat.stillDue, currency) })}
                   </span>

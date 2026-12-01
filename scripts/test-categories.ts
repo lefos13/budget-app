@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
+import { createCrossWalletFixture } from './lib/cross-wallet-fixture';
 
 async function main() {
   const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -37,15 +38,6 @@ async function main() {
   const ownerUser = wallet.members[0].user;
   console.log(`Found wallet "${wallet.name}" with OWNER "${ownerUser.name}" (${ownerUser.id})`);
 
-  // Find category from another wallet for cross-wallet validation
-  const otherCategory = await prisma.category.findFirst({
-    where: { walletId: { not: wallet.id } },
-  });
-  if (!otherCategory) {
-    console.error('No category from another wallet found for cross-wallet validation test.');
-    process.exit(1);
-  }
-
   // Record initial counts
   const initialCounts = {
     user: await prisma.user.count(),
@@ -55,6 +47,10 @@ async function main() {
     invoiceBill: await prisma.invoiceBill.count(),
     plannedExpense: await prisma.plannedExpense.count(),
   };
+
+  // The test owns its cross-wallet fixture, so a freshly seeded database is enough.
+  const crossWallet = await createCrossWalletFixture(prisma, 'categories');
+  const otherCategory = { id: crossWallet.categoryId };
 
   const uniqueSuffix = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 
@@ -459,6 +455,8 @@ async function main() {
         details: { contains: uniqueSuffix },
       },
     }).catch(() => {});
+
+    await crossWallet.cleanup();
 
     const finalCounts = {
       user: await prisma.user.count(),

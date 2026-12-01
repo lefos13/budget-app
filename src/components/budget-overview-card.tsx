@@ -205,7 +205,7 @@ export function BudgetOverviewCard() {
       <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
         <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
           <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.spent}</p>
-          <p data-test="budget-spent" className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums whitespace-nowrap">
+          <p data-test="budget-spent" className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums break-words">
             {formatCurrency(usedThisMonth, currency)}
           </p>
           <p data-test="budget-target" className="text-meta text-zinc-500 mt-0.5 tabular-nums">
@@ -215,7 +215,7 @@ export function BudgetOverviewCard() {
 
         <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
           <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.perDayLabel}</p>
-          <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums whitespace-nowrap">
+          <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums break-words">
             {formatCurrency(summary.dailyFreeToSpend, currency)}
             <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
           </p>

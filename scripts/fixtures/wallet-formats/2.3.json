@@ -1,0 +1,50 @@
+{
+  "version": "2.3",
+  "exportedAt": "2026-09-01T12:00:00.000Z",
+  "wallet": { "name": "Legacy 2.3 Household", "currency": "EUR", "monthlyBudget": 2600, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Συνδρομές", "icon": "Repeat", "color": "#8b5cf6", "monthlyLimit": 60 }
+  ],
+  "invoices": [
+    {
+      "ref": "sub-aug",
+      "seriesRef": "streaming-series",
+      "title": "Υπηρεσία ροής",
+      "amount": 15.99,
+      "type": "SUBSCRIPTION",
+      "dueDate": "2026-08-10T00:00:00.000Z",
+      "status": "PAID",
+      "categoryName": "Συνδρομές",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY",
+      "paidAt": "2026-08-10T00:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    },
+    {
+      "ref": "sub-sep",
+      "seriesRef": "streaming-series",
+      "title": "Υπηρεσία ροής",
+      "amount": 15.99,
+      "type": "SUBSCRIPTION",
+      "dueDate": "2026-09-10T00:00:00.000Z",
+      "status": "PENDING",
+      "categoryName": "Συνδρομές",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-aug-sub",
+      "title": "Υπηρεσία ροής",
+      "amount": 15.99,
+      "date": "2026-08-10T00:00:00.000Z",
+      "categoryName": "Συνδρομές",
+      "invoiceRef": "sub-aug"
+    }
+  ],
+  "plannedExpenses": [],
+  "savingsBuckets": [],
+  "savingsTransactions": [],
+  "monthBonuses": []
+}

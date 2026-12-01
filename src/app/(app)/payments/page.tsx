@@ -117,7 +117,7 @@ function PaymentsScreen() {
   const openPayment = model.items.find((p) => p.key === openKey) ?? null;
   const listHref = view === 'month' ? '/payments' : `/payments?view=${view}`;
   const displayLinkClass = (active: boolean) =>
-    `min-h-11 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
+    `min-h-11 min-w-0 max-w-full inline-flex items-center justify-center gap-1.5 px-3 rounded-lg text-sm font-semibold text-center break-words transition-colors cursor-pointer ${
       active
         ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
         : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
@@ -153,10 +153,10 @@ function PaymentsScreen() {
         </div>
 
         {/* List or calendar, plus the calendar-app feed. Both views read the same read model. */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <nav
             aria-label={t('payments.displayLabel')}
-            className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800"
+            className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-0.5 p-0.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800"
           >
             <Link
               href={listHref}

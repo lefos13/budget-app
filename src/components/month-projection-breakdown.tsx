@@ -26,7 +26,7 @@ function Row({
       }`}
     >
       <span className="font-medium min-w-0 pr-1">{label}</span>
-      <span className="font-semibold tabular-nums shrink-0 whitespace-nowrap">
+      <span className="font-semibold tabular-nums min-w-0 text-right break-words">
         {sign}
         {amount}
       </span>
@@ -110,7 +110,7 @@ export function MonthProjectionBreakdown({ summary, currency }: { summary: Month
         <span className="font-bold text-zinc-900 dark:text-white">{t.projection.freeToSpend}</span>
         <span
           data-test="breakdown-result"
-          className={`font-black text-sm sm:text-base tabular-nums whitespace-nowrap ${
+          className={`font-black text-sm sm:text-base tabular-nums min-w-0 text-right break-words ${
             projection.isOverBudget ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
           }`}
         >

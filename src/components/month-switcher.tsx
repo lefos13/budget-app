@@ -60,11 +60,11 @@ export function MonthSwitcher({ className = '' }: { className?: string }) {
 
   /* Touch target >= 44px on phones; compact from sm. */
   const iconButton =
-    'size-11 sm:size-8 inline-flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer';
+    'size-[44px] sm:size-8 shrink-0 inline-flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer';
 
   return (
-    <div className={`relative inline-flex items-center ${className}`}>
-      <div className="flex items-center gap-0.5 sm:gap-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 p-0.5 sm:p-1">
+    <div className={`relative inline-flex min-w-0 max-w-full items-center ${className}`}>
+      <div className="flex min-w-0 items-center gap-0.5 sm:gap-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-950/50 p-0.5 sm:p-1">
         <button
           type="button"
           onClick={goToPrevMonth}
@@ -83,9 +83,9 @@ export function MonthSwitcher({ className = '' }: { className?: string }) {
           aria-label={t.month.pickMonth}
           title={t.month.pickMonth}
           data-test="month-picker"
-          className="min-h-11 sm:min-h-8 px-2 sm:px-2.5 py-1 rounded-lg text-sm sm:text-xs font-bold text-zinc-900 dark:text-white hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer flex items-center gap-1 sm:gap-1.5 min-w-[6.5rem] sm:min-w-[8.5rem] justify-center"
+          className="min-h-11 sm:min-h-8 min-w-[104px] sm:min-w-[8.5rem] px-2 sm:px-2.5 py-1 rounded-lg text-sm sm:text-xs font-bold text-zinc-900 dark:text-white hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer flex items-center gap-1 sm:gap-1.5 justify-center"
         >
-          <span className="tabular-nums truncate">{label}</span>
+          <span className="min-w-0 tabular-nums truncate">{label}</span>
           <ChevronDown className="w-3 h-3 text-zinc-400 shrink-0" />
         </button>
 
@@ -109,7 +109,7 @@ export function MonthSwitcher({ className = '' }: { className?: string }) {
           aria-label={t.month.backToCurrent}
           title={t.month.backToCurrent}
           data-test="month-back-to-current"
-          className="ml-2 min-h-11 sm:min-h-8 min-w-11 sm:min-w-0 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer shrink-0"
+          className="ml-2 min-h-11 sm:min-h-8 min-w-[44px] sm:min-w-0 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer shrink-0"
         >
           <Undo2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span className="hidden min-[360px]:inline whitespace-nowrap">{t.month.backToCurrentShort}</span>

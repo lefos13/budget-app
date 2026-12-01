@@ -172,7 +172,7 @@ export default function ExpensesPage() {
         <button
           type="button"
           onClick={() => openAddForm()}
-          className="shrink-0 min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          className="min-w-0 max-w-full min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center break-words shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>{t('expenses.addNew')}</span>
@@ -198,7 +198,7 @@ export default function ExpensesPage() {
             type="button"
             data-test="expenses-filters-open"
             onClick={() => setFiltersOpen(true)}
-            className="sm:hidden shrink-0 min-h-11 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-sm font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+            className="sm:hidden min-w-0 min-h-11 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-sm font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5 break-words cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
             {t('expenses.filters.button')}
