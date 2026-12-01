@@ -185,14 +185,14 @@ export default function SavingsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3.5 sm:p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
               <p className="text-chip font-bold uppercase tracking-wider text-zinc-500">{t('savings.totalSaved')}</p>
-              <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1 tabular-nums whitespace-nowrap">
+              <p className="text-lg sm:text-xl font-black text-zinc-900 dark:text-white mt-1 tabular-nums break-words">
                 {formatCurrency(view.totals.saved, currency)}
               </p>
             </div>
             <div className="p-3.5 sm:p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
               <p className="text-chip font-bold uppercase tracking-wider text-zinc-500">{t('savings.dueThisMonth')}</p>
               <p
-                className={`text-lg sm:text-xl font-black mt-1 tabular-nums whitespace-nowrap ${
+                className={`text-lg sm:text-xl font-black mt-1 tabular-nums break-words ${
                   view.totals.savingsDue > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
@@ -281,7 +281,7 @@ export default function SavingsPage() {
                 title={t('savings.generalTitle')}
                 description={t('savings.generalSubtitle')}
                 actions={
-                  <p className="text-xl font-black text-zinc-900 dark:text-white tabular-nums whitespace-nowrap">
+                  <p className="text-xl font-black text-zinc-900 dark:text-white tabular-nums break-words">
                     {formatCurrency(view.general.balance, currency)}
                   </p>
                 }
@@ -311,7 +311,7 @@ export default function SavingsPage() {
                         view.general &&
                         setDepositTarget({ id: view.general.id, name: t('savings.generalTitle'), suggested: 0 })
                       }
-                      className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                      className="min-w-0 max-w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer break-words"
                     >
                       <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t('savings.saveFromBudget')}</span>
@@ -321,7 +321,7 @@ export default function SavingsPage() {
                     type="button"
                     data-test="general-add-money"
                     onClick={() => openAddMoney({ destination: 'GENERAL' })}
-                    className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                    className="min-w-0 max-w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer break-words"
                   >
                     <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('addMoney.action')}</span>
@@ -330,7 +330,7 @@ export default function SavingsPage() {
                     type="button"
                     disabled={view.general.balance <= 0}
                     onClick={() => setAdjustDirection('OUT')}
-                    className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    className="min-w-0 max-w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed break-words"
                   >
                     <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('savings.removeMoney')}</span>
@@ -343,7 +343,7 @@ export default function SavingsPage() {
                         view.general &&
                         setMoveSource({ id: view.general.id, name: t('savings.generalTitle'), balance: view.general.balance, mode: 'MOVE' })
                       }
-                      className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                      className="min-w-0 max-w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white/80 dark:bg-zinc-900/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed break-words"
                     >
                       <ArrowRightLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t('savings.move')}</span>
@@ -358,7 +358,7 @@ export default function SavingsPage() {
                         view.general &&
                         setMoveSource({ id: view.general.id, name: t('savings.generalTitle'), balance: view.general.balance, mode: 'BOOST' })
                       }
-                      className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white/80 dark:bg-zinc-900/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed text-center leading-tight"
+                      className="min-w-0 max-w-full min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white/80 dark:bg-zinc-900/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 text-sm sm:text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed text-center leading-tight"
                     >
                       <Wallet className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                       <span>{t('savings.useAsBudget')}</span>
@@ -371,12 +371,12 @@ export default function SavingsPage() {
 
           {view.closedBuckets.length > 0 && (
             <details className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
-              <summary className="min-h-11 px-5 py-3.5 cursor-pointer flex items-center justify-between text-sm font-bold text-zinc-700 dark:text-zinc-300">
-                <span className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <summary className="min-h-11 px-5 py-3.5 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                <span className="min-w-0 flex items-center gap-2 [overflow-wrap:anywhere]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   {t('savings.completedTitle')}
                 </span>
-                <span className="text-xs font-semibold text-zinc-500">
+                <span className="min-w-0 text-xs font-semibold text-zinc-500 break-words">
                   {interpolate(t('savings.completedCount'), { count: view.closedBuckets.length })}
                 </span>
               </summary>
@@ -388,7 +388,7 @@ export default function SavingsPage() {
                       <span className="text-sm font-semibold text-zinc-900 dark:text-white truncate">{b.name}</span>
                     </span>
                     {b.closedAt && (
-                      <span className="text-xs text-zinc-500 shrink-0 whitespace-nowrap">
+                      <span className="text-xs text-zinc-500 min-w-0 break-words">
                         {interpolate(t('savings.closedOn'), { date: formatDate(b.closedAt, 'MMM d, yyyy', dateLocale) })}
                       </span>
                     )}

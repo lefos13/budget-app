@@ -20,11 +20,25 @@ const MIGRATED_LISTS = [
   'src/components/payments/payment-row.tsx',
   'src/app/(app)/expenses/page.tsx',
   'src/components/recurring/recurring-payments-section.tsx',
+  'src/components/savings/bucket-card.tsx',
+];
+
+/* Screens (not rows) the rebuild introduced; each must stay inside the viewport at 320px. */
+const REBUILD_SCREENS = [
+  'src/app/(app)/page.tsx',
+  'src/app/(app)/expenses/page.tsx',
+  'src/app/(app)/payments/page.tsx',
+  'src/app/(app)/savings/page.tsx',
+  'src/app/(app)/wallet/page.tsx',
 ];
 
 const MIGRATED_DIALOGS = [
   'src/components/savings/deposit-modal.tsx',
   'src/components/modals/add-money-dialog.tsx',
+  'src/components/add/add-form.tsx',
+  'src/components/expenses/expense-detail-sheet.tsx',
+  'src/components/payments/payment-detail-sheet.tsx',
+  'src/components/savings/new-goal-modal.tsx',
   'src/components/modals/add-expense-modal.tsx',
   'src/components/modals/add-invoice-modal.tsx',
   'src/components/modals/category-modal.tsx',
@@ -93,6 +107,40 @@ function run() {
     assert.doesNotMatch(src, /fixed inset-0/, `${file} has no hand-rolled overlay`);
   }
   console.log('✓ Test 4: migrated modals use Dialog');
+
+  for (const file of REBUILD_SCREENS) {
+    const src = read(file);
+    assert.doesNotMatch(src, /text-\[(9|10|11)px\]/, `${file} uses the text-size floor`);
+    assert.doesNotMatch(src, /\bmin-w-max\b|\bw-max\b/, `${file} never forces its intrinsic width`);
+    for (const match of src.matchAll(/\b(?:w|min-w)-\[(\d+)px\]/g)) {
+      assert.ok(Number(match[1]) <= 300, `${file}: fixed ${match[0]} would overflow a 320px phone`);
+    }
+  }
+  console.log('✓ Test 4b: every rebuilt screen uses the text floor and no phone-breaking fixed width');
+
+  /* Amounts are the one thing on a money row that must never clip: no ellipsis, no hidden overflow. */
+  const itemRow = read('src/components/ui/item-row.tsx');
+  const amountLine = itemRow.split('\n').find((line) => line.includes('item-row__amount'));
+  assert.ok(amountLine, 'ItemRow renders an amount cell');
+  assert.match(amountLine!, /tabular-nums/, 'amounts line up in tabular figures');
+  assert.match(amountLine!, /break-words/, 'a very large amount wraps instead of being cut off');
+  assert.doesNotMatch(amountLine!, /truncate|ellipsis|overflow-hidden|line-clamp|whitespace-nowrap/, 'amounts are never clipped');
+  assert.doesNotMatch(
+    read('src/app/globals.css'),
+    /\.item-row__amount\s*\{[^}]*overflow/,
+    'the amount cell has no overflow clipping'
+  );
+  console.log('✓ Test 4c: amounts never truncate (no ellipsis or clipped amount cell)');
+
+  /* Touch targets: 44px below sm on every shared control, 52px for the phone add button. */
+  assert.match(itemRow, /min-h-11 sm:min-h-8/, 'row primary actions are 44px on touch');
+  assert.match(itemRow, /size-11 sm:size-9/, 'row icon buttons are 44px on touch');
+  const dialog = read('src/components/ui/dialog.tsx');
+  assert.match(dialog, /size-11 sm:size-9/, 'the dialog close button is 44px on touch');
+  assert.match(dialog, /min-h-11/, 'dialog footer actions are 44px on touch');
+  assert.match(bar, /size-\[52px\]/, 'the phone + button is 52px');
+  assert.doesNotMatch(css, /html\s*\{[^}]*font-size:\s*\d+px/, 'text size follows the reader\'s setting');
+  console.log('✓ Test 4d: every shared control is a thumb-sized target');
 
   /* A stacked dialog and its parent can unmount in the same commit, parent first. */
   const body = { overflow: 'auto' };

@@ -82,12 +82,12 @@ export function ItemRow({
       >
         {leading && <div className="item-row__lead">{leading}</div>}
         <p
-          className="item-row__title text-sm font-bold leading-snug text-zinc-900 dark:text-white line-clamp-2"
+          className="item-row__title text-sm font-bold leading-snug text-zinc-900 dark:text-white line-clamp-2 break-words"
           title={titleText}
         >
           {title}
         </p>
-        <div className="item-row__amount text-sm font-black leading-snug text-zinc-900 dark:text-white tabular-nums whitespace-nowrap">
+        <div className="item-row__amount text-sm font-black leading-snug text-zinc-900 dark:text-white tabular-nums break-words">
           {amount}
         </div>
         {(badges || meta) && (

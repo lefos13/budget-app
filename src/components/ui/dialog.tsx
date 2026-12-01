@@ -148,7 +148,7 @@ export function Dialog({
   return (
     <div
       className={clsx(
-        'fixed inset-0 flex items-end bg-zinc-950/60 backdrop-blur-xs',
+        'fixed inset-0 w-full flex items-end bg-zinc-950/60 backdrop-blur-xs',
         stacked ? 'z-[60]' : 'z-50',
         isRight ? 'sm:items-stretch sm:justify-end' : 'sm:items-center sm:justify-center sm:p-4'
       )}
@@ -164,7 +164,7 @@ export function Dialog({
         tabIndex={-1}
         onSubmit={onSubmit}
         className={clsx(
-          'dialog-panel relative flex flex-col w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl outline-none',
+          'dialog-panel relative flex flex-col w-full min-w-0 max-w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl outline-none',
           fitVisualViewport ? 'max-h-[calc(100%-0.5rem)] sm:max-h-[90dvh]' : 'max-h-[90dvh]',
           isRight
             ? 'sm:max-w-md sm:max-h-none sm:h-full sm:rounded-none sm:border-y-0 sm:border-r-0'
@@ -178,7 +178,7 @@ export function Dialog({
           <div className="flex items-start gap-3 min-w-0">
             {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0">
-              <h2 id={titleId} className="text-base font-bold text-zinc-900 dark:text-white">
+              <h2 id={titleId} className="text-base font-bold text-zinc-900 dark:text-white break-words">
                 {title}
               </h2>
               {description && (
@@ -202,7 +202,7 @@ export function Dialog({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4">{children}</div>
 
         {footer && (
-          <footer className="shrink-0 flex items-center justify-end gap-2 px-5 sm:px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-zinc-100 dark:border-zinc-800 [&>*]:flex-1 sm:[&>*]:flex-none [&>*]:min-h-11 sm:[&>*]:min-h-0">
+          <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-zinc-100 dark:border-zinc-800 [&>*]:flex-1 [&>*]:min-w-0 [&>*]:whitespace-normal sm:[&>*]:flex-none [&>*]:min-h-11 sm:[&>*]:min-h-0">
             {footer}
           </footer>
         )}

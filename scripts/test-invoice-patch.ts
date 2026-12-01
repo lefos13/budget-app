@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
+import { createCrossWalletFixture } from './lib/cross-wallet-fixture';
 
 async function main() {
   const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000';
@@ -37,14 +38,9 @@ async function main() {
   const ownerUser = wallet.members[0].user;
   console.log(`Found wallet "${wallet.name}" with OWNER "${ownerUser.name}" (${ownerUser.id})`);
 
-  // Find category from another wallet
-  const otherCategory = await prisma.category.findFirst({
-    where: { walletId: { not: wallet.id } },
-  });
-  if (!otherCategory) {
-    console.error('No category from another wallet found for cross-wallet validation test.');
-    process.exit(1);
-  }
+  // The test owns its cross-wallet fixture, so a freshly seeded database is enough.
+  const crossWallet = await createCrossWalletFixture(prisma, 'invoice-patch');
+  const otherCategory = { id: crossWallet.categoryId };
 
   const initialExpenseCount = await prisma.expense.count({
     where: { walletId: wallet.id },
@@ -258,6 +254,7 @@ async function main() {
     console.log('\n✅ All test-invoice-patch assertions passed successfully!');
   } finally {
     console.log('\nCleaning up temporary test records...');
+    await crossWallet.cleanup();
     if (tempInvoice) {
       await prisma.invoiceBill.deleteMany({ where: { id: tempInvoice.id } }).catch((err) =>
         console.error('Error deleting temp invoice:', err)

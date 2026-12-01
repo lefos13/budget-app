@@ -1,0 +1,77 @@
+{
+  "version": "2.0",
+  "exportedAt": "2026-01-15T12:00:00.000Z",
+  "wallet": { "name": "Legacy 2.0 Household", "currency": "EUR", "monthlyBudget": 2100, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Σπίτι", "icon": "Home", "color": "#6366f1", "monthlyLimit": 1000 },
+    { "name": "Δώρα", "icon": "Gift", "color": "#ec4899", "monthlyLimit": 150 }
+  ],
+  "invoices": [
+    {
+      "ref": "bill-rent",
+      "title": "Ενοίκιο",
+      "amount": 900,
+      "type": "BILL",
+      "dueDate": "2026-01-05T00:00:00.000Z",
+      "status": "PAID",
+      "categoryName": "Σπίτι",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY",
+      "paidAt": "2026-01-04T00:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    },
+    {
+      "ref": "bill-power",
+      "title": "ΔΕΗ",
+      "amount": 88.1,
+      "type": "BILL",
+      "dueDate": "2026-02-05T00:00:00.000Z",
+      "status": "PENDING",
+      "categoryName": "Σπίτι",
+      "isRecurring": false,
+      "recurrenceInterval": "NONE"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-linked",
+      "title": "Ενοίκιο",
+      "amount": 900,
+      "date": "2026-01-04T00:00:00.000Z",
+      "categoryName": "Σπίτι",
+      "invoiceRef": "bill-rent"
+    },
+    {
+      "ref": "exp-market",
+      "title": "Μπακάλικο",
+      "amount": 71.3,
+      "date": "2026-01-06T00:00:00.000Z",
+      "categoryName": "Σπίτι",
+      "invoiceRef": null
+    }
+  ],
+  "plannedExpenses": [
+    {
+      "ref": "plan-gift",
+      "title": "Δώρο γενεθλίων",
+      "amount": 120,
+      "expectedDate": "2026-06-14T00:00:00.000Z",
+      "category": "Δώρα",
+      "status": "PENDING",
+      "savingsBucketRef": "goal-gifts"
+    }
+  ],
+  "savingsBuckets": [
+    { "ref": "goal-gifts", "kind": "GOAL", "name": "Δώρα", "color": "#ec4899", "icon": "Gift", "status": "ACTIVE" }
+  ],
+  "savingsTransactions": [
+    {
+      "ref": "tx-gift-deposit",
+      "bucketRef": "goal-gifts",
+      "type": "DEPOSIT",
+      "amount": 30,
+      "date": "2026-01-10T00:00:00.000Z",
+      "note": "Πρώτη κατάθεση"
+    }
+  ]
+}

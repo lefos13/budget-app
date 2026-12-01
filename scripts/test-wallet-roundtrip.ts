@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { prisma } from '../src/lib/prisma';
 import { GET as exportRoute } from '../src/app/api/wallets/[id]/export/route';
 import { POST as importRoute } from '../src/app/api/wallets/[id]/import/route';
@@ -917,7 +919,257 @@ async function run() {
 
     console.log('✓ Test 9 Passed: subscription expenses roundtrip with their links; older files are backfilled once.');
 
-    console.log('\n🎉 ALL 9 ROUNDTRIP & FIDELITY TEST CASES PASSED SUCCESSFULLY!\n');
+    // ------------------------------------------------------------------------
+    // Test 10: Every documented export format imports; 2.4 restores goals, series and expenses
+    // ------------------------------------------------------------------------
+    console.log('--- Test 10: Exported formats 1.0 → 2.4 import, and 2.4 roundtrips exactly ---');
+    const fixtureDir = path.join(__dirname, 'fixtures/wallet-formats');
+    const formats = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4'] as const;
+
+    for (const version of formats) {
+      const payload = JSON.parse(fs.readFileSync(path.join(fixtureDir, `${version}.json`), 'utf8'));
+      assert.equal(payload.version, version, `${version} fixture names its own format`);
+
+      const target = await prisma.wallet.create({
+        data: {
+          name: `Format ${version} ${timestamp}`,
+          members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] },
+        },
+      });
+      createdWalletIds.push(target.id);
+
+      const res = await importSavings(target.id, payload);
+      assert.equal(res.status, 200, `format ${version} imports cleanly`);
+      const json = await res.json();
+      assert.equal(json.success, true);
+      assert.equal(json.imported.categories, payload.categories.length, `${version}: categories`);
+      assert.equal(json.imported.invoices, payload.invoices.length, `${version}: invoices`);
+      assert.equal(json.imported.expenses, payload.expenses.length, `${version}: expenses`);
+      assert.equal(json.imported.plannedExpenses, (payload.plannedExpenses ?? []).length, `${version}: planned`);
+      assert.equal(
+        json.imported.savingsBuckets,
+        (payload.savingsBuckets ?? []).filter((b: { kind: string }) => b.kind !== 'GENERAL').length,
+        `${version}: sub-buckets`
+      );
+      assert.equal(
+        json.imported.savingsTransactions,
+        (payload.savingsTransactions ?? []).length,
+        `${version}: ledger rows`
+      );
+
+      const goal = await prisma.savingsBucket.findFirst({ where: { walletId: target.id, kind: 'GOAL' } });
+      const bonus = await prisma.monthBonus.findMany({ where: { walletId: target.id } });
+      const planned = await prisma.plannedExpense.findMany({ where: { walletId: target.id } });
+      const invoices = await prisma.invoiceBill.findMany({ where: { walletId: target.id } });
+
+      if (version === '1.0') {
+        assert.equal(goal, null, '1.0 has no savings buckets');
+        assert.equal(bonus.length, 0, '1.0 has no month bonus');
+      }
+      if (version === '2.0' || version === '2.1' || version === '2.4') {
+        assert.ok(goal, `${version}: the goal survives`);
+        assert.equal(goal!.status, 'ACTIVE', `${version}: a goal with a pending payment stays active`);
+        assert.ok(planned.some((p) => p.savingsBucketId === goal!.id), `${version}: the payment stays linked`);
+        const balance = await prisma.savingsTransaction.aggregate({
+          where: { bucketId: goal!.id },
+          _sum: { amount: true },
+        });
+        assert.ok((balance._sum.amount ?? 0) > 0, `${version}: the ledger deposits survive`);
+      }
+      if (version === '2.0') {
+        assert.equal(goal!.targetAmount, null, '2.0 files carry no goal target');
+      }
+      if (version === '2.1') {
+        assert.equal(planned[0].trackFromMonth, '2026-05', '2.1 carries the payment tracking month');
+      }
+      if (version === '2.2') {
+        assert.equal(bonus.length, 1, '2.2 carries the month bonus');
+        assert.equal(bonus[0].amount, 250);
+        assert.equal(bonus[0].label, 'Δώρο Πάσχα');
+      }
+      if (version === '2.3') {
+        const series = new Map<string, number>();
+        for (const invoice of invoices) series.set(invoice.seriesId, (series.get(invoice.seriesId) ?? 0) + 1);
+        assert.deepEqual([...series.values()], [2], '2.3 seriesRef keeps both occurrences in one series');
+        const paidOccurrence = invoices.find((invoice) => invoice.status === 'PAID');
+        assert.ok(paidOccurrence);
+        assert.equal(
+          await prisma.expense.count({ where: { walletId: target.id, invoiceId: paidOccurrence!.id } }),
+          1,
+          '2.3 keeps the settled occurrence linked to its expense'
+        );
+      }
+      if (version === '2.4') {
+        assert.equal(goal!.targetAmount, 1200, '2.4 carries the goal target amount');
+        assert.equal(goal!.targetMonth, '2027-03', '2.4 carries the goal target month');
+        assert.equal(bonus.length, 1, '2.4 carries the month bonus');
+        const series = new Set(invoices.map((invoice) => invoice.seriesId));
+        assert.equal(series.size, 1, '2.4 seriesRef keeps both rent occurrences in one series');
+        assert.equal(invoices.length, 2);
+      }
+    }
+
+    /* A fresh 2.4 export of a rebuilt wallet restores goals, repeating payments and expenses exactly. */
+    const exactSource = await prisma.wallet.create({
+      data: {
+        name: `Exact Source ${timestamp}`,
+        monthlyBudget: 1500,
+        members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] },
+        categories: { create: [{ name: 'Σπίτι', icon: 'Home', color: '#6366f1' }] },
+      },
+      include: { categories: true },
+    });
+    createdWalletIds.push(exactSource.id);
+    const exactCategory = exactSource.categories[0];
+    const exactGoal = await prisma.savingsBucket.create({
+      data: {
+        walletId: exactSource.id,
+        kind: 'GOAL',
+        name: 'Νέος υπολογιστής',
+        targetAmount: 1500,
+        targetMonth: '2027-06',
+      },
+    });
+    await prisma.plannedExpense.create({
+      data: {
+        walletId: exactSource.id,
+        userId: ownerUser.id,
+        categoryId: exactCategory.id,
+        title: 'Νέος υπολογιστής',
+        amount: 1500,
+        expectedDate: new Date('2027-06-15T00:00:00Z'),
+        savingsBucketId: exactGoal.id,
+      },
+    });
+    await prisma.savingsTransaction.create({
+      data: {
+        walletId: exactSource.id,
+        bucketId: exactGoal.id,
+        userId: ownerUser.id,
+        type: 'DEPOSIT',
+        amount: 300,
+        date: new Date('2026-11-01T00:00:00Z'),
+      },
+    });
+    const exactSeriesId = 'exact-rent-series';
+    const exactPaid = await prisma.invoiceBill.create({
+      data: {
+        walletId: exactSource.id,
+        userId: ownerUser.id,
+        categoryId: exactCategory.id,
+        title: 'Ενοίκιο',
+        amount: 950,
+        type: 'BILL',
+        dueDate: new Date('2026-11-05T00:00:00Z'),
+        status: 'PAID',
+        isRecurring: true,
+        recurrenceInterval: 'MONTHLY',
+        seriesId: exactSeriesId,
+        paidAt: new Date('2026-11-04T00:00:00Z'),
+        paidByUserId: ownerUser.id,
+      },
+    });
+    await prisma.invoiceBill.create({
+      data: {
+        walletId: exactSource.id,
+        userId: ownerUser.id,
+        categoryId: exactCategory.id,
+        title: 'Ενοίκιο',
+        amount: 950,
+        type: 'BILL',
+        dueDate: new Date('2026-12-05T00:00:00Z'),
+        status: 'PENDING',
+        isRecurring: true,
+        recurrenceInterval: 'MONTHLY',
+        seriesId: exactSeriesId,
+      },
+    });
+    await prisma.expense.create({
+      data: {
+        walletId: exactSource.id,
+        userId: ownerUser.id,
+        categoryId: exactCategory.id,
+        invoiceId: exactPaid.id,
+        title: 'Ενοίκιο',
+        amount: 950,
+        date: new Date('2026-11-04T00:00:00Z'),
+      },
+    });
+    await prisma.expense.create({
+      data: {
+        walletId: exactSource.id,
+        userId: ownerUser.id,
+        categoryId: exactCategory.id,
+        title: 'Μπακάλικο',
+        amount: 63.45,
+        date: new Date('2026-11-06T00:00:00Z'),
+      },
+    });
+
+    const exactExportRes = await exportRoute(
+      new NextRequest(`http://localhost:3000/api/wallets/${exactSource.id}/export`, {
+        headers: { 'x-user-id': ownerUser.id, 'x-auth-mode': 'mock' },
+      }),
+      { params: Promise.resolve({ id: exactSource.id }) }
+    );
+    const exactExport = await exactExportRes.json();
+    assert.equal(exactExport.version, '2.4');
+
+    const exactTarget = await prisma.wallet.create({
+      data: {
+        name: `Exact Target ${timestamp}`,
+        monthlyBudget: 1500,
+        members: { create: [{ userId: ownerUser.id, role: 'OWNER' }] },
+      },
+    });
+    createdWalletIds.push(exactTarget.id);
+    assert.equal((await importSavings(exactTarget.id, exactExport)).status, 200);
+
+    const exactTargetExportRes = await exportRoute(
+      new NextRequest(`http://localhost:3000/api/wallets/${exactTarget.id}/export`, {
+        headers: { 'x-user-id': ownerUser.id, 'x-auth-mode': 'mock' },
+      }),
+      { params: Promise.resolve({ id: exactTarget.id }) }
+    );
+    const exactTargetExport = await exactTargetExportRes.json();
+
+    const day = (value: string) => value.slice(0, 10);
+    const expensesOf = (file: { expenses: { title: string; amount: number; date: string; invoiceRef: string | null }[] }) =>
+      file.expenses
+        .map((expense) => [expense.title, expense.amount, day(expense.date), expense.invoiceRef ? 'linked' : 'direct'])
+        .sort();
+    assert.deepEqual(expensesOf(exactTargetExport), expensesOf(exactExport), 'expenses restore exactly');
+
+    const seriesOf = (file: { invoices: { title: string; amount: number; seriesRef: string; status: string }[] }) => {
+      const groups = new Map<string, { title: string; amount: number; statuses: string[] }>();
+      for (const invoice of file.invoices) {
+        const group = groups.get(invoice.seriesRef) ?? { title: invoice.title, amount: invoice.amount, statuses: [] };
+        group.statuses.push(invoice.status);
+        groups.set(invoice.seriesRef, group);
+      }
+      return [...groups.values()]
+        .map((group) => [group.title, group.amount, group.statuses.sort().join(',')])
+        .sort();
+    };
+    assert.deepEqual(seriesOf(exactTargetExport), seriesOf(exactExport), 'repeating payments restore as one series each');
+
+    const goalsOf = (file: { savingsBuckets: { kind: string; name: string; targetAmount: number | null; targetMonth: string | null }[] }) =>
+      file.savingsBuckets
+        .filter((bucket) => bucket.kind === 'GOAL')
+        .map((bucket) => [bucket.name, bucket.targetAmount, bucket.targetMonth])
+        .sort();
+    assert.deepEqual(goalsOf(exactTargetExport), goalsOf(exactExport), 'goals restore with their target and month');
+
+    const goalBalance = async (walletId: string) => {
+      const bucket = await prisma.savingsBucket.findFirstOrThrow({ where: { walletId, kind: 'GOAL' } });
+      const sum = await prisma.savingsTransaction.aggregate({ where: { bucketId: bucket.id }, _sum: { amount: true } });
+      return sum._sum.amount;
+    };
+    assert.equal(await goalBalance(exactTarget.id), await goalBalance(exactSource.id), 'goal balance restores exactly');
+
+    console.log('✓ Test 10 Passed: formats 1.0 → 2.4 import, and a fresh 2.4 export restores goals, series and expenses exactly.');
+
+    console.log('\n🎉 ALL 10 ROUNDTRIP & FIDELITY TEST CASES PASSED SUCCESSFULLY!\n');
   } finally {
     // ------------------------------------------------------------------------
     // Cleanup all throwaway test entities

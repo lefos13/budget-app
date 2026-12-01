@@ -1,0 +1,58 @@
+{
+  "version": "2.1",
+  "exportedAt": "2026-03-01T12:00:00.000Z",
+  "wallet": { "name": "Legacy 2.1 Household", "currency": "EUR", "monthlyBudget": 2200, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Σπίτι", "icon": "Home", "color": "#6366f1", "monthlyLimit": 1000 },
+    { "name": "Διακοπές", "icon": "Plane", "color": "#0ea5e9", "monthlyLimit": 300 }
+  ],
+  "invoices": [
+    {
+      "ref": "bill-rent",
+      "title": "Ενοίκιο",
+      "amount": 900,
+      "type": "BILL",
+      "dueDate": "2026-03-05T00:00:00.000Z",
+      "status": "PAID",
+      "categoryName": "Σπίτι",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY",
+      "paidAt": "2026-03-04T00:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-linked",
+      "title": "Ενοίκιο",
+      "amount": 900,
+      "date": "2026-03-04T00:00:00.000Z",
+      "categoryName": "Σπίτι",
+      "invoiceRef": "bill-rent"
+    }
+  ],
+  "plannedExpenses": [
+    {
+      "ref": "plan-holiday",
+      "title": "Καλοκαιρινές διακοπές",
+      "amount": 800,
+      "expectedDate": "2026-07-20T00:00:00.000Z",
+      "category": "Διακοπές",
+      "status": "PENDING",
+      "savingsBucketRef": "goal-holiday",
+      "trackFromMonth": "2026-05"
+    }
+  ],
+  "savingsBuckets": [
+    { "ref": "goal-holiday", "kind": "GOAL", "name": "Διακοπές", "color": "#0ea5e9", "icon": "Plane", "status": "ACTIVE" }
+  ],
+  "savingsTransactions": [
+    {
+      "ref": "tx-holiday-deposit",
+      "bucketRef": "goal-holiday",
+      "type": "DEPOSIT",
+      "amount": 75,
+      "date": "2026-03-01T00:00:00.000Z"
+    }
+  ]
+}

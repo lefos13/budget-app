@@ -1,0 +1,95 @@
+{
+  "version": "2.4",
+  "exportedAt": "2026-11-01T12:00:00.000Z",
+  "wallet": { "name": "Legacy 2.4 Household", "currency": "EUR", "monthlyBudget": 2800, "color": "#6366f1", "icon": "Home" },
+  "categories": [
+    { "name": "Σπίτι", "icon": "Home", "color": "#6366f1", "monthlyLimit": 1200 },
+    { "name": "Αποταμίευση", "icon": "PiggyBank", "color": "#10b981", "monthlyLimit": 500 }
+  ],
+  "invoices": [
+    {
+      "ref": "bill-rent",
+      "seriesRef": "rent-series",
+      "title": "Ενοίκιο",
+      "amount": 950,
+      "type": "BILL",
+      "dueDate": "2026-11-05T00:00:00.000Z",
+      "status": "PAID",
+      "categoryName": "Σπίτι",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY",
+      "paidAt": "2026-11-04T00:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    },
+    {
+      "ref": "bill-rent-next",
+      "seriesRef": "rent-series",
+      "title": "Ενοίκιο",
+      "amount": 950,
+      "type": "BILL",
+      "dueDate": "2026-12-05T00:00:00.000Z",
+      "status": "PENDING",
+      "categoryName": "Σπίτι",
+      "isRecurring": true,
+      "recurrenceInterval": "MONTHLY"
+    }
+  ],
+  "expenses": [
+    {
+      "ref": "exp-rent",
+      "title": "Ενοίκιο",
+      "amount": 950,
+      "date": "2026-11-04T00:00:00.000Z",
+      "categoryName": "Σπίτι",
+      "invoiceRef": "bill-rent"
+    },
+    {
+      "ref": "exp-market",
+      "title": "Μπακάλικο",
+      "amount": 82.35,
+      "date": "2026-11-06T00:00:00.000Z",
+      "categoryName": "Σπίτι"
+    }
+  ],
+  "plannedExpenses": [
+    {
+      "ref": "plan-laptop",
+      "title": "Καινούργιος φορητός",
+      "amount": 1200,
+      "expectedDate": "2027-03-15T00:00:00.000Z",
+      "category": "Αποταμίευση",
+      "status": "PENDING",
+      "savingsBucketRef": "goal-laptop"
+    }
+  ],
+  "savingsBuckets": [
+    {
+      "ref": "goal-laptop",
+      "kind": "GOAL",
+      "name": "Φορητός υπολογιστής",
+      "color": "#10b981",
+      "icon": "PiggyBank",
+      "status": "ACTIVE",
+      "targetAmount": 1200,
+      "targetMonth": "2027-03"
+    }
+  ],
+  "savingsTransactions": [
+    {
+      "ref": "tx-laptop-deposit",
+      "bucketRef": "goal-laptop",
+      "type": "DEPOSIT",
+      "amount": 240,
+      "date": "2026-11-01T00:00:00.000Z"
+    }
+  ],
+  "monthBonuses": [
+    {
+      "monthKey": "2026-11",
+      "amount": 100,
+      "label": "Επιστροφή φόρου",
+      "createdAt": "2026-11-02T09:00:00.000Z",
+      "userEmail": "legacy@example.com"
+    }
+  ]
+}

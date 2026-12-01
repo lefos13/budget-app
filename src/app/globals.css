@@ -82,7 +82,7 @@ body {
     'footer footer';
 }
 .item-row__lead { grid-area: lead; }
-.item-row__title { grid-area: title; }
+.item-row__title { grid-area: title; min-width: 0; }
 .item-row__amount { grid-area: amount; justify-self: end; text-align: right; }
 .item-row__details { grid-area: details; }
 .item-row__footer { grid-area: footer; margin-top: 0.5rem; }
