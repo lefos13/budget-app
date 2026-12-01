@@ -5,8 +5,8 @@ import { clsx } from 'clsx';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
-import { extractRfCode, formatRfCode, normalizeRfCode, RF_CODE_LENGTH, rfCodeInputState } from '@/lib/rf-code';
-import { RfCodeCopyButton, RfQrButton } from './rf-code-actions';
+import { extractRfCode, normalizeRfCode, RF_CODE_LENGTH, rfCodeInputState } from '@/lib/rf-code';
+import { FormattedRfCode, RfCodeCopyButton, RfQrButton } from './rf-code-actions';
 
 const FIELD =
   'w-full min-h-11 px-3 py-2 rounded-xl border bg-zinc-50 dark:bg-zinc-950/50 text-base sm:text-sm font-mono tracking-wide text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2';
@@ -111,9 +111,11 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
 
       {state.status === 'valid' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2">
-          <span data-test="rf-code-formatted" className="font-mono text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 break-all select-all">
-            {formatRfCode(state.value)}
-          </span>
+          <FormattedRfCode
+            rfCode={state.value}
+            data-test="rf-code-formatted"
+            className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed"
+          />
           <div className="flex items-center gap-1.5">
             <RfCodeCopyButton rfCode={state.value} />
             <RfQrButton rfCode={state.value} title={t('rfCode.qrTitle')} />

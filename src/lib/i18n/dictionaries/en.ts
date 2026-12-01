@@ -667,6 +667,9 @@ export const en = {
     passwordRequired: 'Enter your password to continue.',
     wrongPassword: 'That password is not correct.',
     blockedTitle: 'You are the only owner of a shared budget',
+    blockedTitlePlural: 'You are the only owner of shared budgets',
+    blockedBodySingle:
+      'Transfer ownership of this shared budget (or delete it) before deleting your account, so the other members are not locked out:',
     blockedBody:
       'Transfer ownership of these shared budgets (or delete them) before deleting your account, so the other members are not locked out:',
     soloNotice: 'Budgets only you belong to will be deleted. Anything in a shared budget stays for the other members.',

@@ -26,31 +26,37 @@ interface PaymentDetailSheetProps {
 export function PaymentDetailSheet({ payment, currency, canSettle, settling, onSettle, onClose }: PaymentDetailSheetProps) {
   const { t, dateLocale } = useTranslation();
 
-  const rows: Array<[string, React.ReactNode]> = [
-    [t('payments.detailType'), t(paymentTypeKey(payment))],
-    [t('payments.detailDue'), formatCalendarDate(payment.dueDate, 'EEEE d MMMM yyyy', dateLocale)],
+  const rows: Array<{ label: string; value: React.ReactNode; stacked?: boolean }> = [
+    { label: t('payments.detailType'), value: t(paymentTypeKey(payment)) },
+    { label: t('payments.detailDue'), value: formatCalendarDate(payment.dueDate, 'EEEE d MMMM yyyy', dateLocale) },
   ];
   if (payment.repeatInterval) {
-    rows.push([t('payments.detailRepeats'), t(`bills.intervals.${payment.repeatInterval.toLowerCase()}`)]);
+    rows.push({ label: t('payments.detailRepeats'), value: t(`bills.intervals.${payment.repeatInterval.toLowerCase()}`) });
   }
   if (payment.category) {
-    rows.push([
-      t('payments.detailCategory'),
-      <span key="c" className="inline-flex items-center gap-1.5">
-        <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: payment.category.color }} aria-hidden="true" />
-        {payment.category.name}
-      </span>,
-    ]);
+    rows.push({
+      label: t('payments.detailCategory'),
+      value: (
+        <span key="c" className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: payment.category.color }} aria-hidden="true" />
+          {payment.category.name}
+        </span>
+      ),
+    });
   }
-  if (payment.goal) rows.push([t('payments.detailGoal'), payment.goal.name]);
+  if (payment.goal) rows.push({ label: t('payments.detailGoal'), value: payment.goal.name });
   if (payment.rfCode) {
-    rows.push([
-      t('rfCode.label'),
-      <RfCodeActions key="rf" rfCode={payment.rfCode} title={payment.title} />,
-    ]);
+    rows.push({
+      label: t('rfCode.label'),
+      value: <RfCodeActions key="rf" rfCode={payment.rfCode} title={payment.title} align="start" />,
+      stacked: true,
+    });
   }
   if (payment.reference) {
-    rows.push([t('payments.detailReference'), <span key="r" className="font-mono break-all select-all">{payment.reference}</span>]);
+    rows.push({
+      label: t('payments.detailReference'),
+      value: <span key="r" className="font-mono break-all select-all">{payment.reference}</span>,
+    });
   }
 
   return (
@@ -67,7 +73,7 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
             onClick={onSettle}
             disabled={settling}
             data-test="payment-detail-settle"
-            className="min-h-12 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-12 py-2.5 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             {settling ? t('common.processing') : t('common.markPaid')}
@@ -86,12 +92,19 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
         </p>
       )}
       <dl className="mt-4 divide-y divide-zinc-100 dark:divide-zinc-800 text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
-            <dt className="text-zinc-500 dark:text-zinc-400 shrink-0">{label}</dt>
-            <dd className="font-semibold text-zinc-900 dark:text-zinc-100 text-right min-w-0">{value}</dd>
-          </div>
-        ))}
+        {rows.map(({ label, value, stacked }) =>
+          stacked ? (
+            <div key={label} className="flex flex-col gap-1.5 py-2.5">
+              <dt className="text-zinc-500 dark:text-zinc-400">{label}</dt>
+              <dd className="font-semibold text-zinc-900 dark:text-zinc-100 min-w-0">{value}</dd>
+            </div>
+          ) : (
+            <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="text-zinc-500 dark:text-zinc-400 shrink-0">{label}</dt>
+              <dd className="font-semibold text-zinc-900 dark:text-zinc-100 text-right min-w-0">{value}</dd>
+            </div>
+          )
+        )}
       </dl>
       {payment.goal && canSettle && (
         <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">{t('payments.savingsHint')}</p>

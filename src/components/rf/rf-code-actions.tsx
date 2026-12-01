@@ -12,6 +12,33 @@ import { formatRfCode } from '@/lib/rf-code';
 
 const COPIED_RESET_MS = 1800;
 
+/*
+ * The formatted RF code in its canonical 4-character groups. Each group is `whitespace-nowrap`,
+ * so a narrow container can only break *between* groups, never inside one (and never strands a
+ * lone trailing digit). The literal spaces keep `textContent` identical to `formatRfCode()`.
+ */
+export function FormattedRfCode({
+  rfCode,
+  className,
+  'data-test': dataTest,
+}: {
+  rfCode: string;
+  className?: string;
+  'data-test'?: string;
+}) {
+  const groups = formatRfCode(rfCode).split(' ');
+  return (
+    <span data-test={dataTest} className={clsx('select-all font-mono', className)}>
+      {groups.map((group, index) => (
+        <React.Fragment key={`${group}-${index}`}>
+          {index > 0 && ' '}
+          <span className="whitespace-nowrap">{group}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+
 /** 1-tap copy of the normalized RF code (what a banking app accepts), with honest feedback. */
 export function RfCodeCopyButton({
   rfCode,
@@ -56,7 +83,7 @@ export function RfCodeCopyButton({
         copied
           ? 'border-emerald-300 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
           : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800',
-        compact ? 'size-11 sm:size-9' : 'min-h-11 px-3 text-xs',
+        compact ? 'size-11 sm:size-8' : 'min-h-11 py-2.5 px-3 text-xs',
         className
       )}
     >
@@ -105,9 +132,11 @@ export function RfQrSheet({
             className="max-w-full h-auto"
           />
         </div>
-        <p data-test="rf-code-qr-code" className="font-mono text-sm text-center break-all select-all text-zinc-900 dark:text-white">
-          {formatRfCode(rfCode)}
-        </p>
+        <FormattedRfCode
+          rfCode={rfCode}
+          data-test="rf-code-qr-code"
+          className="text-sm text-center text-zinc-900 dark:text-white leading-relaxed"
+        />
         <p className="text-xs text-center text-zinc-500 dark:text-zinc-400 leading-relaxed">{t('rfCode.qrHint')}</p>
       </div>
     </Dialog>
@@ -139,7 +168,7 @@ export function RfQrButton({
         title={t('rfCode.showQrAria')}
         className={clsx(
           'shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 font-bold transition-colors cursor-pointer',
-          compact ? 'size-11 sm:size-9' : 'min-h-11 px-3 text-xs',
+          compact ? 'size-11 sm:size-8' : 'min-h-11 py-2.5 px-3 text-xs',
           className
         )}
       >
@@ -155,15 +184,25 @@ export function RfQrButton({
 export function RfCodeActions({
   rfCode,
   title,
+  align = 'end',
   className,
 }: {
   rfCode: string;
   title: string;
+  /** `start` puts the code and its buttons on the left, for a full-width stacked row. */
+  align?: 'start' | 'end';
   className?: string;
 }) {
   return (
-    <div className={clsx('flex flex-col items-end gap-1.5 min-w-0', className)} data-test="rf-code-actions">
-      <span className="font-mono text-sm break-all select-all text-zinc-900 dark:text-zinc-100">{formatRfCode(rfCode)}</span>
+    <div
+      className={clsx(
+        'flex flex-col gap-1.5 min-w-0',
+        align === 'start' ? 'items-start text-left' : 'items-end text-right',
+        className
+      )}
+      data-test="rf-code-actions"
+    >
+      <FormattedRfCode rfCode={rfCode} className="text-sm leading-relaxed text-zinc-900 dark:text-zinc-100" />
       <div className="flex items-center gap-1.5">
         <RfCodeCopyButton rfCode={rfCode} />
         <RfQrButton rfCode={rfCode} title={title} />
