@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { getTranslator } from '../src/lib/i18n/translator';
+import { roleLabel } from '../src/lib/roles';
 import { translateApiError, API_ERROR_MAP } from '../src/lib/i18n/api-errors';
 
 function runTests() {
@@ -114,6 +115,34 @@ function runTests() {
     );
   }
   console.log(`  ✓ All ${foundLiterals.size} auth route error literals verified in API_ERROR_MAP`);
+
+  console.log('Test: role names are Ιδιοκτήτης / Μέλος / Θεατής everywhere');
+  const walk = (dir: string, out: string[] = []): string[] => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) walk(f, out);
+      else if (f.endsWith('.ts')) out.push(f);
+    }
+    return out;
+  };
+  assert.equal(roleLabel(tEl, 'OWNER'), 'Ιδιοκτήτης');
+  assert.equal(roleLabel(tEl, 'MEMBER'), 'Μέλος');
+  assert.equal(roleLabel(tEl, 'VIEWER'), 'Θεατής');
+  assert.equal(roleLabel(tEn, 'VIEWER'), 'Viewer');
+  assert.equal(roleLabel(tEl, 'SOMETHING'), 'SOMETHING');
+  const elText = fs.readFileSync(path.join(process.cwd(), 'src/lib/i18n/dictionaries/el.ts'), 'utf8');
+  assert.ok(!/παρατηρητ|Παρατηρητ|ΠΑΡΑΤΗΡΗΤ|κάτοχο/.test(elText), 'el uses a wrong role name (παρατηρητής/κάτοχος)');
+  const roleMessages = new Set<string>();
+  for (const file of walk(path.join(process.cwd(), 'src/app/api'))) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const m of content.matchAll(/error:\s*['"]([^'"]*(?:Viewers|wallet owner)[^'"]*)['"]/g)) roleMessages.add(m[1]);
+  }
+  assert.ok(roleMessages.size > 0);
+  for (const msg of roleMessages) {
+    assert.ok(msg in API_ERROR_MAP, `role error "${msg}" is not mapped in API_ERROR_MAP`);
+    assert.ok(!/παρατηρ|κάτοχο/i.test(tEl(API_ERROR_MAP[msg])), `el text of "${msg}" uses a wrong role name`);
+  }
+  console.log(`  ✓ ${roleMessages.size} role error messages mapped with correct role names`);
 
   console.log('\n🎉 All API error tests passed successfully!\n');
 }
