@@ -106,36 +106,27 @@ export function BiometricUnlockCard() {
       aria-labelledby="profile-biometric-title"
       className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0 flex-1 basis-64">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-            <Fingerprint className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <h2
-              id="profile-biometric-title"
-              className="text-base font-bold text-zinc-900 dark:text-white flex flex-wrap items-center gap-2"
-            >
-              <span>{t('biometric.title')}</span>
-              <span
-                className={clsx(
-                  'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-chip font-semibold border',
-                  enabled
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
-                    : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200/80 dark:border-zinc-700/80'
-                )}
-              >
-                {enabled ? (
-                  <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                ) : null}
-                <span>{enabled ? t('biometric.enabledBadge') : t('biometric.disabledBadge')}</span>
-              </span>
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-md">
-              {t('biometric.subtitle')}
-            </p>
-          </div>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+        <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+          <Fingerprint className="w-5 h-5" aria-hidden="true" />
         </div>
+        <h2
+          id="profile-biometric-title"
+          className="min-w-0 text-base font-bold text-zinc-900 dark:text-white flex flex-wrap items-center gap-2"
+        >
+          <span>{t('biometric.title')}</span>
+          <span
+            className={clsx(
+              'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-chip font-semibold border whitespace-nowrap',
+              enabled
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
+                : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200/80 dark:border-zinc-700/80'
+            )}
+          >
+            {enabled ? <ShieldCheck className="w-3 h-3" aria-hidden="true" /> : null}
+            <span>{enabled ? t('biometric.enabledBadge') : t('biometric.disabledBadge')}</span>
+          </span>
+        </h2>
 
         <button
           type="button"
@@ -167,11 +158,16 @@ export function BiometricUnlockCard() {
         </button>
       </div>
 
+
+      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed text-pretty">
+        {t('biometric.subtitle')}
+      </p>
+
       {error && (
         <p
           role="alert"
           data-test="biometric-setting-error"
-          className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/50 text-xs font-medium text-rose-700 dark:text-rose-300"
+          className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/50 text-xs font-medium text-rose-700 dark:text-rose-300 text-pretty"
         >
           {error}
         </p>

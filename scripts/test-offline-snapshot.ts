@@ -237,9 +237,16 @@ function run() {
   console.log('✓ Test 7: shouldBootOfflineSnapshot requires a failure and a cached session');
 
   /* "Updated at" is a compact localized date-time, or nothing for garbage. */
-  const formatted = formatSnapshotTimestamp('2026-12-02T09:15:00.000Z', 'en');
-  assert.ok(formatted.length > 0, 'a valid ISO timestamp formats');
-  assert.ok(/\d/.test(formatted), 'the formatted value contains a number');
+  const iso = new Date(2026, 11, 2, 1, 26).toISOString();
+  const sameDay = new Date(2026, 11, 2, 18, 0);
+  const otherDay = new Date(2026, 11, 9, 18, 0);
+  assert.equal(formatSnapshotTimestamp(iso, 'en', sameDay), 'today, 01:26');
+  assert.equal(formatSnapshotTimestamp(iso, 'el', sameDay), 'σήμερα, 01:26');
+  const enOther = formatSnapshotTimestamp(iso, 'en', otherDay);
+  const elOther = formatSnapshotTimestamp(iso, 'el', otherDay);
+  assert.ok(/^2 Dec/.test(enOther) && enOther.endsWith('01:26'), enOther);
+  assert.ok(/^2 Δεκ/.test(elOther) && elOther.endsWith('01:26'), elOther);
+  assert.ok(!enOther.includes('/') && !elOther.includes('/'), 'never numeric d/m/yy');
   assert.equal(formatSnapshotTimestamp('not-a-date', 'en'), '');
   assert.equal(formatSnapshotTimestamp('', 'el'), '');
   console.log('✓ Test 8: snapshot timestamps format compactly and fail cleanly');

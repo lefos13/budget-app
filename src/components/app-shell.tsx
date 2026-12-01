@@ -76,10 +76,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-col md:flex-row min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <Sidebar />
       <div className="flex-1 min-w-0 flex flex-col">
-        <MonthContextBar />
-        {/* Below the sticky month bar, above the page: sticky headers never collide with it. */}
-        <SoftUpdateBanner />
-        <OfflineBanner />
+        {/* One sticky stack: month bar, update nudge and offline banner pin together and never overlap. */}
+        <div className="sticky z-30 top-[calc(var(--app-header-h)+env(safe-area-inset-top,0px))] md:top-0">
+          <MonthContextBar />
+          <SoftUpdateBanner />
+          <OfflineBanner />
+        </div>
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-[calc(var(--app-bottom-bar-h)+2rem+env(safe-area-inset-bottom,0px))] md:pb-12">
           {children}
         </main>

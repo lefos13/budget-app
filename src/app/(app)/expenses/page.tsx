@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import React, { useState, useMemo, useEffect } from 'react';
 import { CreditCard, Plus, Search, Tag, ArrowUpDown, Users, RotateCcw, Layers, SlidersHorizontal, X, PiggyBank, UserX } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -177,9 +178,9 @@ export default function ExpensesPage() {
         <button
           type="button"
           onClick={() => openAddForm()}
-          disabled={isOffline}
+          aria-disabled={isOffline || undefined}
           title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-          className="min-w-0 max-w-full min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center break-words shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+          className={`min-w-0 max-w-full min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center break-words shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${DISABLED_MUTED} disabled:hover:scale-100`}
         >
           <Plus className="w-4 h-4" />
           <span>{t('expenses.addNew')}</span>

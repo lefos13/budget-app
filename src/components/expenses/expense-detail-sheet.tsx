@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import React, { useState } from 'react';
 import { Pencil, Trash2, Receipt, Undo2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
@@ -24,6 +25,11 @@ interface ExpenseDetailSheetProps {
 export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps) {
   const { walletData, openEditExpense, refreshWallet, showToast, currentUser, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
+  const blockOffline = () => {
+    if (!isOffline) return false;
+    showToast(t('offline.readOnlyActionNotice'));
+    return true;
+  };
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -131,11 +137,11 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
           <div className="w-full flex flex-col gap-2">
             <button
               type="button"
-              disabled={undoing || isOffline}
+              disabled={undoing} aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-              onClick={handleUndoSettlement}
+              onClick={() => { if (!blockOffline()) void handleUndoSettlement(); }}
               data-test="expense-detail-undo"
-              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
             >
               <Undo2 className="w-4 h-4" aria-hidden="true" />
               {undoing ? t('common.processing') : t('expenses.detail.undoSettlement')}
@@ -143,13 +149,14 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
             <button
               type="button"
               onClick={() => {
+                if (blockOffline()) return;
                 onClose();
                 openEditExpense(expense);
               }}
-              disabled={isOffline}
+              aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-edit"
-              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
             >
               <Pencil className="w-4 h-4" aria-hidden="true" />
               {t('expenseEdit.edit')}
@@ -169,11 +176,11 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
               </button>
               <button
                 type="button"
-                disabled={deleting || isOffline}
+                disabled={deleting} aria-disabled={isOffline || undefined}
                 title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-                onClick={handleDelete}
+                onClick={() => { if (!blockOffline()) void handleDelete(); }}
                 data-test="expense-detail-confirm-delete"
-                className="flex-1 min-h-12 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`flex-1 min-h-12 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer ${DISABLED_MUTED}`}
               >
                 {deleting ? t('common.processing') : t('common.delete')}
               </button>
@@ -183,11 +190,11 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
           <>
             <button
               type="button"
-              onClick={() => setConfirming(true)}
-              disabled={isOffline}
+              onClick={() => { if (!blockOffline()) setConfirming(true); }}
+              aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-delete"
-              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />
               {t('common.delete')}
@@ -195,13 +202,14 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
             <button
               type="button"
               onClick={() => {
+                if (blockOffline()) return;
                 onClose();
                 openEditExpense(expense);
               }}
-              disabled={isOffline}
+              aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-edit"
-              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
             >
               <Pencil className="w-4 h-4" aria-hidden="true" />
               {t('expenseEdit.edit')}

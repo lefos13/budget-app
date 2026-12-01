@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowUpCircle } from 'lucide-react';
+import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { useIsNativeShell } from '@/lib/native-bridge';
 import { useAppUpdate } from '@/components/native/app-update-gate';
@@ -25,8 +26,9 @@ export function SoftUpdateBanner() {
   } = useAppUpdate();
   const { t, language } = useTranslation();
   const isNative = useIsNativeShell();
+  const { isOffline } = useApp();
 
-  if (!isNative || evaluation.status !== 'SOFT') return null;
+  if (isOffline || !isNative || evaluation.status !== 'SOFT') return null;
   if (isSoftDismissed && !isFlexibleReady) return null;
 
   const serverMessage = language === 'el' ? evaluation.messageEl : evaluation.messageEn;
@@ -66,7 +68,7 @@ export function SoftUpdateBanner() {
               void (isFlexibleReady ? restartForFlexibleUpdate() : startFlexibleUpdate())
             }
             disabled={isStartingUpdate}
-            className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 dark:focus-visible:ring-offset-indigo-950"
+            className="flex-1 sm:flex-none min-h-11 inline-flex cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 dark:focus-visible:ring-offset-indigo-950"
           >
             {isStartingUpdate
               ? t('appUpdate.updating')
@@ -78,7 +80,7 @@ export function SoftUpdateBanner() {
             type="button"
             data-test="soft-update-dismiss"
             onClick={dismissSoftUpdate}
-            className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center rounded-lg border border-indigo-300/80 bg-white/60 px-4 py-2.5 text-sm font-semibold text-indigo-800 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-100 dark:hover:bg-indigo-900/70 dark:focus-visible:ring-offset-indigo-950"
+            className="flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center rounded-lg cursor-pointer border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-900 transition hover:bg-indigo-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-100 dark:hover:bg-indigo-900/80 dark:focus-visible:ring-offset-indigo-950"
           >
             {t('appUpdate.softDismiss')}
           </button>

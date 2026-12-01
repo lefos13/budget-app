@@ -119,7 +119,7 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
         canSettle ? (
           <RowPrimaryAction
             icon={CheckCircle2}
-            disabled={settling || isOffline}
+            disabled={settling} aria-disabled={isOffline || undefined}
             onClick={onSettle}
             title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
             data-test="payment-settle"

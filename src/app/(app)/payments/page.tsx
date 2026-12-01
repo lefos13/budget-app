@@ -1,5 +1,6 @@
 'use client';
 
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -144,9 +145,9 @@ function PaymentsScreen() {
             <button
               type="button"
               onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
-              disabled={isOffline}
+              aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-              className="min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer ${DISABLED_MUTED}`}
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>{t('payments.add')}</span>
@@ -256,9 +257,9 @@ function PaymentsScreen() {
               <button
                 type="button"
                 onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
-                disabled={isOffline}
+                aria-disabled={isOffline || undefined}
                 title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-                className={`${emptyActionClass} disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`${emptyActionClass} ${DISABLED_MUTED}`}
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 {empty.action}
