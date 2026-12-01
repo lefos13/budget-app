@@ -8,6 +8,7 @@ import { MonthProjection } from '@/lib/month-projection';
 import type { UpcomingPaymentsModel } from '@/lib/upcoming-payments';
 import type { MonthSummary } from '@/lib/month-summary';
 import { useTranslation } from '@/context/LanguageContext';
+import type { AddFormKind, RepeatValue } from '@/lib/add-form';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 
 export interface User {
@@ -198,6 +199,10 @@ interface AppContextType {
   modalInitialType: 'BILL' | 'SUBSCRIPTION' | null;
   /** Open the invoice modal with "recurring" pre-checked (used by the Recurring payments page). */
   modalInitialRecurring: boolean;
+  /** The one add form (shell +, page buttons). `null` while closed. */
+  addForm: AddFormPreset | null;
+  openAddForm: (preset?: AddFormPreset) => void;
+  closeAddForm: () => void;
   openAddExpense: (dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => void;
   openAddInvoice: (dateStr?: string, type?: 'BILL' | 'SUBSCRIPTION', recurring?: boolean) => void;
   isInviteOpen: boolean;
@@ -206,7 +211,20 @@ interface AppContextType {
   setIsNewWalletOpen: (open: boolean) => void;
   // Trigger toast
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  /** A toast may carry one action (Αναίρεση); it stays longer so it can be reached. */
+  showToast: (msg: string, action?: ToastAction) => void;
+}
+
+export interface ToastAction {
+  label: string;
+  onAction: () => void | Promise<void>;
+}
+
+export interface AddFormPreset {
+  kind?: AddFormKind;
+  repeat?: RepeatValue;
+  /** Calendar date key ('YYYY-MM-DD'); today when omitted. */
+  date?: string;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -344,12 +362,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const [addForm, setAddForm] = useState<AddFormPreset | null>(null);
+  const openAddForm = useCallback((preset: AddFormPreset = {}) => setAddForm(preset), []);
+  const closeAddForm = useCallback(() => setAddForm(null), []);
+
+  /* Old entry points keep their signatures but all open the one add form. */
   const openAddExpense = useCallback((dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => {
-    setEditingExpense(null);
-    setEditingPlannedExpense(null);
-    if (dateStr) setModalInitialDate(dateStr);
-    if (kind) setModalInitialExpenseKind(kind);
-    setIsAddExpenseOpenState(true);
+    setAddForm({ date: dateStr, kind: kind === 'PLANNED' ? 'TO_PAY' : 'DONE' });
   }, []);
 
   const openEditExpense = useCallback((expense: ExpenseItem) => {
@@ -365,11 +384,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const openAddInvoice = useCallback((dateStr?: string, type?: 'BILL' | 'SUBSCRIPTION', recurring = false) => {
-    setEditingInvoice(null);
-    if (dateStr) setModalInitialDate(dateStr);
-    if (type) setModalInitialType(type);
-    setModalInitialRecurring(recurring);
-    setIsAddInvoiceOpenState(true);
+    setAddForm({ date: dateStr, kind: 'TO_PAY', repeat: recurring || type === 'SUBSCRIPTION' ? 'MONTHLY' : 'NONE' });
   }, []);
 
   const openEditInvoice = useCallback((invoice: InvoiceItem) => {
@@ -378,12 +393,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, action?: ToastAction) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage((current) => (current === msg ? null : current));
-    }, 4000);
+    setToastAction(action ?? null);
+    toastTimer.current = setTimeout(() => {
+      setToastMessage(null);
+      setToastAction(null);
+    }, action ? 8000 : 4000);
   }, []);
 
   const getHeaders = useCallback(() => {
@@ -661,6 +681,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         modalInitialExpenseKind,
         modalInitialType,
         modalInitialRecurring,
+        addForm,
+        openAddForm,
+        closeAddForm,
         openAddExpense,
         openAddInvoice,
         isInviteOpen,
@@ -672,11 +695,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      {/* Toast Notification */}
+      {/* Toast Notification: an action (Αναίρεση) is a real 44px button, reachable above the phone bottom bar */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-3 bg-zinc-900/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-700/80 text-white px-4 py-3 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-5 max-w-[calc(100vw-2rem)]">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
-          <p className="text-xs sm:text-sm font-semibold truncate">{toastMessage}</p>
+        <div
+          role="status"
+          data-test="toast"
+          className="fixed bottom-[calc(var(--app-bottom-bar-h,4rem)+1rem)] md:bottom-6 inset-x-4 sm:inset-x-auto sm:right-6 z-[70] flex items-center gap-3 bg-zinc-900/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-700/80 text-white pl-4 pr-2 py-2 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-5 sm:max-w-md"
+        >
+          <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse" aria-hidden="true" />
+          <p className="min-w-0 flex-1 py-1.5 text-xs sm:text-sm font-semibold line-clamp-2 break-words">{toastMessage}</p>
+          {toastAction && (
+            <button
+              type="button"
+              data-test="toast-action"
+              onClick={() => {
+                const action = toastAction;
+                setToastMessage(null);
+                setToastAction(null);
+                void action.onAction();
+              }}
+              className="shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold text-indigo-300 hover:bg-white/10 cursor-pointer transition-colors"
+            >
+              {toastAction.label}
+            </button>
+          )}
         </div>
       )}
     </AppContext.Provider>

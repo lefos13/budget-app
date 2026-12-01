@@ -32,6 +32,11 @@ interface DialogProps {
   stacked?: boolean;
   /** When set, the panel is a <form> so footer submit buttons submit it. */
   onSubmit?: (e: React.FormEvent) => void;
+  /**
+   * Phone sheet that must stay usable with the on-screen keyboard: the overlay follows the visual
+   * viewport (the keyboard shrinks it) and the sheet may use all of it, so the footer stays visible.
+   */
+  fitVisualViewport?: boolean;
   className?: string;
 }
 
@@ -53,6 +58,7 @@ export function Dialog({
   placement = 'center',
   stacked = false,
   onSubmit,
+  fitVisualViewport = false,
   className,
 }: DialogProps) {
   const { t } = useTranslation();
@@ -122,6 +128,20 @@ export function Dialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount/unmount only; latest props are read via refs
   }, []);
 
+  const [viewport, setViewport] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!fitVisualViewport || !vv) return;
+    const sync = () => setViewport({ top: vv.offsetTop, height: vv.height });
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+    };
+  }, [fitVisualViewport]);
+
   const isRight = placement === 'right';
   const Panel = onSubmit ? 'form' : 'div';
 
@@ -132,6 +152,7 @@ export function Dialog({
         stacked ? 'z-[60]' : 'z-50',
         isRight ? 'sm:items-stretch sm:justify-end' : 'sm:items-center sm:justify-center sm:p-4'
       )}
+      style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
     >
       <div className="absolute inset-0" aria-hidden="true" onClick={() => dismissible && onClose()} />
       <Panel
@@ -143,7 +164,8 @@ export function Dialog({
         tabIndex={-1}
         onSubmit={onSubmit}
         className={clsx(
-          'dialog-panel relative flex flex-col w-full max-h-[90dvh] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl outline-none',
+          'dialog-panel relative flex flex-col w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-t-3xl outline-none',
+          fitVisualViewport ? 'max-h-[calc(100%-0.5rem)] sm:max-h-[90dvh]' : 'max-h-[90dvh]',
           isRight
             ? 'sm:max-w-md sm:max-h-none sm:h-full sm:rounded-none sm:border-y-0 sm:border-r-0'
             : clsx('sm:rounded-3xl', SIZES[size]),

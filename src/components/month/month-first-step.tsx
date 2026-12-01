@@ -7,7 +7,7 @@ import { useTranslation } from '@/context/LanguageContext';
 
 /* A new shared budget with nothing in it yet: one first step, not a wall of empty cards. */
 export function MonthFirstStep() {
-  const { setIsAddExpenseOpen } = useApp();
+  const { openAddForm } = useApp();
   const { t } = useTranslation();
   return (
     <section
@@ -18,7 +18,7 @@ export function MonthFirstStep() {
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400 text-pretty max-w-sm mx-auto">{t('monthScreen.emptyBody')}</p>
       <button
         type="button"
-        onClick={() => setIsAddExpenseOpen(true)}
+        onClick={() => openAddForm()}
         className="mt-4 min-h-11 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
       >
         <Receipt className="w-4 h-4" aria-hidden="true" />

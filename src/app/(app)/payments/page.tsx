@@ -7,23 +7,19 @@ import { CalendarDays, Download, Layers, List, Plus, Wallet } from 'lucide-react
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
-import { monthKeyOfCalendarDate, userTodayCalendarDateKey } from '@/lib/calendar-date';
-import { compareMonthKeys } from '@/lib/month';
 import { interpolate } from '@/lib/i18n/translator';
 import {
   PAYMENTS_VIEWS,
   filterPaymentsByView,
   paymentsViewFromQuery,
   type PaymentsView,
-  type UpcomingPayment,
 } from '@/lib/upcoming-payments';
 import { PaymentRow } from '@/components/payments/payment-row';
 import { PaymentsCalendar } from '@/components/payments/payments-calendar';
 import { IcsExportModal } from '@/components/calendar/ics-export-modal';
 import { paymentsDisplayFromQuery, type PaymentsDisplay } from '@/lib/payments-calendar';
 import { PaymentDetailSheet } from '@/components/payments/payment-detail-sheet';
-import { useSavings } from '@/components/savings/use-savings';
-import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
+import { useSettlePayment } from '@/components/payments/use-settle-payment';
 
 /*
  * Payments (Πληρωμές): every unsettled bill, subscription and pending one-off planned expense,
@@ -42,17 +38,15 @@ export default function PaymentsPage() {
 }
 
 function PaymentsScreen() {
-  const { walletData, isLoading, refreshWallet, showToast, currentUser, openAddInvoice } = useApp();
+  const { walletData, isLoading, openAddForm } = useApp();
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const view: PaymentsView = paymentsViewFromQuery(searchParams.get('view'));
   const display: PaymentsDisplay = paymentsDisplayFromQuery(searchParams.get('display'));
   const [isIcsOpen, setIsIcsOpen] = useState(false);
 
-  const [settlingKey, setSettlingKey] = useState<string | null>(null);
+  const { settlingKey, settle: handleSettle, element: settleElement } = useSettlePayment();
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const { data: savings, staleData: staleSavings } = useSavings();
-  const disposition = useDisposition((savings ?? staleSavings)?.buckets ?? []);
 
   if (isLoading && !walletData) {
     return (
@@ -88,95 +82,6 @@ function PaymentsScreen() {
   const currency = walletData.wallet?.currency || 'EUR';
   const isViewer = walletData.userRole === 'VIEWER';
   const items = filterPaymentsByView(model, view);
-
-  const setSettled = async () => {
-    await refreshWallet();
-  };
-
-  const settleInvoice = async (payment: UpcomingPayment) => {
-    try {
-      setSettlingKey(payment.key);
-      // A bill paid after its month ended still belongs to its due month, as everywhere in the app.
-      const isPastMonth =
-        compareMonthKeys(monthKeyOfCalendarDate(payment.dueDate), userTodayCalendarDateKey().slice(0, 7)) < 0;
-      const headers: Record<string, string> = {};
-      if (currentUser?.id) headers['x-user-id'] = currentUser.id;
-      const body = isPastMonth ? JSON.stringify({ paidDate: payment.dueDate }) : undefined;
-      if (body) headers['Content-Type'] = 'application/json';
-
-      const res = await fetch(`/api/invoices/${payment.id}/pay`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        ...(body ? { body } : {}),
-      });
-
-      if (res.ok) {
-        showToast(t('payments.settleToast').replace('{title}', payment.title));
-        await setSettled();
-      } else if (res.status === 403) {
-        showToast(t('payments.settleForbidden'));
-      } else {
-        showToast(t('payments.settleFailed'));
-      }
-    } catch (err) {
-      console.error('Failed to settle payment:', err);
-      showToast(t('payments.settleFailed'));
-    } finally {
-      setSettlingKey(null);
-    }
-  };
-
-  const settlePlanned = async (payment: UpcomingPayment, choice?: DispositionChoice): Promise<void> => {
-    try {
-      setSettlingKey(payment.key);
-      const isPastMonth =
-        compareMonthKeys(monthKeyOfCalendarDate(payment.dueDate), userTodayCalendarDateKey().slice(0, 7)) < 0;
-      const body: Record<string, unknown> = {};
-      if (isPastMonth) body.date = payment.dueDate;
-      if (choice) body.disposition = choice;
-
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (currentUser?.id) headers['x-user-id'] = currentUser.id;
-
-      const res = await fetch(`/api/planned-expenses/${payment.id}/realize`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(body),
-      });
-      const json = await res.json().catch(() => ({}));
-
-      if (res.ok) {
-        showToast(t('payments.settleToast').replace('{title}', payment.title));
-        await setSettled();
-      } else if (res.status === 409 && json?.error === 'Disposition required') {
-        // The linked goal no longer holds the money: ask where the rest goes, then retry.
-        setSettlingKey(null);
-        disposition.ask(json.bucketId, json.leftover, async (c) => {
-          await settlePlanned(payment, c);
-          return true;
-        });
-      } else if (res.status === 409) {
-        showToast(t('payments.alreadySettled'));
-        await setSettled();
-      } else if (res.status === 403) {
-        showToast(t('payments.settleForbidden'));
-      } else {
-        showToast(t('payments.settleFailed'));
-      }
-    } catch (err) {
-      console.error('Failed to settle planned payment:', err);
-      showToast(t('payments.settleFailed'));
-    } finally {
-      setSettlingKey(null);
-    }
-  };
-
-  const handleSettle = (payment: UpcomingPayment) => {
-    if (payment.source === 'PLANNED') return settlePlanned(payment);
-    return settleInvoice(payment);
-  };
 
   const counts: Record<PaymentsView, number> = {
     month: model.summary.monthCount,
@@ -238,7 +143,7 @@ function PaymentsScreen() {
           {!isViewer && (
             <button
               type="button"
-              onClick={() => openAddInvoice(undefined, view === 'repeating' ? 'SUBSCRIPTION' : undefined)}
+              onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
               className="min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
@@ -348,7 +253,7 @@ function PaymentsScreen() {
             ) : !isViewer ? (
               <button
                 type="button"
-                onClick={() => openAddInvoice(undefined, view === 'repeating' ? 'SUBSCRIPTION' : undefined, view === 'repeating')}
+                onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
                 className={emptyActionClass}
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
@@ -399,7 +304,7 @@ function PaymentsScreen() {
 
       <IcsExportModal isOpen={isIcsOpen} onClose={() => setIsIcsOpen(false)} />
 
-      {disposition.element}
+      {settleElement}
     </div>
   );
 }

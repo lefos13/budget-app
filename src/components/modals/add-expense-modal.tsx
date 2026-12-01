@@ -99,7 +99,7 @@ function AddExpenseModalDialog() {
     if (editingPlannedExpense) return editingPlannedExpense.notes ?? '';
     return '';
   });
-  const [isRecurring, setIsRecurring] = useState(() => {
+  const [isRecurring] = useState(() => {
     if (editingExpense) return editingExpense.isRecurring;
     return false;
   });
@@ -605,21 +605,6 @@ function AddExpenseModalDialog() {
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-sm text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             />
           </div>
-
-          {kind === 'ACTUAL' && (
-            <label className="flex items-center gap-2 min-h-11 sm:min-h-0 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                id="recurringExpense"
-                checked={isRecurring}
-                onChange={(e) => setIsRecurring(e.target.checked)}
-                className="w-4 h-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
-              />
-              <span className="text-xs text-zinc-600 dark:text-zinc-400 select-none">
-                {t('expenses.recurringCheckbox')}
-              </span>
-            </label>
-          )}
 
           {willUnlinkFromSavings && editingPlannedExpense?.savingsBucket && (
             <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200/80 dark:border-amber-800/60 leading-relaxed">

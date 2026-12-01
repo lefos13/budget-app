@@ -42,10 +42,9 @@ export default function ExpensesPage() {
     isLoading,
     refreshWallet,
     showToast,
-    openAddExpense,
+    openAddForm,
     openEditExpense,
     openEditPlannedExpense,
-    setIsAddExpenseOpen,
     setIsNewWalletOpen,
     selectedMonth,
   } = useApp();
@@ -533,7 +532,7 @@ export default function ExpensesPage() {
         <div className="flex items-center gap-3 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setIsAddExpenseOpen(true)}
+            onClick={() => openAddForm()}
             className="min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -637,7 +636,7 @@ export default function ExpensesPage() {
           {!isViewer && (
             <button
               type="button"
-              onClick={() => openAddExpense(undefined, 'PLANNED')}
+              onClick={() => openAddForm({ kind: 'TO_PAY' })}
               className="self-start sm:self-auto min-h-11 sm:min-h-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs shadow-amber-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />

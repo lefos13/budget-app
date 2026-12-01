@@ -29,7 +29,7 @@ async function main() {
   const invoiceIds: string[] = [];
   const plannedIds: string[] = [];
   const bucketIds: string[] = [];
-  let seriesIds: string[] = [];
+  const seriesIds: string[] = [];
 
   const call = (path: string, userId: string, body?: unknown) =>
     fetch(`${BASE_URL}${path}`, {
