@@ -107,9 +107,9 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
       }
       status={
         payment.rfCode ? (
-          <div className="relative z-10 inline-flex items-center gap-1.5">
-            <RfCodeCopyButton rfCode={payment.rfCode} compact />
-            <RfQrButton rfCode={payment.rfCode} title={payment.title} compact />
+          <div className="inline-flex items-center gap-1.5">
+            <RfCodeCopyButton rfCode={payment.rfCode} compact className="relative z-1" />
+            <RfQrButton rfCode={payment.rfCode} title={payment.title} compact className="relative z-1" />
           </div>
         ) : undefined
       }
