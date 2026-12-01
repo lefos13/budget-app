@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
-import { Plus } from 'lucide-react';
+import { Plus, Gift } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp, type AddFormPreset } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -68,7 +68,7 @@ function Choice<T extends string>({
 
 function AddFormDialog({ preset }: { preset: AddFormPreset }) {
   const { t } = useTranslation();
-  const { closeAddForm, activeWalletId, walletData, currentUser, refreshWallet, showToast } = useApp();
+  const { closeAddForm, activeWalletId, walletData, currentUser, refreshWallet, showToast, openAddMoney } = useApp();
   const categories = walletData?.categories ?? [];
   const currency = walletData?.wallet.currency || 'EUR';
   const isViewer = walletData?.userRole === 'VIEWER';
@@ -387,6 +387,19 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
               </div>
             )}
           </fieldset>
+        )}
+
+        {!isViewer && (
+          /* Outside money has its own single dialog; hand over instead of stacking two sheets. */
+          <button
+            type="button"
+            data-test="add-form-add-money"
+            onClick={() => openAddMoney()}
+            className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+          >
+            <Gift className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('addMoney.action')}</span>
+          </button>
         )}
 
         {isViewer && (

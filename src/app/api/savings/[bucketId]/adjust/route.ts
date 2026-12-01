@@ -4,9 +4,11 @@ import { round2 } from '@/lib/savings';
 import { getBucketBalance, loadBucketForWrite, parseAmount, SavingsRequestError } from '@/lib/savings-server';
 
 /**
- * Manual add / remove on General savings: money coming from or going to outside the app.
- * Body: `{ direction: 'IN' | 'OUT', amount, note? }`. Budget-neutral: touches no other bucket, no monthly
- * budget and no Expense. Removal can't take General below €0.
+ * Manual add / remove: money coming from or going to outside the app.
+ * Body: `{ direction: 'IN' | 'OUT', amount, note? }`. Budget-neutral: touches no other bucket, no
+ * monthly budget and no Expense. `IN` may target General or an active goal (outside money saved into
+ * a bucket); `OUT` stays General-only, so money never leaves a goal by a manual adjustment.
+ * Removal can't take General below €0.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ bucketId: string }> }) {
   try {
@@ -25,12 +27,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
     }
 
-    if (bucket.kind !== 'GENERAL') {
-      return NextResponse.json({ error: 'Only General savings can be adjusted manually' }, { status: 400 });
-    }
     const { direction, note } = body;
     if (direction !== 'IN' && direction !== 'OUT') {
       return NextResponse.json({ error: 'Direction must be IN or OUT' }, { status: 400 });
+    }
+    if (direction === 'OUT' && bucket.kind !== 'GENERAL') {
+      return NextResponse.json({ error: 'Only General savings can be removed manually' }, { status: 400 });
+    }
+    if (bucket.kind !== 'GENERAL' && bucket.status !== 'ACTIVE') {
+      return NextResponse.json({ error: 'This savings bucket is closed' }, { status: 409 });
     }
     const amount = parseAmount(body.amount);
     if (amount === null) {
@@ -63,10 +68,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
         data: {
           walletId: bucket.walletId,
           userId: user.id,
-          action: 'SAVINGS_GENERAL_ADJUSTED',
+          action: bucket.kind === 'GENERAL' ? 'SAVINGS_GENERAL_ADJUSTED' : 'SAVINGS_BUCKET_ADJUSTED',
           details: `${user.name} manually ${direction === 'IN' ? 'added' : 'removed'} €${amount.toFixed(2)} ${
             direction === 'IN' ? 'to' : 'from'
-          } General savings${trimmedNote ? ` ("${trimmedNote}")` : ''}`,
+          } ${bucket.kind === 'GENERAL' ? 'General savings' : `"${bucket.name}"`}${trimmedNote ? ` ("${trimmedNote}")` : ''}`,
         },
       });
       return created;
@@ -77,7 +82,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
     if (error instanceof SavingsRequestError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error('Error adjusting General savings:', error);
+    console.error('Error adjusting savings:', error);
     return NextResponse.json({ error: 'Failed to update savings' }, { status: 500 });
   }
 }

@@ -89,10 +89,14 @@ async function main() {
     const post = (uid: string | null, body: unknown) => call('POST', `/api/wallets/${wallet.id}/bonuses`, uid, body);
     assert.ok([401, 403].includes((await post(null, { amount: 10, month: '2026-09' })).status), 'unauthenticated cannot add');
     assert.equal((await post(outsider.id, { amount: 10, month: '2026-09' })).status, 403);
-    assert.equal((await post(viewer.id, { amount: 10, month: '2026-09' })).status, 403);
-    const memberTry = await post(member.id, { amount: 10, month: '2026-09' });
-    assert.equal(memberTry.status, 403);
-    assert.equal(memberTry.data.error, 'Only the wallet owner can manage bonuses');
+    const viewerTry = await post(viewer.id, { amount: 10, month: '2026-09' });
+    assert.equal(viewerTry.status, 403);
+    assert.equal(viewerTry.data.error, 'Viewers cannot add money to the month');
+    // Members, not only the owner, add money to the month (ticket #13).
+    const memberBonus = await post(member.id, { amount: 10, month: '2026-09' });
+    assert.equal(memberBonus.status, 201);
+    assert.equal(memberBonus.data.bonus.userId, member.id);
+    assert.equal((await call('DELETE', `/api/wallets/${wallet.id}/bonuses/${memberBonus.data.bonus.id}`, member.id)).status, 200);
     assert.equal((await post(owner.id, { amount: 0, month: '2026-09' })).status, 400);
     assert.equal((await post(owner.id, { amount: -5, month: '2026-09' })).status, 400);
     assert.equal((await post(owner.id, { amount: 'abc', month: '2026-09' })).status, 400);
@@ -100,7 +104,7 @@ async function main() {
     assert.equal((await post(owner.id, { amount: 10 })).status, 400);
     assert.equal((await post(owner.id, { amount: 10, month: '2026-09', label: 'x'.repeat(81) })).status, 400);
     assert.equal(await prisma.monthBonus.count({ where: { walletId: wallet.id } }), 0, 'rejected requests store nothing');
-    console.log('✓ 2. only OWNER may add; invalid amount/month/label rejected');
+    console.log('✓ 2. owner and member may add; viewer/outsider and invalid amount/month/label rejected');
 
     // Add two bonuses to Sept
     const b1 = await post(owner.id, { amount: 200, month: '2026-09', label: '  Christmas  ' });
@@ -129,18 +133,31 @@ async function main() {
     assert.equal(oct.data.bonuses.length, 0);
     console.log('✓ 3. bonuses raise only their month; baseline unchanged; members can read');
 
-    // Delete: permissions, scoping
+    // Delete: permissions, scoping. A month addition carries its author: the owner removes any, a member only their own.
     const del = (uid: string | null, wid: string, bid: string) => call('DELETE', `/api/wallets/${wid}/bonuses/${bid}`, uid);
     const id1 = b1.data.bonus.id as string;
     assert.ok([401, 403].includes((await del(null, wallet.id, id1)).status), 'unauthenticated cannot delete');
-    assert.equal((await del(member.id, wallet.id, id1)).status, 403);
-    assert.equal((await del(viewer.id, wallet.id, id1)).status, 403);
+    const memberDelete = await del(member.id, wallet.id, id1);
+    assert.equal(memberDelete.status, 403, 'a member cannot remove money the owner added');
+    assert.equal(memberDelete.data.error, 'You can remove only the money you added');
+    const viewerDelete = await del(viewer.id, wallet.id, id1);
+    assert.equal(viewerDelete.status, 403);
+    assert.equal(viewerDelete.data.error, 'Viewers cannot remove money from the month');
     assert.equal((await del(outsider.id, otherWallet.id, id1)).status, 404, 'bonus of another wallet is not reachable');
     assert.equal((await del(owner.id, wallet.id, 'does-not-exist')).status, 404);
     assert.equal(await prisma.monthBonus.count({ where: { walletId: wallet.id } }), 2);
+
+    // A member adds and takes back their own addition; the owner can take back anyone's.
+    const memberOwn = await post(member.id, { amount: 15, month: '2026-09' });
+    assert.equal(memberOwn.status, 201);
+    assert.equal((await get('2026-09')).data.metrics.bonus, 265.5);
+    assert.equal((await del(member.id, wallet.id, memberOwn.data.bonus.id)).status, 200);
+    assert.equal((await get('2026-09')).data.metrics.bonus, 250.5);
+
     assert.equal((await del(owner.id, wallet.id, id1)).status, 200);
     assert.equal((await get('2026-09')).data.metrics.bonus, 50.5);
-    console.log('✓ 4. delete is OWNER-only and wallet-scoped; totals update');
+    assert.equal((await del(member.id, wallet.id, b2.data.bonus.id)).status, 403, 'members never remove older money they did not add');
+    console.log('✓ 4. add/remove roles: owner any, member own only, viewer none; delete is wallet-scoped');
 
     // Export / import round-trip
     const exp = await call('GET', `/api/wallets/${wallet.id}/export`, owner.id);

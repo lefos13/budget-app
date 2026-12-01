@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { isValidMonthKey } from '@/lib/month';
+import { canAddMoney } from '@/lib/roles';
 import { parseAmount } from '@/lib/savings-server';
 
 const LABEL_MAX = 80;
 
 /**
- * Adds a bonus (outside money) to ONE month's budget. OWNER only; never touches `Wallet.monthlyBudget`.
- * Body: `{ amount, month: 'YYYY-MM', label? }`.
+ * Adds a bonus (outside money) to ONE month's budget. Owner and members; never touches
+ * `Wallet.monthlyBudget`. Body: `{ amount, month: 'YYYY-MM', label? }`.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -20,8 +21,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       where: { walletId_userId: { walletId: id, userId: user.id } },
     });
     if (!membership) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    if (membership.role !== 'OWNER') {
-      return NextResponse.json({ error: 'Only the wallet owner can manage bonuses' }, { status: 403 });
+    if (!canAddMoney(membership.role)) {
+      return NextResponse.json({ error: 'Viewers cannot add money to the month' }, { status: 403 });
     }
 
     let body: Record<string, unknown>;

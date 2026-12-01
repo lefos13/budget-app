@@ -7,7 +7,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
 import { translateApiError } from '@/lib/i18n/api-errors';
-import { AddBonusModal } from '@/components/modals/add-bonus-modal';
+import { canAddMoney, canRemoveMonthAddition } from '@/lib/roles';
 import { MonthProjectionBreakdown } from '@/components/month-projection-breakdown';
 
 // Hatched fill for money still due: committed but not used yet
@@ -15,9 +15,8 @@ const STILL_DUE_FILL =
   'repeating-linear-gradient(135deg, rgb(245 158 11 / 0.6) 0 4px, rgb(245 158 11 / 0.25) 4px 8px)';
 
 export function BudgetOverviewCard() {
-  const { walletData, currentUser, activeWalletId, refreshWallet, showToast } = useApp();
+  const { walletData, currentUser, activeWalletId, refreshWallet, showToast, openAddMoney } = useApp();
   const { t } = useTranslation();
-  const [isBonusOpen, setIsBonusOpen] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
@@ -28,7 +27,8 @@ export function BudgetOverviewCard() {
   const currency = walletData.wallet.currency;
 
   const bonuses = walletData.bonuses ?? [];
-  const isOwner = walletData.userRole === 'OWNER';
+  const canAddToMonth = canAddMoney(walletData.userRole);
+  const myUserId = currentUser?.id ?? null;
   const effectiveBudget = projection.budget + projection.boost + projection.bonus;
   const usedThisMonth = projection.used;
   const stillDue = summary.stillToPay;
@@ -247,14 +247,15 @@ export function BudgetOverviewCard() {
           <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isBreakdownOpen ? 'rotate-180' : ''}`} />
           {isBreakdownOpen ? t.budget.hideBreakdown : t.budget.showBreakdown}
         </button>
-        {isOwner && (
+        {canAddToMonth && (
           <button
               type="button"
-              onClick={() => setIsBonusOpen(true)}
+              onClick={() => openAddMoney({ destination: 'MONTH' })}
+              data-test="add-money-month"
               className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
             >
               <Gift className="w-3.5 h-3.5" />
-              {t('bonus.addButton')}
+              {t('addMoney.action')}
             </button>
           )}
       </div>
@@ -268,7 +269,7 @@ export function BudgetOverviewCard() {
                   <span className="truncate">
                     {[b.label, interpolate(t('bonus.by'), { name: b.user.name })].filter(Boolean).join(' · ')}
                   </span>
-                  {isOwner && (
+                  {canRemoveMonthAddition(walletData.userRole, b.user.id, myUserId) && (
                     <button
                       type="button"
                       onClick={() => handleRemoveBonus(b.id)}
@@ -294,7 +295,6 @@ export function BudgetOverviewCard() {
             <MonthProjectionBreakdown summary={summary} currency={currency} />
           </div>
         )}
-      {isBonusOpen && <AddBonusModal onClose={() => setIsBonusOpen(false)} />}
     </div>
   );
 }

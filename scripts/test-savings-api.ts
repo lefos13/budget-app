@@ -358,8 +358,28 @@ async function main() {
     assert.equal(tooMuch.status, 400);
     assert.equal(tooMuch.data.error, 'Not enough money in General savings');
     assert.equal(await prisma.savingsTransaction.count({ where: { walletId: wallet.id } }), txBefore, 'nothing written');
+
+    // Outside money may also land in a chosen goal: the same budget-neutral adjustment-in, balance only.
+    const goalIn = await call('POST', `/api/savings/${tvId}/adjust`, member.id, { direction: 'IN', amount: 40, note: 'Γονείς' });
+    assert.equal(goalIn.status, 201, JSON.stringify(goalIn.data));
+    assert.equal(goalIn.data.transaction.type, 'ADJUSTMENT_IN');
+    const s2b = await snapshot();
+    assert.equal(s2b.general, s2.general, 'General untouched');
+    assert.deepEqual(s2b.metrics, s2.metrics, 'money into a goal is budget-neutral');
+    assert.equal(s2b.expenses, s2.expenses, 'no expense is created');
+    assert.equal(
+      (s2b.buckets as unknown[][]).find((b) => b[0] === tvId)![1],
+      round2(Number((s2.buckets as unknown[][]).find((b) => b[0] === tvId)![1]) + 40),
+      'the goal balance rises by the added amount'
+    );
+    assert.equal(
+      (await call('POST', `/api/savings/${tvId}/adjust`, owner.id, { direction: 'OUT', amount: 5 })).status,
+      400,
+      'money never leaves a goal through a manual adjustment'
+    );
+    assert.equal((await call('POST', `/api/savings/${bId}/adjust`, owner.id, { direction: 'IN', amount: 5 })).status, 409, 'closed goal');
+
     for (const [bucket, body, status, label] of [
-      [tvId, { direction: 'IN', amount: 5 }, 400, 'sub-bucket'],
       [generalId, { direction: 'SIDEWAYS', amount: 5 }, 400, 'bad direction'],
       [generalId, { direction: 'IN', amount: 0 }, 400, 'zero amount'],
       [generalId, { direction: 'IN', amount: 5, note: 'x'.repeat(201) }, 400, 'long note'],
@@ -368,9 +388,10 @@ async function main() {
       assert.equal(r.status, status, `${label}: ${r.status} ${JSON.stringify(r.data)}`);
     }
     assert.equal((await call('POST', `/api/savings/${generalId}/adjust`, viewer.id, { direction: 'IN', amount: 5 })).status, 403);
+    assert.equal((await call('POST', `/api/savings/${tvId}/adjust`, viewer.id, { direction: 'IN', amount: 5 })).status, 403);
     const s3 = await snapshot();
     assert.equal(s3.general, s2.general, 'rejected requests changed nothing');
-    console.log('✓ 15. General manual add/remove: only General changes; overdraw, sub-bucket, validation, VIEWER rejected');
+    console.log('✓ 15. manual add: General and goals, budget-neutral; remove General only; overdraw, validation, VIEWER rejected');
 
     // 16. paying a linked expense draws from its bucket first; only the shortfall counts in the month
     const cat = await prisma.category.create({ data: { walletId: wallet.id, name: `Car ${suffix}` } });
@@ -443,7 +464,7 @@ async function main() {
     const wRen = (await call('GET', `/api/wallets/${wallet.id}?month=${tvMonth}`, owner.id)).data;
     assert.equal(wRen.plannedExpenses.find((p: Json) => p.id === tv.id).savingsBucket.name, 'Big TV', 'chip data renamed');
     const sRen = (await call('GET', `/api/wallets/${wallet.id}/savings?month=${curKey}`, owner.id)).data;
-    assert.equal(sRen.buckets.find((b: Json) => b.id === tvId).balance, 510, 'balance untouched (200 + 300 + 10)');
+    assert.equal(sRen.buckets.find((b: Json) => b.id === tvId).balance, 550, 'balance untouched (200 + 300 + 10 deposits + 40 added from outside)');
     assert.equal((await call('PATCH', `/api/savings/${carBucketId}`, owner.id, { name: 'Old car' })).status, 200, 'closed bucket renamable');
     for (const [bucket, body, status, label] of [
       [tvId, { name: '   ' }, 400, 'blank'],

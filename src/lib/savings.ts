@@ -8,7 +8,7 @@
  *   TRANSFER_OUT −  money moved out to another bucket (budget-neutral)
  *   EXPENSE_DRAW −  money used to pay a linked planned expense (budget-neutral)
  *   BUDGET_BOOST −  General money used as extra budget for a month (GENERAL only)
- *   ADJUSTMENT_IN  +  money recorded into General from outside the app (GENERAL only, budget-neutral)
+ *   ADJUSTMENT_IN  +  money recorded into savings from outside the app (GENERAL or a goal, budget-neutral)
  *   ADJUSTMENT_OUT −  money taken out of General to outside the app (GENERAL only, budget-neutral)
  * Adjustments never count as budget use nor towards a bucket's monthly contribution.
  */

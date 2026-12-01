@@ -6,6 +6,7 @@ import { AppShell } from '@/components/app-shell';
 import { AddExpenseModal } from '@/components/modals/add-expense-modal';
 import { AddInvoiceModal } from '@/components/modals/add-invoice-modal';
 import { AddForm } from '@/components/add/add-form';
+import { AddMoneyDialog } from '@/components/modals/add-money-dialog';
 import { InviteModal } from '@/components/modals/invite-modal';
 import { NewWalletModal } from '@/components/modals/new-wallet-modal';
 
@@ -31,6 +32,7 @@ export default function RootLayout({
           <AddExpenseModal />
           <AddInvoiceModal />
           <AddForm />
+          <AddMoneyDialog />
           <InviteModal />
           <NewWalletModal />
         </AppProvider>

@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { canRemoveMonthAddition } from '@/lib/roles';
 
-/** Removes a bonus from its month's budget. OWNER only; the bonus must belong to this wallet. */
+/**
+ * Removes a bonus from its month's budget. Owner and members; the owner may remove anyone's addition,
+ * a member only their own. The bonus must belong to this wallet.
+ */
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; bonusId: string }> }
@@ -16,12 +20,15 @@ export async function DELETE(
       where: { walletId_userId: { walletId: id, userId: user.id } },
     });
     if (!membership) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    if (membership.role !== 'OWNER') {
-      return NextResponse.json({ error: 'Only the wallet owner can manage bonuses' }, { status: 403 });
+    if (membership.role === 'VIEWER') {
+      return NextResponse.json({ error: 'Viewers cannot remove money from the month' }, { status: 403 });
     }
 
     const bonus = await prisma.monthBonus.findFirst({ where: { id: bonusId, walletId: id } });
     if (!bonus) return NextResponse.json({ error: 'Bonus not found' }, { status: 404 });
+    if (!canRemoveMonthAddition(membership.role, bonus.userId, user.id)) {
+      return NextResponse.json({ error: 'You can remove only the money you added' }, { status: 403 });
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.monthBonus.delete({ where: { id: bonus.id } });
