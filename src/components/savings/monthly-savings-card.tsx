@@ -17,7 +17,7 @@ import { useSavings } from './use-savings';
  * Shown on the Overview and Expenses pages; hidden when the wallet has no active buckets.
  */
 export function MonthlySavingsCard() {
-  const { walletData, selectedMonth, refreshWallet, goToCurrentMonth } = useApp();
+  const { walletData, selectedMonth, refreshWallet, goToCurrentMonth, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
   const { data, staleData } = useSavings();
   const [depositTarget, setDepositTarget] = useState<{ id: string; name: string; suggested: number } | null>(null);
@@ -28,7 +28,7 @@ export function MonthlySavingsCard() {
   if (rows.length === 0) return null;
 
   const currency = walletData.wallet.currency;
-  const canEdit = walletData.userRole !== 'VIEWER';
+  const canEdit = walletData.userRole !== 'VIEWER' && !isOffline;
   const isFuture = compareMonthKeys(selectedMonth, getCurrentMonthKey()) > 0;
   const totalDue = round2(rows.reduce((s, b) => s + b.savingsDue, 0));
 

@@ -1488,6 +1488,19 @@ export const en = {
     failedToUpdate: 'Failed to update passkey. Please try again.',
     failedToDelete: 'Failed to delete passkey. Please try again.',
   },
+  offline: {
+    bannerTitle: 'You are offline',
+    bannerUpdatedAt: 'Updated {time}',
+    bannerReadOnlyHint: 'Showing saved data. Changes are temporarily disabled.',
+    retry: 'Retry',
+    retrying: 'Reconnecting...',
+    readOnlyActionNotice: 'You are offline. Changes will be available again once the connection returns.',
+    emptyTitle: 'No saved data yet',
+    emptySubtitle:
+      'To see your budget offline, open the app once while connected. After that, the latest figures stay available without a network.',
+    emptyRetry: 'Try again',
+    backOnlineToast: 'Back online',
+  },
 };
 
 export type Dictionary = typeof en;

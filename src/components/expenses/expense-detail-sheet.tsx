@@ -22,7 +22,7 @@ interface ExpenseDetailSheetProps {
  * Used by Expenses and by the Month screen's recent rows.
  */
 export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps) {
-  const { walletData, openEditExpense, refreshWallet, showToast, currentUser } = useApp();
+  const { walletData, openEditExpense, refreshWallet, showToast, currentUser, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -131,10 +131,11 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
           <div className="w-full flex flex-col gap-2">
             <button
               type="button"
-              disabled={undoing}
+              disabled={undoing || isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               onClick={handleUndoSettlement}
               data-test="expense-detail-undo"
-              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Undo2 className="w-4 h-4" aria-hidden="true" />
               {undoing ? t('common.processing') : t('expenses.detail.undoSettlement')}
@@ -145,8 +146,10 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
                 onClose();
                 openEditExpense(expense);
               }}
+              disabled={isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-edit"
-              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Pencil className="w-4 h-4" aria-hidden="true" />
               {t('expenseEdit.edit')}
@@ -166,10 +169,11 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
               </button>
               <button
                 type="button"
-                disabled={deleting}
+                disabled={deleting || isOffline}
+                title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                 onClick={handleDelete}
                 data-test="expense-detail-confirm-delete"
-                className="flex-1 min-h-12 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-12 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {deleting ? t('common.processing') : t('common.delete')}
               </button>
@@ -180,8 +184,10 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
             <button
               type="button"
               onClick={() => setConfirming(true)}
+              disabled={isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-delete"
-              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-12 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />
               {t('common.delete')}
@@ -192,8 +198,10 @@ export function ExpenseDetailSheet({ expense, onClose }: ExpenseDetailSheetProps
                 onClose();
                 openEditExpense(expense);
               }}
+              disabled={isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="expense-detail-edit"
-              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-12 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Pencil className="w-4 h-4" aria-hidden="true" />
               {t('expenseEdit.edit')}

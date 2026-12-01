@@ -4,6 +4,7 @@ import React from 'react';
 import { CalendarClock, CheckCircle2, Receipt, Repeat } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ItemRow, RowPrimaryAction } from '@/components/ui/item-row';
+import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
 import { addDaysToCalendarDateKey, formatCalendarDate } from '@/lib/calendar-date';
@@ -54,6 +55,7 @@ interface PaymentRowProps {
  */
 export function PaymentRow({ payment, today, currency, canSettle, settling, onSettle, onOpen }: PaymentRowProps) {
   const { t, dateLocale } = useTranslation();
+  const { isOffline } = useApp();
 
   const dueLabel =
     payment.dueDate === today
@@ -117,8 +119,9 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
         canSettle ? (
           <RowPrimaryAction
             icon={CheckCircle2}
-            disabled={settling}
+            disabled={settling || isOffline}
             onClick={onSettle}
+            title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
             data-test="payment-settle"
             aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
           >

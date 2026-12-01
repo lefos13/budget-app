@@ -17,7 +17,7 @@ const STILL_DUE_FILL =
   'repeating-linear-gradient(135deg, rgb(245 158 11 / 0.6) 0 4px, rgb(245 158 11 / 0.25) 4px 8px)';
 
 export function BudgetOverviewCard() {
-  const { walletData, currentUser, activeWalletId, refreshWallet, showToast, openAddMoney } = useApp();
+  const { walletData, currentUser, activeWalletId, refreshWallet, showToast, openAddMoney, isOffline } = useApp();
   const { t } = useTranslation();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -259,8 +259,10 @@ export function BudgetOverviewCard() {
           <button
               type="button"
               onClick={() => openAddMoney({ destination: 'MONTH' })}
+              disabled={isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
               data-test="add-money-month"
-              className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors"
+              className="min-h-11 sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Gift className="w-3.5 h-3.5" />
               {t('addMoney.action')}
@@ -293,10 +295,10 @@ export function BudgetOverviewCard() {
                     type="button"
                     data-test="month-addition-remove"
                     onClick={() => handleRemoveBonus(b.id)}
-                    disabled={removingId === b.id}
+                    disabled={removingId === b.id || isOffline}
                     aria-label={t('bonus.remove')}
-                    title={t('bonus.remove')}
-                    className="size-11 sm:size-8 shrink-0 -mr-1.5 inline-flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50 transition-colors"
+                    title={isOffline ? t('offline.readOnlyActionNotice') : t('bonus.remove')}
+                    className="size-11 sm:size-8 shrink-0 -mr-1.5 inline-flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
