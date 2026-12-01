@@ -44,3 +44,17 @@ next-env.d.ts
 /prisma/*.db
 /prisma/*.db-journal
 /prisma/*.db.bak*
+
+# mobile static export + Capacitor Android generated/churned outputs
+/.mobile-build/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/src/main/assets/public/
+/android/app/src/main/assets/capacitor.config.json
+/android/app/src/main/assets/capacitor.plugins.json
+# signing material must never enter git
+*.jks
+*.keystore
+keystore.properties

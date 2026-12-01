@@ -11,7 +11,24 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Open dialogs, innermost last. */
-const openDialogs: symbol[] = [];
+interface OpenDialogEntry {
+  token: symbol;
+  close: () => void;
+  dismissible: boolean;
+}
+
+const openDialogs: OpenDialogEntry[] = [];
+
+/**
+ * Close the topmost dismissible dialog (used by the Android hardware Back button).
+ * Returns `true` when a dialog was closed, `false` when there is nothing left to close.
+ */
+export function closeTopmostDialog(): boolean {
+  const entry = openDialogs[openDialogs.length - 1];
+  if (!entry || !entry.dismissible) return false;
+  entry.close();
+  return true;
+}
 
 const SIZES = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-lg' } as const;
 
@@ -75,9 +92,11 @@ export function Dialog({
   // Latest values without re-running the mount effect on every render.
   const closeRef = useRef(onClose);
   const dismissibleRef = useRef(dismissible);
+  const entryRef = useRef<OpenDialogEntry | null>(null);
   useEffect(() => {
     closeRef.current = onClose;
     dismissibleRef.current = dismissible;
+    if (entryRef.current) entryRef.current.dismissible = dismissible;
   });
 
   /*
@@ -87,12 +106,18 @@ export function Dialog({
    */
   useEffect(() => {
     const token = Symbol('dialog');
-    openDialogs.push(token);
+    const entry: OpenDialogEntry = {
+      token,
+      close: () => closeRef.current(),
+      dismissible: dismissibleRef.current,
+    };
+    entryRef.current = entry;
+    openDialogs.push(entry);
     const panel = panelRef.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (openDialogs[openDialogs.length - 1] !== token || !panel) return;
+      if (openDialogs[openDialogs.length - 1]?.token !== token || !panel) return;
       if (e.key === 'Escape') {
         if (dismissibleRef.current) closeRef.current();
         return;
@@ -122,7 +147,9 @@ export function Dialog({
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      openDialogs.splice(openDialogs.indexOf(token), 1);
+      const index = openDialogs.indexOf(entry);
+      if (index >= 0) openDialogs.splice(index, 1);
+      entryRef.current = null;
       unlockScroll(document.body.style);
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };

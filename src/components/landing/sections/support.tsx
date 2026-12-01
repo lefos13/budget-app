@@ -3,6 +3,7 @@
 import React from 'react';
 import { HeartHandshake, Coffee } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
+import { useIsNativeShell } from '@/lib/native-bridge';
 import { GithubMark } from '@/components/support/support-link-buttons';
 import {
   GITHUB_SPONSORS_URL,
@@ -13,6 +14,10 @@ import {
 
 export function Support() {
   const { t } = useTranslation();
+  const isNative = useIsNativeShell();
+
+  // The native shell never renders the landing, but guard anyway: no external donation links.
+  if (isNative) return null;
 
   return (
     <section id="support" aria-labelledby="support-title" className="py-14 sm:py-20 scroll-mt-20">

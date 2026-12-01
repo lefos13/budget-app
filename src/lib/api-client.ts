@@ -5,6 +5,12 @@ import {
   MOBILE_CLIENT_VALUE,
   REFRESHED_TOKEN_HEADER,
 } from './auth-constants';
+import {
+  isNativePluginAvailable,
+  isNativeShell,
+  readNativeSessionToken,
+  writeNativeSessionToken,
+} from './native-bridge';
 
 /**
  * The one client entry point for the Aura Budget API.
@@ -22,6 +28,10 @@ import {
 /** Storage key used by the native shell for the Bearer session token. */
 export const MOBILE_TOKEN_STORAGE_KEY = 'aura_mobile_session_token';
 
+/** In-memory copy of the Bearer token. Hydrated once on native boot before /api/auth/me. */
+let cachedSessionToken: string | null = null;
+let cachedTokenLoaded = false;
+
 /** Empty on the web → requests stay same-origin relative paths. */
 export function getApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
@@ -35,26 +45,33 @@ export function resolveApiUrl(path: string, baseUrl: string = getApiBaseUrl()): 
   return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-interface CapacitorGlobal {
-  isNativePlatform?: () => boolean;
+/**
+ * True inside the bundled native shell. Kept as the long-standing name; the runtime
+ * detection now lives in `native-bridge` (build flag, Playwright mock and Capacitor bridge).
+ */
+export function isMobileClient(): boolean {
+  return isNativeShell();
 }
 
 /**
- * True inside the bundled native shell. `NEXT_PUBLIC_MOBILE_SHELL` is the build-time flag;
- * the Capacitor bridge check covers the same build running in a browser during development.
+ * Load the persisted Bearer token into memory. Idempotent; called once from `initUser()`
+ * before the first authenticated request so the very first `/api/auth/me` carries it.
  */
-export function isMobileClient(): boolean {
-  if (process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true') return true;
-  if (typeof globalThis === 'undefined') return false;
-  const capacitor = (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
-  try {
-    return capacitor?.isNativePlatform?.() === true;
-  } catch {
-    return false;
-  }
+export async function hydrateSessionToken(): Promise<string | null> {
+  if (cachedTokenLoaded) return cachedSessionToken;
+  cachedSessionToken = await readNativeSessionToken();
+  cachedTokenLoaded = true;
+  return cachedSessionToken;
 }
 
+/**
+ * The in-memory token once hydrated. Before hydration, a real native build still reads the
+ * in-memory value (never the WebView's plaintext storage); browser dev/mock falls back to
+ * `localStorage` so the web flow keeps working.
+ */
 export function getStoredSessionToken(): string | null {
+  if (cachedTokenLoaded) return cachedSessionToken;
+  if (isNativePluginAvailable()) return cachedSessionToken;
   if (typeof window === 'undefined') return null;
   try {
     return window.localStorage.getItem(MOBILE_TOKEN_STORAGE_KEY);
@@ -64,16 +81,9 @@ export function getStoredSessionToken(): string | null {
 }
 
 export function storeSessionToken(token: string | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (token) {
-      window.localStorage.setItem(MOBILE_TOKEN_STORAGE_KEY, token);
-    } else {
-      window.localStorage.removeItem(MOBILE_TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // Storage can be unavailable (private mode); the app still works with cookies on web.
-  }
+  cachedSessionToken = token;
+  cachedTokenLoaded = true;
+  void writeNativeSessionToken(token);
 }
 
 /**

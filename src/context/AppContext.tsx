@@ -11,7 +11,8 @@ import { useTranslation } from '@/context/LanguageContext';
 import type { AddFormKind, RepeatValue } from '@/lib/add-form';
 import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
-import { apiFetch, storeSessionToken } from '@/lib/api-client';
+import { apiFetch, hydrateSessionToken, storeSessionToken } from '@/lib/api-client';
+import { isNativeShell } from '@/lib/native-bridge';
 
 export interface User {
   id: string;
@@ -258,12 +259,15 @@ function subscribeAuthMode(callback: () => void) {
 }
 
 // Production servers reject mock auth (see src/lib/session.ts), so the client never offers it there.
+// The bundled native shell is always the real (normal) auth flow.
 function getDefaultAuthMode(): AuthMode {
+  if (process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true' || isNativeShell()) return 'normal';
   if (process.env.NODE_ENV === 'production') return 'normal';
   return process.env.NEXT_PUBLIC_AUTH_MODE === 'normal' ? 'normal' : 'mock';
 }
 
 function getAuthModeSnapshot(): AuthMode {
+  if (isNativeShell() || process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true') return 'normal';
   if (typeof window === 'undefined' || process.env.NODE_ENV === 'production') {
     return getDefaultAuthMode();
   }
@@ -458,6 +462,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async function initUser() {
       try {
         if (authMode === 'normal') {
+          // Native shells keep the Bearer token outside the WebView; load it before asking who we are.
+          if (isNativeShell()) await hydrateSessionToken();
           const res = await apiFetch('/api/auth/me', { credentials: 'include' });
           if (res.ok) {
             const data = await res.json();
@@ -496,7 +502,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isAuthLoading) return;
     if (authMode === 'normal') {
-      const landing = isLandingView({ pathname, authMode, isAuthLoading, hasUser: !!currentUser });
+      const landing = isLandingView({
+        pathname,
+        authMode,
+        isAuthLoading,
+        hasUser: !!currentUser,
+        isNative: isNativeShell(),
+      });
       if (!currentUser && !landing && !isPublicPath(pathname)) {
         router.push(authHref('login', pathname));
       } else if (currentUser && shouldRedirectAuthedAwayFrom(pathname)) {

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Mobile static staging directory and the native Android project.
+    ".mobile-build/**",
+    "android/**",
   ]),
   // PM2 loads ecosystem files with require(), so they must stay CommonJS.
   {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      play flavor: the Google Play build. It intentionally ships ZERO notification-listener
+      permissions or services; notification parsing belongs to the `full` flavor (Phase 2, #27).
+    -->
+</resources>

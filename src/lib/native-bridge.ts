@@ -1,0 +1,406 @@
+'use client';
+
+import { useSyncExternalStore } from 'react';
+import { registerPlugin } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen } from '@capacitor/splash-screen';
+
+/**
+ * The one typed seam between the bundled Capacitor shell and the web app.
+ *
+ * Everything here is safe on the web: `isNativeShell()` is false, the plugin calls become
+ * no-ops and the session token falls back to `localStorage`. Inside the real Android shell the
+ * token lives in the Android Keystore through `AuraSecureStorage`, and Back / deep links /
+ * status bar / splash are driven by native plugins.
+ */
+
+export type NativePlatform = 'android' | 'ios' | 'web';
+export type NativeFlavor = 'play' | 'full' | 'web';
+
+export interface NativeBuildInfo {
+  versionName: string;
+  versionCode: number;
+  flavor: NativeFlavor;
+  platform: NativePlatform;
+}
+
+/** Playwright (and manual dev) hook: pretends the browser is the native shell. */
+export interface NativeMockState {
+  platform?: 'android' | 'ios';
+  flavor?: NativeFlavor;
+  versionName?: string;
+  versionCode?: number;
+}
+
+interface CapacitorGlobal {
+  isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
+}
+
+declare global {
+  interface Window {
+    __AURA_NATIVE_MOCK__?: NativeMockState;
+    Capacitor?: CapacitorGlobal;
+  }
+}
+
+/** Key shared with the native `AuraSecureStorage` plugin and the legacy web fallback. */
+export const NATIVE_TOKEN_STORAGE_KEY = 'aura_mobile_session_token';
+
+export const ANDROID_PACKAGE_NAME = 'gr.lnf.budget';
+
+const WEB_BUILD_INFO: NativeBuildInfo = {
+  versionName: '0.1.0',
+  versionCode: 0,
+  flavor: 'web',
+  platform: 'web',
+};
+
+interface AuraSecureStoragePlugin {
+  get(options: { key: string }): Promise<{ value: string | null }>;
+  set(options: { key: string; value: string }): Promise<void>;
+  remove(options: { key: string }): Promise<void>;
+}
+
+interface AuraShellPlugin {
+  getBuildInfo(): Promise<NativeBuildInfo>;
+}
+
+const AuraSecureStorage = registerPlugin<AuraSecureStoragePlugin>('AuraSecureStorage');
+const AuraShell = registerPlugin<AuraShellPlugin>('AuraShell');
+
+function capacitorGlobal(): CapacitorGlobal | undefined {
+  if (typeof globalThis === 'undefined') return undefined;
+  return (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
+}
+
+/** True only when a real Capacitor bridge is present (not the build flag or the mock hook). */
+export function isNativePluginAvailable(): boolean {
+  const capacitor = capacitorGlobal();
+  try {
+    return capacitor?.isNativePlatform?.() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True inside the bundled mobile shell: build-time flag, Playwright mock, or a real
+ * Capacitor runtime. The build flag is constant, so it is also the SSR snapshot.
+ */
+export function isNativeShell(): boolean {
+  if (process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true') return true;
+  if (typeof window === 'undefined') return false;
+  if (window.__AURA_NATIVE_MOCK__) return true;
+  return isNativePluginAvailable();
+}
+
+const emptySubscribe = () => () => {};
+
+/**
+ * React view of {@link isNativeShell}. The server snapshot is the build flag so hydration
+ * never mismatches; the client snapshot re-reads the live runtime state.
+ */
+export function useIsNativeShell(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => isNativeShell(),
+    () => process.env.NEXT_PUBLIC_MOBILE_SHELL === 'true'
+  );
+}
+
+export function getNativePlatform(): NativePlatform {
+  if (typeof window === 'undefined') return 'web';
+  const mock = window.__AURA_NATIVE_MOCK__;
+  if (mock?.platform) return mock.platform;
+  if (isNativePluginAvailable()) {
+    try {
+      const platform = capacitorGlobal()?.getPlatform?.();
+      if (platform === 'android' || platform === 'ios') return platform;
+    } catch {
+      // fall through to web
+    }
+  }
+  return 'web';
+}
+
+async function readLegacyToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(NATIVE_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function removeLegacyToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(NATIVE_TOKEN_STORAGE_KEY);
+  } catch {
+    // storage may be unavailable
+  }
+}
+
+/**
+ * Read the Bearer token. Real native builds go through Android Keystore; everything else
+ * (browser dev, Playwright mock) falls back to `localStorage` so the web flow is unchanged.
+ */
+export async function readNativeSessionToken(): Promise<string | null> {
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraSecureStorage.get({ key: NATIVE_TOKEN_STORAGE_KEY });
+      // A native build must never keep a plaintext token in WebView storage.
+      removeLegacyToken();
+      return result?.value ?? null;
+    } catch {
+      // Keystore invalidation: fall through to the legacy value so the user can re-login cleanly.
+    }
+  }
+  return readLegacyToken();
+}
+
+/** Write (or clear) the Bearer token, preferring the native Keystore when available. */
+export async function writeNativeSessionToken(token: string | null): Promise<void> {
+  if (isNativePluginAvailable()) {
+    try {
+      if (token) {
+        await AuraSecureStorage.set({ key: NATIVE_TOKEN_STORAGE_KEY, value: token });
+      } else {
+        await AuraSecureStorage.remove({ key: NATIVE_TOKEN_STORAGE_KEY });
+      }
+      removeLegacyToken();
+      return;
+    } catch {
+      // Fall through to localStorage so a broken Keystore never locks the user out.
+    }
+  }
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(NATIVE_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(NATIVE_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be unavailable (private mode); the app still works with cookies on web.
+  }
+}
+
+/** Version/flavor/platform, from the native shell, the mock hook, or web defaults. */
+export async function getAppBuildInfo(): Promise<NativeBuildInfo> {
+  if (typeof window === 'undefined') return { ...WEB_BUILD_INFO };
+  const mock = window.__AURA_NATIVE_MOCK__;
+  if (mock) {
+    return {
+      versionName: mock.versionName ?? WEB_BUILD_INFO.versionName,
+      versionCode: mock.versionCode ?? WEB_BUILD_INFO.versionCode,
+      flavor: mock.flavor ?? 'web',
+      platform: mock.platform ?? getNativePlatform(),
+    };
+  }
+  if (isNativePluginAvailable()) {
+    try {
+      const info = await AuraShell.getBuildInfo();
+      return {
+        versionName: info?.versionName ?? WEB_BUILD_INFO.versionName,
+        versionCode: info?.versionCode ?? WEB_BUILD_INFO.versionCode,
+        flavor: info?.flavor ?? 'play',
+        platform: info?.platform ?? getNativePlatform(),
+      };
+    } catch {
+      // fall through to web defaults
+    }
+  }
+  return { ...WEB_BUILD_INFO };
+}
+
+/** Hide the launch splash once auth has resolved. No-op on the web. */
+export async function hideNativeSplash(): Promise<void> {
+  if (!isNativePluginAvailable()) return;
+  try {
+    await SplashScreen.hide();
+  } catch {
+    // the splash is already gone or the plugin is unavailable
+  }
+}
+
+/** Edge-to-edge status bar with icons that follow the active theme. */
+export async function configureNativeStatusBar(isDark: boolean): Promise<void> {
+  if (!isNativePluginAvailable()) return;
+  try {
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+  } catch {
+    // StatusBar is best-effort; never block the app on it.
+  }
+}
+
+/** Subscribe to the Android hardware Back button. Returns an unsubscribe function. */
+export function registerBackButtonHandler(onBack: () => void): () => void {
+  if (!isNativePluginAvailable()) return () => {};
+
+  let removed = false;
+  let remove: (() => void) | null = null;
+
+  CapacitorApp.addListener('backButton', () => onBack())
+    .then((handle) => {
+      if (removed) {
+        void handle.remove();
+        return;
+      }
+      remove = () => void handle.remove();
+    })
+    .catch(() => {});
+
+  return () => {
+    removed = true;
+    remove?.();
+    remove = null;
+  };
+}
+
+/** Minimize the app (Android) or leave it; used when Back reaches the root screen. */
+export async function exitOrMinimizeApp(): Promise<void> {
+  if (!isNativePluginAvailable()) return;
+  try {
+    await CapacitorApp.minimizeApp();
+  } catch {
+    try {
+      await CapacitorApp.exitApp();
+    } catch {
+      // nothing else to do
+    }
+  }
+}
+
+/**
+ * Subscribe to App Links / universal links. Also checks the launch URL once, because a cold
+ * start hands the URL over through `getLaunchUrl()` rather than an event.
+ */
+export function registerAppUrlOpenHandler(onUrl: (url: string) => void): () => void {
+  if (!isNativePluginAvailable()) return () => {};
+
+  let removed = false;
+  let remove: (() => void) | null = null;
+
+  CapacitorApp.addListener('appUrlOpen', (event) => {
+    if (event?.url) onUrl(event.url);
+  })
+    .then((handle) => {
+      if (removed) {
+        void handle.remove();
+        return;
+      }
+      remove = () => void handle.remove();
+    })
+    .catch(() => {});
+
+  void CapacitorApp.getLaunchUrl()
+    .then((launch) => {
+      if (!removed && launch?.url) onUrl(launch.url);
+    })
+    .catch(() => {});
+
+  return () => {
+    removed = true;
+    remove?.();
+    remove = null;
+  };
+}
+
+const ALLOWED_DEEP_LINK_HOSTS = new Set(['budget.lnf.gr', 'localhost', '127.0.0.1']);
+
+const STATIC_DEEP_LINK_PATHS = new Set([
+  '/privacy',
+  '/delete-account',
+  '/payments',
+  '/expenses',
+  '/savings',
+  '/profile',
+  '/wallet',
+]);
+
+/**
+ * Map an App Link to an in-app path, or `null` when it is unknown or unsafe.
+ *
+ * `/invite/<code>` becomes `/invite?code=<code>` (the static export cannot prerender a dynamic
+ * route), keeping any query parameters such as `join=1`. Only known paths on trusted hosts pass;
+ * `//`, backslashes and traversal are rejected.
+ */
+export function mapDeepLinkToAppPath(rawUrl: string): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.includes('\\')) return null;
+
+  // Reject traversal before `new URL` normalises it away (`/invite/..` becomes `/`).
+  const rawPath = trimmed.split(/[?#]/)[0];
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  if (decodedPath.includes('\\')) return null;
+  if (decodedPath.split('/').some((segment) => segment === '.' || segment === '..')) return null;
+
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (!ALLOWED_DEEP_LINK_HOSTS.has(url.hostname.toLowerCase())) return null;
+  if (!url.pathname.startsWith('/') || url.pathname.startsWith('//')) return null;
+
+  const pathname =
+    url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') || '/' : url.pathname;
+
+  const withQuery = (path: string, overrides?: Record<string, string | null>): string => {
+    const params = new URLSearchParams(url.search);
+    if (overrides) {
+      for (const [key, value] of Object.entries(overrides)) {
+        if (value === null) params.delete(key);
+        else params.set(key, value);
+      }
+    }
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
+  };
+
+  if (pathname === '/invite' || pathname.startsWith('/invite/')) {
+    let code = pathname.startsWith('/invite/') ? pathname.slice('/invite/'.length) : '';
+    if (code) {
+      try {
+        code = decodeURIComponent(code);
+      } catch {
+        return null;
+      }
+      if (
+        !code ||
+        code === '.' ||
+        code === '..' ||
+        code.includes('/') ||
+        code.includes('\\') ||
+        code.includes('..')
+      ) {
+        return null;
+      }
+    }
+    if (!code) code = url.searchParams.get('code') ?? '';
+    if (!code) return null;
+    const params = new URLSearchParams(url.search);
+    params.delete('code');
+    const rest = params.toString();
+    return `/invite?code=${encodeURIComponent(code)}${rest ? `&${rest}` : ''}`;
+  }
+
+  if (pathname === '/reset-password') return withQuery('/reset-password');
+  if (pathname === '/') return '/';
+  if (STATIC_DEEP_LINK_PATHS.has(pathname)) return withQuery(pathname);
+
+  return null;
+}

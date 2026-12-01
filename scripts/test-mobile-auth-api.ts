@@ -308,6 +308,21 @@ async function main() {
     assert.equal(unknownInvite.status, 404, 'the invite API still reports unknown codes');
     console.log('   ✓ /invite?code=… and /invite/<code> both serve the page');
 
+    // 9. Android App Links verification endpoint.
+    console.log('9. /.well-known/assetlinks.json serves the Digital Asset Links payload…');
+    const assetLinks = await call('GET', '/.well-known/assetlinks.json');
+    assert.equal(assetLinks.status, 200, `assetlinks answered ${assetLinks.status}`);
+    assert.match(assetLinks.headers.get('content-type') ?? '', /application\/json/);
+    assert.ok(Array.isArray(assetLinks.data), 'assetlinks is a JSON array');
+    assert.equal(assetLinks.data[0]?.target?.namespace, 'android_app');
+    assert.equal(assetLinks.data[0]?.target?.package_name, 'gr.lnf.budget');
+    assert.ok(
+      Array.isArray(assetLinks.data[0]?.target?.sha256_cert_fingerprints),
+      'the target carries a fingerprint list'
+    );
+    assert.deepEqual(assetLinks.data[0]?.relation, ['delegate_permission/common.handle_all_urls']);
+    console.log('   ✓ 200 application/json with the gr.lnf.budget target');
+
     console.log('\n✅ Mobile auth HTTP API tests passed.');
   } finally {
     for (const walletId of walletIds) {

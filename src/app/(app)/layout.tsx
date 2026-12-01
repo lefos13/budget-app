@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { RootDocument } from '@/components/root-document';
 import { AppProvider } from '@/context/AppContext';
 import { LanguageProvider } from '@/context/LanguageContext';
@@ -9,6 +9,7 @@ import { AddForm } from '@/components/add/add-form';
 import { AddMoneyDialog } from '@/components/modals/add-money-dialog';
 import { InviteModal } from '@/components/modals/invite-modal';
 import { NewWalletModal } from '@/components/modals/new-wallet-modal';
+import { NativeShellController } from '@/components/native/native-shell-controller';
 
 // i18n-ignore: static fallback metadata; document.title is localised client-side
 export const metadata: Metadata = {
@@ -16,6 +17,13 @@ export const metadata: Metadata = {
   applicationName: 'Aura Budget',
   /* The signed-in app, auth pages and invites are never search results; the landing is `(marketing)`. */
   robots: { index: false, follow: false },
+};
+
+/* Edge-to-edge: the native shell draws under the status and navigation bars. */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({
@@ -27,6 +35,7 @@ export default function RootLayout({
     <RootDocument lang="el">
       <LanguageProvider>
         <AppProvider>
+          <NativeShellController />
           <AppShell>{children}</AppShell>
           {/* Global Modals */}
           <AddExpenseModal />

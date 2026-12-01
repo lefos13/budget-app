@@ -36,16 +36,28 @@ export const APP_ROUTE_HREFS: string[] = NAV_ITEMS.map((i) => i.href);
 
 const MONTH_SCOPED_HREFS = new Set<string>(NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href));
 
+/**
+ * Static export builds with `trailingSlash: true`, so `usePathname()` can report `/payments/`
+ * while the registry stores `/payments`. Normalise once here so every route check agrees.
+ */
+export function normalizePathname(pathname: string | null | undefined): string | null {
+  if (typeof pathname !== 'string') return null;
+  if (!pathname || pathname.length <= 1) return pathname;
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
 export function isMonthScopedPath(pathname: string): boolean {
-  if (!pathname) return false;
-  return MONTH_SCOPED_HREFS.has(pathname);
+  const clean = normalizePathname(pathname);
+  if (!clean) return false;
+  return MONTH_SCOPED_HREFS.has(clean);
 }
 
 /** Which destination a path belongs to (`/` only matches itself). */
 export function isNavItemActive(item: NavItem, pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  if (item.href === '/') return pathname === '/';
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const clean = normalizePathname(pathname);
+  if (!clean) return false;
+  if (item.href === '/') return clean === '/';
+  return clean === item.href || clean.startsWith(`${item.href}/`);
 }
 
 export type AuthModeId = 'mock' | 'normal';
@@ -57,33 +69,37 @@ export type AuthModeId = 'mock' | 'normal';
 export const LEGAL_PATHS = ['/privacy', '/delete-account'] as const;
 
 export function isLegalPath(pathname: string | null | undefined): boolean {
-  return pathname === '/privacy' || pathname === '/delete-account';
+  const clean = normalizePathname(pathname);
+  return clean === '/privacy' || clean === '/delete-account';
 }
 
 export function isAuthPath(pathname: string | null | undefined): boolean {
+  const clean = normalizePathname(pathname);
   return (
-    pathname === '/login' ||
-    pathname === '/register' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password'
+    clean === '/login' ||
+    clean === '/register' ||
+    clean === '/forgot-password' ||
+    clean === '/reset-password'
   );
 }
 
 export function shouldRedirectAuthedAwayFrom(pathname: string | null | undefined): boolean {
+  const clean = normalizePathname(pathname);
   return (
-    pathname === '/login' ||
-    pathname === '/register' ||
-    pathname === '/forgot-password'
+    clean === '/login' ||
+    clean === '/register' ||
+    clean === '/forgot-password'
   );
 }
 
 export function isPublicPath(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
+  const clean = normalizePathname(pathname);
+  if (!clean) return false;
   return (
-    isAuthPath(pathname) ||
-    isLegalPath(pathname) ||
-    pathname === '/invite' ||
-    pathname.startsWith('/invite/')
+    isAuthPath(clean) ||
+    isLegalPath(clean) ||
+    clean === '/invite' ||
+    clean.startsWith('/invite/')
   );
 }
 
@@ -104,7 +120,8 @@ export function safeNextPath(raw: string | null | undefined): string {
     return '/';
   }
   if (decoded.startsWith('//') || decoded.includes('\\')) return '/';
-  const pathname = raw.split(/[?#]/)[0];
+  const rawPathname = raw.split(/[?#]/)[0];
+  const pathname = normalizePathname(rawPathname) ?? rawPathname;
   if (AUTH_FLOW_PATHS.has(pathname)) return '/';
   return raw;
 }
@@ -130,26 +147,37 @@ export interface NavigationViewState {
   authMode: AuthModeId;
   isAuthLoading: boolean;
   hasUser: boolean;
+  /** The bundled native shell never shows the public marketing landing. */
+  isNative?: boolean;
 }
 
 /** Logged-out visitor on `/` in normal mode: public landing page, no app chrome. */
-export function isLandingView({ pathname, authMode, isAuthLoading, hasUser }: NavigationViewState): boolean {
-  return pathname === '/' && authMode === 'normal' && !isAuthLoading && !hasUser;
+export function isLandingView({
+  pathname,
+  authMode,
+  isAuthLoading,
+  hasUser,
+  isNative,
+}: NavigationViewState): boolean {
+  if (isNative) return false;
+  return normalizePathname(pathname) === '/' && authMode === 'normal' && !isAuthLoading && !hasUser;
 }
 
 /** Normal mode on `/` or public non-auth paths while auth is still resolving: neutral splash, no chrome. */
 export function isSplashView({ pathname, authMode, isAuthLoading }: Omit<NavigationViewState, 'hasUser'>): boolean {
   if (authMode !== 'normal' || !isAuthLoading) return false;
-  return pathname === '/' || (isPublicPath(pathname) && !isAuthPath(pathname));
+  const clean = normalizePathname(pathname);
+  return clean === '/' || (isPublicPath(clean) && !isAuthPath(clean));
 }
 
 /** Logged-out visitor on a public non-auth path (e.g. `/invite/*`) in normal mode: minimal public header, no app chrome. */
 export function isPublicChromeView({ pathname, authMode, isAuthLoading, hasUser }: NavigationViewState): boolean {
+  const clean = normalizePathname(pathname);
   return (
     authMode === 'normal' &&
     !isAuthLoading &&
     !hasUser &&
-    isPublicPath(pathname) &&
-    !isAuthPath(pathname)
+    isPublicPath(clean) &&
+    !isAuthPath(clean)
   );
 }
