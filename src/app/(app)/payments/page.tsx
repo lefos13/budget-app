@@ -180,7 +180,7 @@ function PaymentsScreen() {
 
   const filterLabels: Record<PaymentsView, string> = {
     month: t('payments.filterMonth'),
-    overdue: t('payments.filterOverdue'),
+    overdue: t('payments.filterUrgent'),
     repeating: t('payments.filterRepeating'),
   };
 
@@ -189,14 +189,14 @@ function PaymentsScreen() {
     view === 'repeating'
       ? interpolate(t('payments.monthlyCost'), { amount: formatCurrency(model.summary.monthlyRepeatingCost, currency) })
       : view === 'overdue'
-        ? interpolate(t('payments.summaryOverdue'), {
+        ? interpolate(t('payments.summaryUrgent'), {
             amount: formatCurrency(items.reduce((sum, p) => sum + p.amount, 0), currency),
           })
         : interpolate(t('payments.summaryMonth'), { amount: formatCurrency(model.summary.monthTotal, currency) });
 
   const empty = {
     month: { text: t('payments.emptyMonth'), action: t('payments.emptyMonthAction') },
-    overdue: { text: t('payments.emptyOverdue'), action: t('payments.emptyOverdueAction') },
+    overdue: { text: t('payments.emptyUrgent'), action: t('payments.emptyUrgentAction') },
     repeating: { text: t('payments.emptyRepeating'), action: t('payments.emptyRepeatingAction') },
   }[view];
 
@@ -233,7 +233,10 @@ function PaymentsScreen() {
         </div>
 
         {/* Filters are links, so old Alerts/Recurring URLs land on one and the back button works. */}
-        <nav aria-label={t('payments.filtersLabel')} className="flex flex-wrap gap-2">
+        <nav
+          aria-label={t('payments.filtersLabel')}
+          className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {PAYMENTS_VIEWS.map((key) => {
             const isActive = key === view;
             return (
@@ -242,7 +245,7 @@ function PaymentsScreen() {
                 href={key === 'month' ? '/payments' : `/payments?view=${key}`}
                 data-test={`payments-filter-${key}`}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-11 inline-flex items-center gap-2 pl-3.5 pr-2.5 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-11 shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 pl-3 pr-2 sm:gap-2 sm:pl-3.5 sm:pr-2.5 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-white dark:border-white dark:text-zinc-900'
                     : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
