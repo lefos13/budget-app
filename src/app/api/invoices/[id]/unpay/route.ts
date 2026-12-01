@@ -1,0 +1,97 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/session';
+import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
+import { toCalendarDateKey } from '@/lib/calendar-date';
+
+class UndoRefusedError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = 'UndoRefusedError';
+  }
+}
+
+/**
+ * Undo of Εξόφληση: re-opens a settled bill or subscription, deletes the one expense settling
+ * created and removes the occurrence settling rolled forward, so the household is back exactly
+ * where it was before the tap. Refused (409) when the next occurrence has itself been settled,
+ * because undoing would then leave a gap in the series.
+ */
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const user = await getCurrentUser(req);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const invoice = await prisma.invoiceBill.findUnique({ where: { id } });
+    if (!invoice) {
+      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+    }
+
+    const membership = await prisma.walletMember.findUnique({
+      where: { walletId_userId: { walletId: invoice.walletId, userId: user.id } },
+    });
+    if (!membership) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (membership.role === 'VIEWER') {
+      return NextResponse.json({ error: 'Viewers cannot undo payments' }, { status: 403 });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const reopened = await tx.invoiceBill.updateMany({
+        where: { id, status: 'PAID' },
+        data: { status: 'PENDING', paidAt: null, paidByUserId: null },
+      });
+      if (reopened.count === 0) {
+        throw new UndoRefusedError('Not settled', 409);
+      }
+
+      const interval = rollForwardInterval(invoice);
+      const nextDue = interval ? addRecurrenceInterval(invoice.dueDate, interval) : null;
+      if (nextDue) {
+        const nextKey = toCalendarDateKey(nextDue);
+        const candidates = await tx.invoiceBill.findMany({
+          where: { walletId: invoice.walletId, seriesId: invoice.seriesId, id: { not: id } },
+        });
+        const next = candidates.find((row) => toCalendarDateKey(row.dueDate) === nextKey);
+        if (next) {
+          if (next.status === 'PAID') {
+            throw new UndoRefusedError('Next occurrence already settled', 409);
+          }
+          await tx.expense.deleteMany({ where: { invoiceId: next.id } });
+          await tx.invoiceBill.delete({ where: { id: next.id } });
+        }
+      }
+
+      await tx.expense.deleteMany({ where: { invoiceId: id } });
+
+      await tx.activityLog.create({
+        data: {
+          walletId: invoice.walletId,
+          userId: user.id,
+          action: invoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_UNPAID' : 'BILL_UNPAID',
+          details: `${user.name} undid the payment of ${invoice.type === 'SUBSCRIPTION' ? 'subscription' : 'bill'} "${invoice.title}" (€${invoice.amount.toFixed(2)})`,
+        },
+      });
+
+      return tx.invoiceBill.findUnique({ where: { id }, include: { category: true, paidByUser: true } });
+    });
+
+    return NextResponse.json({ invoice: result });
+  } catch (error) {
+    if (error instanceof UndoRefusedError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error('Error undoing invoice payment:', error);
+    return NextResponse.json({ error: 'Failed to undo payment' }, { status: 500 });
+  }
+}

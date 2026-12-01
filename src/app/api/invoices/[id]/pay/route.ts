@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
-import { addRecurrenceInterval } from '@/lib/recurrence';
+import { addRecurrenceInterval, rollForwardInterval } from '@/lib/recurrence';
 import {
   displayInvoiceStatus,
   parseCalendarDateInput,
@@ -179,15 +179,9 @@ export async function POST(
 
         // Recurring roll-forward: when a recurring bill or subscription is paid, create the next occurrence
         const isSubscription = updatedInvoice.type === 'SUBSCRIPTION';
-        const effectiveRecurrenceInterval =
-          isSubscription && (!updatedInvoice.recurrenceInterval || updatedInvoice.recurrenceInterval === 'NONE')
-            ? 'MONTHLY'
-            : updatedInvoice.recurrenceInterval;
+        const effectiveRecurrenceInterval = rollForwardInterval(updatedInvoice);
 
-        const isRecurring =
-          isSubscription || (updatedInvoice.isRecurring && effectiveRecurrenceInterval !== 'NONE');
-
-        if (isRecurring && effectiveRecurrenceInterval) {
+        if (effectiveRecurrenceInterval) {
           const nextDueDate = addRecurrenceInterval(
             new Date(updatedInvoice.dueDate),
             effectiveRecurrenceInterval
