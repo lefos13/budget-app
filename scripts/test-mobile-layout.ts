@@ -18,10 +18,9 @@ const ROOT = path.resolve(__dirname, '..');
 
 const MIGRATED_LISTS = [
   'src/components/payments/payment-row.tsx',
-  'src/components/upcoming-bills-card.tsx',
+  'src/components/month/due-soon-card.tsx',
   'src/components/calendar/bills-list-view.tsx',
   'src/app/(app)/expenses/page.tsx',
-  'src/components/recent-expenses-card.tsx',
   'src/components/calendar/day-agenda-drawer.tsx',
   'src/components/recurring/recurring-payments-section.tsx',
 ];
