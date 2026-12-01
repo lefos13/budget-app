@@ -365,6 +365,67 @@ async function main(): Promise<void> {
     assert.deepEqual(legacyMonthlyFigures(databaseUrl), figuresAfterSecondRun, 'a second run leaves figures unchanged');
     console.log('✓ Test 7: a second run of both deploy steps is a no-op');
 
+    /*
+     * Test 8 (ticket #19): the account-deletion migration. Historical user references became
+     * nullable with ON DELETE SET NULL, so hard-deleting a user keeps shared-budget rows and their
+     * figures. The check runs on the production-shaped database the earlier steps built.
+     */
+    const shapeDb = new DatabaseSync(databasePath);
+    const nullableColumns: [string, string][] = [
+      ['Expense', 'userId'],
+      ['PlannedExpense', 'userId'],
+      ['SavingsTransaction', 'userId'],
+      ['MonthBonus', 'userId'],
+      ['ActivityLog', 'userId'],
+      ['InvoiceBill', 'paidByUserId'],
+    ];
+    for (const [table, column] of nullableColumns) {
+      const info = shapeDb.prepare(`PRAGMA table_info("${table}")`).all() as { name: string; notnull: number }[];
+      const found = info.find((entry) => entry.name === column);
+      assert.ok(found, `${table}.${column} exists`);
+      assert.equal(found!.notnull, 0, `${table}.${column} is nullable after the migration`);
+    }
+    shapeDb.close();
+    console.log('✓ Test 8a: historical user references are nullable after the migration');
+
+    const octoberFiguresBefore = await summaries();
+    const memberBills = await client.invoiceBill.findMany({ where: { paidByUserId: 'user-member' } });
+    assert.equal(memberBills.length, 3, 'the fixture has three bills paid by the member');
+    const expensesBefore = await client.expense.count({ where: { walletId: 'wallet-prod' } });
+    const billsBefore = await client.invoiceBill.count({ where: { walletId: 'wallet-prod' } });
+    await client.user.delete({ where: { id: 'user-member' } });
+
+    assert.equal(await client.user.findUnique({ where: { id: 'user-member' } }), null, 'the user row is hard-deleted');
+    assert.equal(await client.walletMember.count({ where: { userId: 'user-member' } }), 0, 'the membership cascades');
+    assert.equal(await client.wallet.count({ where: { id: 'wallet-prod' } }), 1, 'the shared budget survives');
+    assert.equal(
+      await client.expense.count({ where: { walletId: 'wallet-prod' } }),
+      expensesBefore,
+      'every expense survives'
+    );
+    assert.equal(
+      await client.invoiceBill.count({ where: { walletId: 'wallet-prod' } }),
+      billsBefore,
+      'every bill survives'
+    );
+    assert.equal(
+      await client.invoiceBill.count({ where: { walletId: 'wallet-prod', paidByUserId: null } }),
+      (await client.invoiceBill.count({ where: { walletId: 'wallet-prod' } })),
+      'every paid-by attribution belonged to the deleted member and is now null'
+    );
+    const octoberFiguresAfter = await summaries();
+    const { '2026-10': before, ...restBefore } = octoberFiguresBefore as Record<string, unknown>;
+    const { '2026-10': after, ...restAfter } = octoberFiguresAfter as Record<string, unknown>;
+    assert.deepEqual(restAfter, restBefore, 'deleting the user leaves every month figure unchanged');
+    assert.deepEqual(after, before, 'the month that member paid bills in is unchanged');
+    const figures = new DatabaseSync(databasePath);
+    const orphanPaidBy = figures
+      .prepare(`SELECT COUNT(*) AS count FROM "InvoiceBill" WHERE paidByUserId IS NOT NULL`)
+      .get() as { count: number };
+    figures.close();
+    assert.equal(orphanPaidBy.count, 0, 'no dangling paid-by reference remains');
+    console.log('✓ Test 8b: hard-deleting a user nulls the paid-by history and changes no figure');
+
     console.log('\n✅ Production-shaped upgrade rehearsal passed');
   } finally {
     if (prisma) await prisma.$disconnect().catch(() => {});

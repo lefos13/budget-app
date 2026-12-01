@@ -8,6 +8,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { safeNextPath, authHref } from '@/lib/navigation';
+import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -224,6 +225,8 @@ function ResetPasswordForm() {
                   {t('auth.backToSignIn')}
                 </Link>
               </div>
+
+              <LegalFooterLinks className="mt-4" />
             </>
           )}
         </div>

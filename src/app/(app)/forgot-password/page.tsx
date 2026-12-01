@@ -7,6 +7,7 @@ import { Wallet, Mail, ArrowRight, AlertCircle, Loader2, CheckCircle2 } from 'lu
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { authHref } from '@/lib/navigation';
+import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 
 function ForgotPasswordForm() {
   const searchParams = useSearchParams();
@@ -166,6 +167,8 @@ function ForgotPasswordForm() {
               </Link>
             </div>
           )}
+
+          <LegalFooterLinks className="mt-4" />
         </div>
       </div>
     </div>

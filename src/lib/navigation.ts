@@ -50,6 +50,16 @@ export function isNavItemActive(item: NavItem, pathname: string | null | undefin
 
 export type AuthModeId = 'mock' | 'normal';
 
+/**
+ * Legal surfaces Play Store requires to be public: the Privacy Policy and the web account-deletion
+ * entry. They render for logged-out visitors (minimal public chrome) and for signed-in users.
+ */
+export const LEGAL_PATHS = ['/privacy', '/delete-account'] as const;
+
+export function isLegalPath(pathname: string | null | undefined): boolean {
+  return pathname === '/privacy' || pathname === '/delete-account';
+}
+
 export function isAuthPath(pathname: string | null | undefined): boolean {
   return (
     pathname === '/login' ||
@@ -69,7 +79,12 @@ export function shouldRedirectAuthedAwayFrom(pathname: string | null | undefined
 
 export function isPublicPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
-  return isAuthPath(pathname) || pathname === '/invite' || pathname.startsWith('/invite/');
+  return (
+    isAuthPath(pathname) ||
+    isLegalPath(pathname) ||
+    pathname === '/invite' ||
+    pathname.startsWith('/invite/')
+  );
 }
 
 /** Pages a `next` redirect must never point back to (would loop through auth). */
