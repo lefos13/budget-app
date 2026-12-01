@@ -358,6 +358,7 @@ export async function POST(
               closedAt: b.status === 'CLOSED' ? closedAt ?? new Date() : null,
               targetAmount,
               targetMonth,
+              createdFromPayment: b.createdFromPayment === true,
               ...(createdAt ? { createdAt } : {}),
             },
           });
@@ -486,9 +487,10 @@ export async function POST(
           importedSavingsTxCount++;
         }
 
-        // 4c. Savings invariants: no negative balances; an ACTIVE linked bucket needs a pending expense —
-        //     otherwise it closes and its money moves to General (never silently lost). A free-standing
-        //     goal (one with its own target) stays ACTIVE with no linked payment.
+        // 4c. Savings invariants: no negative balances. A bucket that a payment created closes once its
+        //     last pending payment is gone and its money moves to General (never silently lost). A goal
+        //     the household created directly stays ACTIVE until they close it, target optional, and an
+        //     elderly file that does not say so is recognised by the planned payments that link it.
         const generalId = bucketRefMap.size > 0 || importedSavingsTxCount > 0 ? (await getOrCreateGeneralBucket(tx, id)).id : null;
         for (const bucketId of [...importedGoalBucketIds, ...(generalId ? [generalId] : [])]) {
           if (round2(await getBucketBalance(tx, bucketId)) < 0) {
@@ -499,7 +501,14 @@ export async function POST(
           const bucket = await tx.savingsBucket.findUnique({ where: { id: bucketId } });
           if (!bucket) continue;
           const pending = await tx.plannedExpense.count({ where: { savingsBucketId: bucketId, status: 'PENDING' } });
-          if (bucket.status === 'ACTIVE' && (pending > 0 || bucket.targetAmount !== null)) continue;
+          if (bucket.status !== 'ACTIVE') continue;
+          // A link of any status proves the bucket came from a payment (realized links are kept).
+          const linked = bucket.createdFromPayment
+            || (await tx.plannedExpense.count({ where: { savingsBucketId: bucketId } })) > 0;
+          if (linked && !bucket.createdFromPayment) {
+            await tx.savingsBucket.update({ where: { id: bucketId }, data: { createdFromPayment: true } });
+          }
+          if (!linked || pending > 0 || bucket.targetAmount !== null) continue;
           const balance = await getBucketBalance(tx, bucketId);
           if (balance > 0 && generalId) {
             await transferBetweenBuckets(tx, {
@@ -511,9 +520,7 @@ export async function POST(
               note: 'Leftover from imported bucket',
             });
           }
-          if (bucket.status === 'ACTIVE') {
-            await tx.savingsBucket.update({ where: { id: bucketId }, data: { status: 'CLOSED', closedAt: new Date() } });
-          }
+          await tx.savingsBucket.update({ where: { id: bucketId }, data: { status: 'CLOSED', closedAt: new Date() } });
         }
 
         // 5. Activity Logs

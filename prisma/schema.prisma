@@ -214,6 +214,9 @@ model SavingsBucket {
   // (targetAmount − saved) ÷ months left each month. Linked goals leave both null (per-expense rule).
   targetAmount    Float?
   targetMonth     String? // 'YYYY-MM', the month the target is reached
+  // True when the bucket exists because a planned payment linked to savings. Such a bucket closes
+  // when its last payment is gone; a goal the household created directly stays open until closed.
+  createdFromPayment Boolean           @default(false)
   wallet          Wallet               @relation(fields: [walletId], references: [id], onDelete: Cascade)
   plannedExpenses PlannedExpense[]
   transactions    SavingsTransaction[]

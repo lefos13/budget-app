@@ -107,11 +107,33 @@ function run() {
   assert.equal(linkedDec.savingsDue, 200);
   console.log('✓ 7. a linked goal keeps the per-expense contribution rule');
 
-  // 8. lifecycle: only a goal without a target auto-closes when its last payment is gone
-  assert.equal(shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: 1000 }, 0), false, 'free-standing never');
-  assert.equal(shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: null }, 0), true, 'linked, last payment gone');
-  assert.equal(shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: null }, 1), false, 'still saving');
-  assert.equal(shouldAutoCloseBucket({ kind: 'GENERAL', targetAmount: null }, 0), false, 'General is permanent');
+  // 8. lifecycle: only a bucket a payment created auto-closes when its last payment is gone; a goal
+  // the household created directly stays open until they close it, target or no target.
+  assert.equal(
+    shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: 1000, createdFromPayment: true }, 0),
+    false,
+    'a target keeps even a payment-linked bucket open'
+  );
+  assert.equal(
+    shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: null, createdFromPayment: true }, 0),
+    true,
+    'payment-linked, last payment gone'
+  );
+  assert.equal(
+    shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: null, createdFromPayment: true }, 1),
+    false,
+    'still saving'
+  );
+  assert.equal(
+    shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: null, createdFromPayment: false }, 0),
+    false,
+    'a goal created directly never auto-closes'
+  );
+  assert.equal(
+    shouldAutoCloseBucket({ kind: 'GENERAL', targetAmount: null, createdFromPayment: false }, 0),
+    false,
+    'General is permanent'
+  );
   assert.equal(isFreeStandingGoal({ kind: 'GOAL', pending: [], targetAmount: 1000 }), true);
   assert.equal(
     isFreeStandingGoal({ kind: 'GOAL', pending: [{ id: 'x', amount: 1, expectedDate: d(2027, 1) }], targetAmount: 1000 }),
@@ -135,7 +157,7 @@ function run() {
   assert.equal(nd.contributionDue, 0);
   assert.equal(nd.savingsDue, 0);
   assert.equal(nd.remainingToTarget, 500);
-  assert.equal(shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: 500 }, 0), false);
+  assert.equal(shouldAutoCloseBucket({ kind: 'GOAL', targetAmount: 500, createdFromPayment: true }, 0), false);
   console.log('✓ 10. a goal without a deadline never auto-closes and asks for nothing');
 
   // 11. year rollover is the same rule in both timezones

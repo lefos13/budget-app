@@ -57,6 +57,8 @@ export interface SavingsBucketInput {
   targetAmount?: number | null;
   /** Month ('YYYY-MM') the free-standing goal should be reached in. Null when there is no deadline. */
   targetMonth?: string | null;
+  /** True when a planned payment created this bucket; only such a bucket can auto-close. */
+  createdFromPayment?: boolean;
 }
 
 export interface ExpenseAllocation {
@@ -191,14 +193,17 @@ export function goalContribution(
 }
 
 /**
- * The one lifecycle rule for a sub-bucket: it closes on its own only when it is not a free-standing
- * goal and has no pending linked payment left. A goal with a target stays open until it is closed.
+ * The one lifecycle rule for a sub-bucket. A goal the household created directly is free-standing:
+ * it stays open until they close it (a target is optional). Only a bucket that a planned payment
+ * created auto-closes, and only when it has no pending linked payment left; a target the household
+ * added to it turns it into a goal that no longer closes on its own either.
  */
 export function shouldAutoCloseBucket(
-  bucket: Pick<SavingsBucketInput, 'kind' | 'targetAmount'>,
+  bucket: Pick<SavingsBucketInput, 'kind' | 'targetAmount' | 'createdFromPayment'>,
   pendingCount: number
 ): boolean {
   if (bucket.kind === 'GENERAL') return false;
+  if (!bucket.createdFromPayment) return false;
   if (typeof bucket.targetAmount === 'number' && bucket.targetAmount > 0) return false;
   return pendingCount === 0;
 }

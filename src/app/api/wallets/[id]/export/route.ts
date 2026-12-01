@@ -163,6 +163,7 @@ export async function GET(
         status: b.status,
         targetAmount: b.targetAmount,
         targetMonth: b.targetMonth,
+        createdFromPayment: b.createdFromPayment,
         closedAt: b.closedAt ? b.closedAt.toISOString() : null,
         createdAt: b.createdAt.toISOString(),
       })),
