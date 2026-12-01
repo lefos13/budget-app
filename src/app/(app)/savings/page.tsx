@@ -21,7 +21,7 @@ import { canAddMoney } from '@/lib/roles';
 import { apiFetch } from '@/lib/api-client';
 
 export default function SavingsPage() {
-  const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense, openAddMoney } = useApp();
+  const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense, openAddMoney, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
   const { data, staleData, error, reload } = useSavings();
   const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
@@ -60,8 +60,9 @@ export default function SavingsPage() {
   }
 
   const currency = walletData.wallet.currency || 'EUR';
-  const canEdit = walletData.userRole !== 'VIEWER';
-  const canDeposit = compareMonthKeys(selectedMonth, getCurrentMonthKey()) <= 0;
+  // Offline is read-only: balances, history and every link stay; mutations do not.
+  const canEdit = walletData.userRole !== 'VIEWER' && !isOffline;
+  const canDeposit = compareMonthKeys(selectedMonth, getCurrentMonthKey()) <= 0 && !isOffline;
   const view = data ?? staleData;
 
   const handleUnlink = async (expense: { id: string; title: string }, choice?: DispositionChoice): Promise<boolean> => {

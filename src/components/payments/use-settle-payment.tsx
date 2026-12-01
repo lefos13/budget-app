@@ -19,7 +19,7 @@ import { apiFetch } from '@/lib/api-client';
  * it gets no button). Render `element` once for the disposition dialog.
  */
 export function useSettlePayment() {
-  const { refreshWallet, showToast, currentUser } = useApp();
+  const { refreshWallet, showToast, currentUser, isOffline } = useApp();
   const { t } = useTranslation();
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const { data: savings, staleData: staleSavings } = useSavings();
@@ -101,6 +101,10 @@ export function useSettlePayment() {
   };
 
   const settle = async (payment: UpcomingPayment, choice?: DispositionChoice) => {
+    if (isOffline) {
+      showToast(t('offline.readOnlyActionNotice'));
+      return;
+    }
     setSettlingKey(payment.key);
     try {
       if (payment.source === 'PLANNED') await settlePlanned(payment, choice);

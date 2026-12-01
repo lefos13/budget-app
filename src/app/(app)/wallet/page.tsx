@@ -51,6 +51,7 @@ export default function WalletPage() {
     showToast,
     setIsInviteOpen,
     setIsNewWalletOpen,
+    isOffline,
   } = useApp();
   const { t, dateLocale } = useTranslation();
 
@@ -332,7 +333,7 @@ export default function WalletPage() {
                   id="settings-name"
                   type="text"
                   required
-                  disabled={isUpdating || !isOwner}
+                  disabled={isUpdating || !isOwner || isOffline}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className={field}
@@ -350,7 +351,7 @@ export default function WalletPage() {
                   step="any"
                   min="0"
                   required
-                  disabled={isUpdating || !isOwner}
+                  disabled={isUpdating || !isOwner || isOffline}
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
                   className={`${field} font-bold tabular-nums`}
@@ -368,7 +369,7 @@ export default function WalletPage() {
                 <select
                   id="settings-currency"
                   value={currency}
-                  disabled={isUpdating || !isOwner}
+                  disabled={isUpdating || !isOwner || isOffline}
                   onChange={(e) => setCurrency(e.target.value)}
                   className={field}
                 >
@@ -383,14 +384,21 @@ export default function WalletPage() {
                 {isOwner && (
                   <button
                     type="submit"
-                    disabled={isUpdating}
+                    disabled={isUpdating || isOffline}
+                    title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                     data-test="settings-save"
-                    className="min-h-11 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                    className="min-h-11 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {isUpdating ? t('common.saving') : t('common.saveChanges')}
                   </button>
                 )}
-                <button type="button" onClick={() => setIsNewWalletOpen(true)} className={secondaryButton}>
+                <button
+                  type="button"
+                  onClick={() => setIsNewWalletOpen(true)}
+                  disabled={isOffline}
+                  title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+                  className={`${secondaryButton} disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
                   <Plus className="w-4 h-4" />
                   <span>{t('nav.createNewWallet')}</span>
                 </button>
@@ -414,7 +422,9 @@ export default function WalletPage() {
                     type="button"
                     data-test="settings-invite"
                     onClick={() => setIsInviteOpen(true)}
-                    className={primaryButton}
+                    disabled={isOffline}
+                    title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+                    className={`${primaryButton} disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>{t('wallet.inviteSomeone')}</span>
@@ -511,7 +521,9 @@ export default function WalletPage() {
                       setSelectedCategory(null);
                       setIsCategoryModalOpen(true);
                     }}
-                    className={primaryButton}
+                    disabled={isOffline}
+                    title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+                    className={`${primaryButton} disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     <Plus className="w-4 h-4" />
                     <span>{t('categories.add')}</span>
@@ -571,12 +583,16 @@ export default function WalletPage() {
                                   setSelectedCategory(cat);
                                   setIsCategoryModalOpen(true);
                                 }}
+                                disabled={isOffline}
+                                title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                                 aria-label={`${t('categories.edit')}: ${cat.name}`}
                               />
                               <IconButton
                                 icon={Trash2}
                                 tone="rose"
                                 onClick={() => setDeletingCategoryId(deletingCategoryId === cat.id ? null : cat.id)}
+                                disabled={isOffline}
+                                title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                                 aria-label={`${t('categories.delete')}: ${cat.name}`}
                               />
                             </div>
@@ -612,9 +628,10 @@ export default function WalletPage() {
                               </button>
                               <button
                                 type="button"
-                                disabled={isDeletingCategory}
+                                disabled={isDeletingCategory || isOffline}
+                                title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                                 onClick={() => handleDeleteCategory(cat.id)}
-                                className="min-h-11 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                                className="min-h-11 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 {isDeletingCategory ? t('common.processing') : t('categories.deleteConfirm')}
                               </button>
@@ -657,10 +674,11 @@ export default function WalletPage() {
                 <p className="text-meta text-zinc-500 mt-0.5 mb-3 leading-relaxed">{t('wallet.exportDescription')}</p>
                 <button
                   type="button"
-                  disabled={isExporting}
+                  disabled={isExporting || isOffline}
+                  title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                   data-test="export-backup"
                   onClick={handleExportWallet}
-                  className={`${primaryButton} w-full`}
+                  className={`${primaryButton} w-full disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   <Download className={`w-4 h-4 ${isExporting ? 'animate-bounce' : ''}`} />
                   <span>{isExporting ? t('common.processing') : t('wallet.exportButton')}</span>
@@ -673,7 +691,9 @@ export default function WalletPage() {
                   type="button"
                   data-test="import-backup"
                   onClick={() => setIsImportModalOpen(true)}
-                  className={`${secondaryButton} w-full`}
+                  disabled={isOffline}
+                  title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+                  className={`${secondaryButton} w-full disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   <Upload className="w-4 h-4" />
                   <span>{t('wallet.importButton')}</span>

@@ -3,6 +3,7 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
@@ -25,6 +26,7 @@ interface PaymentDetailSheetProps {
  */
 export function PaymentDetailSheet({ payment, currency, canSettle, settling, onSettle, onClose }: PaymentDetailSheetProps) {
   const { t, dateLocale } = useTranslation();
+  const { isOffline } = useApp();
 
   const rows: Array<{ label: string; value: React.ReactNode; stacked?: boolean }> = [
     { label: t('payments.detailType'), value: t(paymentTypeKey(payment)) },
@@ -71,7 +73,8 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
           <button
             type="button"
             onClick={onSettle}
-            disabled={settling}
+            disabled={settling || isOffline}
+            title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
             data-test="payment-detail-settle"
             className="min-h-12 py-2.5 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >

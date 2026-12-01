@@ -22,7 +22,7 @@ import { useIsNativeShell } from '@/lib/native-bridge';
 import { apiFetch } from '@/lib/api-client';
 
 export default function ProfilePage() {
-  const { currentUser, updateCurrentUser, refreshWallet, authMode, showToast, isLoading } = useApp();
+  const { currentUser, updateCurrentUser, refreshWallet, authMode, showToast, isLoading, isOffline } = useApp();
   const isNative = useIsNativeShell();
   const { t } = useTranslation();
 
@@ -425,8 +425,9 @@ export default function ProfilePage() {
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="submit"
-            disabled={isSaving}
-            className="w-full sm:w-auto min-h-11 sm:min-h-0 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            disabled={isSaving || isOffline}
+            title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+            className="w-full sm:w-auto min-h-11 sm:min-h-0 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2"
           >
             {isSaving ? (
               <>

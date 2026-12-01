@@ -21,7 +21,7 @@ interface BlockedBudget {
  * acknowledgement is ticked. A `409` names the shared budgets that still need a new owner.
  */
 export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }) {
-  const { currentUser, authMode, logout, showToast } = useApp();
+  const { currentUser, authMode, logout, showToast, isOffline } = useApp();
   const { t } = useTranslation();
 
   const [password, setPassword] = useState('');
@@ -33,7 +33,7 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
   if (!currentUser) return null;
 
   const isMockMode = authMode !== 'normal';
-  const canSubmit = !isMockMode && confirmed && password.length > 0 && !isDeleting;
+  const canSubmit = !isMockMode && confirmed && password.length > 0 && !isDeleting && !isOffline;
 
   const handleDelete = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -208,6 +208,7 @@ export function AccountDeletionCard({ id = 'account-deletion' }: { id?: string }
             type="submit"
             data-test="account-deletion-submit"
             disabled={!canSubmit}
+            title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
             className="w-full min-h-11 px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-md shadow-rose-600/20 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-rose-600 flex items-center justify-center gap-2"
           >
             {isDeleting ? (

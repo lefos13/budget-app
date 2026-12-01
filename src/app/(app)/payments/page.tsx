@@ -38,7 +38,7 @@ export default function PaymentsPage() {
 }
 
 function PaymentsScreen() {
-  const { walletData, isLoading, openAddForm } = useApp();
+  const { walletData, isLoading, openAddForm, isOffline } = useApp();
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const view: PaymentsView = paymentsViewFromQuery(searchParams.get('view'));
@@ -144,7 +144,9 @@ function PaymentsScreen() {
             <button
               type="button"
               onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
-              className="min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              disabled={isOffline}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+              className="min-h-11 shrink-0 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>{t('payments.add')}</span>
@@ -254,7 +256,9 @@ function PaymentsScreen() {
               <button
                 type="button"
                 onClick={() => openAddForm({ kind: 'TO_PAY', repeat: view === 'repeating' ? 'MONTHLY' : 'NONE' })}
-                className={emptyActionClass}
+                disabled={isOffline}
+                title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+                className={`${emptyActionClass} disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 {empty.action}

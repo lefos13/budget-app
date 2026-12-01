@@ -18,7 +18,7 @@ export function MobileBottomBar() {
   const pathname = usePathname();
   const { t } = useTranslation();
   const badge = usePaymentsBadge();
-  const { openAddForm } = useApp();
+  const { openAddForm, isOffline } = useApp();
 
   return (
     <>
@@ -37,8 +37,11 @@ export function MobileBottomBar() {
                     onClick={() => openAddForm()}
                     aria-label={t.nav.add}
                     aria-haspopup="dialog"
+                    aria-disabled={isOffline}
+                    disabled={isOffline}
+                    title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                     data-test="bottom-bar-add"
-                    className="size-[52px] shrink-0 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30 transition-[transform,background-color] cursor-pointer"
+                    className="size-[52px] shrink-0 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30 transition-[transform,background-color] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
                   >
                     <Plus className="w-6 h-6" strokeWidth={2.5} />
                   </button>

@@ -13,6 +13,7 @@ import { ItemRow } from '@/components/ui/item-row';
 import { Dialog } from '@/components/ui/dialog';
 import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
 import { apiFetch } from '@/lib/api-client';
+import { isNetworkError } from '@/lib/offline-snapshot';
 
 type SortKey = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc';
 const SORT_KEYS: SortKey[] = ['date-desc', 'date-asc', 'amount-desc', 'amount-asc'];
@@ -46,7 +47,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 export default function ExpensesPage() {
-  const { walletData, activeWalletId, isLoading, openAddForm, setIsNewWalletOpen, selectedMonth } = useApp();
+  const { walletData, activeWalletId, isLoading, openAddForm, setIsNewWalletOpen, selectedMonth, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
 
   const [expensesList, setExpensesList] = useState<ExpenseItem[]>([]);
@@ -62,7 +63,8 @@ export default function ExpensesPage() {
   const isFetched = Boolean(currentFetchKey && fetchedKey === currentFetchKey);
 
   useEffect(() => {
-    if (!activeWalletId) return;
+    // Offline: the cached walletData.monthExpenses is the whole list; never clear or refetch it.
+    if (!activeWalletId || isOffline) return;
     let isMounted = true;
     const fetchKey = `${activeWalletId}:${selectedMonth}`;
     const fetchExpenses = async () => {
@@ -76,14 +78,15 @@ export default function ExpensesPage() {
           }
         }
       } catch (err) {
-        console.error('Failed to fetch full expenses:', err);
+        // A network failure keeps the snapshot list already on screen.
+        if (!isNetworkError(err)) console.error('Failed to fetch full expenses:', err);
       }
     };
     void fetchExpenses();
     return () => {
       isMounted = false;
     };
-  }, [activeWalletId, selectedMonth, walletData]);
+  }, [activeWalletId, selectedMonth, walletData, isOffline]);
 
   const currency = walletData?.wallet.currency || 'EUR';
   const effectiveExpenses = useMemo(() => {
@@ -174,7 +177,9 @@ export default function ExpensesPage() {
         <button
           type="button"
           onClick={() => openAddForm()}
-          className="min-w-0 max-w-full min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center break-words shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          disabled={isOffline}
+          title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+          className="min-w-0 max-w-full min-h-11 sm:min-h-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center break-words shadow-md shadow-emerald-600/20 flex items-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
         >
           <Plus className="w-4 h-4" />
           <span>{t('expenses.addNew')}</span>

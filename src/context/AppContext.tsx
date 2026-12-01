@@ -13,6 +13,15 @@ import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 import { apiFetch, hydrateSessionToken, storeSessionToken } from '@/lib/api-client';
 import { isNativeShell } from '@/lib/native-bridge';
+import {
+  clearAllOfflineSnapshots,
+  isNetworkError,
+  readOfflineSession,
+  readWalletSnapshot,
+  saveOfflineSession,
+  saveWalletSnapshot,
+  shouldBootOfflineSnapshot,
+} from '@/lib/offline-snapshot';
 
 export interface User {
   id: string;
@@ -186,6 +195,13 @@ interface AppContextType {
   isLoading: boolean;
   refreshWallet: () => Promise<void>;
   refreshWallets: () => Promise<void>;
+  // Read-only offline snapshot
+  isOffline: boolean;
+  isUsingSnapshot: boolean;
+  snapshotUpdatedAt: string | null;
+  isOfflineNoSnapshot: boolean;
+  isRetryingConnection: boolean;
+  retryConnection: () => Promise<void>;
   // Month state
   selectedMonth: string;
   setSelectedMonth: (key: string) => void;
@@ -354,8 +370,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     activeWalletIdRef.current = activeWalletId;
   }, [activeWalletId]);
   const [walletData, setWalletData] = useState<WalletDetailData | null>(null);
+  const walletDataRef = useRef<WalletDetailData | null>(null);
+  useEffect(() => {
+    walletDataRef.current = walletData;
+  }, [walletData]);
+  const selectedMonthRef = useRef(selectedMonth);
+  useEffect(() => {
+    selectedMonthRef.current = selectedMonth;
+  }, [selectedMonth]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  /*
+   * Read-only offline state. Every value starts at its "online" default so server rendering and
+   * the first client render agree; `navigator.onLine` is only read from effects or event handlers.
+   */
+  const [isOffline, setIsOffline] = useState(false);
+  const [isUsingSnapshot, setIsUsingSnapshot] = useState(false);
+  const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<string | null>(null);
+  const [isOfflineNoSnapshot, setIsOfflineNoSnapshot] = useState(false);
+  const [isRetryingConnection, setIsRetryingConnection] = useState(false);
+  const retryingConnectionRef = useRef(false);
+  const wasOfflineRef = useRef(false);
+  useEffect(() => {
+    if (isOffline) wasOfflineRef.current = true;
+  }, [isOffline]);
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((msg: string, action?: ToastAction) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToastMessage(msg);
+    setToastAction(action ?? null);
+    toastTimer.current = setTimeout(() => {
+      setToastMessage(null);
+      setToastAction(null);
+    }, action ? 8000 : 4000);
+  }, []);
+
+  /* Every write entry point answers the same way while offline: explain, never open. */
+  const guardOfflineWrite = useCallback((): boolean => {
+    if (!isOffline) return false;
+    showToast(t('offline.readOnlyActionNotice'));
+    return true;
+  }, [isOffline, showToast, t]);
 
   const [isAddExpenseOpen, setIsAddExpenseOpenState] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
@@ -366,8 +426,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [modalInitialExpenseKind, setModalInitialExpenseKind] = useState<'ACTUAL' | 'PLANNED' | null>(null);
   const [modalInitialType, setModalInitialType] = useState<'BILL' | 'SUBSCRIPTION' | null>(null);
   const [modalInitialRecurring, setModalInitialRecurring] = useState(false);
-  const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [isNewWalletOpen, setIsNewWalletOpen] = useState(false);
+  const [isInviteOpenState, setIsInviteOpenState] = useState(false);
+  const [isNewWalletOpenState, setIsNewWalletOpenState] = useState(false);
 
   const setIsAddExpenseOpen = useCallback((open: boolean) => {
     setIsAddExpenseOpenState(open);
@@ -390,7 +450,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const [addForm, setAddForm] = useState<AddFormPreset | null>(null);
-  const openAddForm = useCallback((preset: AddFormPreset = {}) => setAddForm(preset), []);
+  const openAddForm = useCallback(
+    (preset: AddFormPreset = {}) => {
+      if (guardOfflineWrite()) return;
+      setAddForm(preset);
+    },
+    [guardOfflineWrite]
+  );
   const closeAddForm = useCallback(() => setAddForm(null), []);
 
   /*
@@ -398,51 +464,77 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    * add form's own entry point can hand over without stacking two dialogs.
    */
   const [addMoney, setAddMoney] = useState<AddMoneyPreset | null>(null);
-  const openAddMoney = useCallback((preset: AddMoneyPreset = {}) => {
-    setAddForm(null);
-    setAddMoney(preset);
-  }, []);
+  const openAddMoney = useCallback(
+    (preset: AddMoneyPreset = {}) => {
+      if (guardOfflineWrite()) return;
+      setAddForm(null);
+      setAddMoney(preset);
+    },
+    [guardOfflineWrite]
+  );
   const closeAddMoney = useCallback(() => setAddMoney(null), []);
 
   /* Old entry points keep their signatures but all open the one add form. */
-  const openAddExpense = useCallback((dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => {
-    setAddForm({ date: dateStr, kind: kind === 'PLANNED' ? 'TO_PAY' : 'DONE' });
-  }, []);
+  const openAddExpense = useCallback(
+    (dateStr?: string, kind?: 'ACTUAL' | 'PLANNED') => {
+      if (guardOfflineWrite()) return;
+      setAddForm({ date: dateStr, kind: kind === 'PLANNED' ? 'TO_PAY' : 'DONE' });
+    },
+    [guardOfflineWrite]
+  );
 
-  const openEditExpense = useCallback((expense: ExpenseItem) => {
-    setEditingExpense(expense);
-    setEditingPlannedExpense(null);
-    setIsAddExpenseOpenState(true);
-  }, []);
+  const openEditExpense = useCallback(
+    (expense: ExpenseItem) => {
+      if (guardOfflineWrite()) return;
+      setEditingExpense(expense);
+      setEditingPlannedExpense(null);
+      setIsAddExpenseOpenState(true);
+    },
+    [guardOfflineWrite]
+  );
 
-  const openEditPlannedExpense = useCallback((planned: PlannedExpenseItem) => {
-    setEditingPlannedExpense(planned);
-    setEditingExpense(null);
-    setIsAddExpenseOpenState(true);
-  }, []);
+  const openEditPlannedExpense = useCallback(
+    (planned: PlannedExpenseItem) => {
+      if (guardOfflineWrite()) return;
+      setEditingPlannedExpense(planned);
+      setEditingExpense(null);
+      setIsAddExpenseOpenState(true);
+    },
+    [guardOfflineWrite]
+  );
 
-  const openAddInvoice = useCallback((dateStr?: string, type?: 'BILL' | 'SUBSCRIPTION', recurring = false) => {
-    setAddForm({ date: dateStr, kind: 'TO_PAY', repeat: recurring || type === 'SUBSCRIPTION' ? 'MONTHLY' : 'NONE' });
-  }, []);
+  const openAddInvoice = useCallback(
+    (dateStr?: string, type?: 'BILL' | 'SUBSCRIPTION', recurring = false) => {
+      if (guardOfflineWrite()) return;
+      setAddForm({ date: dateStr, kind: 'TO_PAY', repeat: recurring || type === 'SUBSCRIPTION' ? 'MONTHLY' : 'NONE' });
+    },
+    [guardOfflineWrite]
+  );
 
-  const openEditInvoice = useCallback((invoice: InvoiceItem) => {
-    setEditingInvoice(invoice);
-    setIsAddInvoiceOpenState(true);
-  }, []);
+  const openEditInvoice = useCallback(
+    (invoice: InvoiceItem) => {
+      if (guardOfflineWrite()) return;
+      setEditingInvoice(invoice);
+      setIsAddInvoiceOpenState(true);
+    },
+    [guardOfflineWrite]
+  );
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setIsInviteOpen = useCallback(
+    (open: boolean) => {
+      if (open && guardOfflineWrite()) return;
+      setIsInviteOpenState(open);
+    },
+    [guardOfflineWrite]
+  );
 
-  const showToast = useCallback((msg: string, action?: ToastAction) => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToastMessage(msg);
-    setToastAction(action ?? null);
-    toastTimer.current = setTimeout(() => {
-      setToastMessage(null);
-      setToastAction(null);
-    }, action ? 8000 : 4000);
-  }, []);
+  const setIsNewWalletOpen = useCallback(
+    (open: boolean) => {
+      if (open && guardOfflineWrite()) return;
+      setIsNewWalletOpenState(open);
+    },
+    [guardOfflineWrite]
+  );
 
   const getHeaders = useCallback(() => {
     const headers: Record<string, string> = {
@@ -467,7 +559,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const res = await apiFetch('/api/auth/me', { credentials: 'include' });
           if (res.ok) {
             const data = await res.json();
-            if (isMounted) setCurrentUserState(data.user || null);
+            if (isMounted) {
+              setCurrentUserState(data.user || null);
+              setIsOffline(false);
+              setIsOfflineNoSnapshot(false);
+            }
+          } else if (res.status === 401 || res.status === 403) {
+            // Genuinely signed out: never substitute the offline cache for a rejected session.
+            if (isMounted) {
+              setCurrentUserState(null);
+              setIsOffline(false);
+              setIsOfflineNoSnapshot(false);
+              setIsUsingSnapshot(false);
+              setSnapshotUpdatedAt(null);
+            }
           } else {
             if (isMounted) setCurrentUserState(null);
           }
@@ -480,11 +585,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               const savedUserId = typeof window !== 'undefined' ? localStorage.getItem('aura_active_user_id') : null;
               const found = data.users.find((u: User) => u.id === savedUserId);
               setCurrentUserState(found || data.users[0] || null);
+              setIsOffline(false);
+              setIsOfflineNoSnapshot(false);
             }
           }
         }
       } catch (err) {
-        console.error('Failed to load user:', err);
+        const cachedSession = readOfflineSession();
+        const navigatorOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+        const networkError = isNetworkError(err);
+        const offline = networkError || !navigatorOnline;
+
+        if (offline && isMounted) {
+          setIsOffline(true);
+          const canBoot = shouldBootOfflineSnapshot({
+            navigatorOnline,
+            networkError,
+            hasCachedSession: Boolean(cachedSession),
+          });
+
+          if (canBoot && cachedSession) {
+            setCurrentUserState(cachedSession.user);
+            setWallets(cachedSession.wallets);
+            setActiveWalletIdState(cachedSession.activeWalletId);
+            activeWalletIdRef.current = cachedSession.activeWalletId;
+
+            const snapshot = cachedSession.activeWalletId
+              ? readWalletSnapshot(
+                  cachedSession.user.id,
+                  cachedSession.activeWalletId,
+                  selectedMonthRef.current
+                )
+              : null;
+            if (snapshot) {
+              setWalletData(snapshot.walletData);
+              setSnapshotUpdatedAt(snapshot.savedAt);
+              setIsUsingSnapshot(true);
+              setIsOfflineNoSnapshot(false);
+            } else {
+              setWalletData(null);
+              setSnapshotUpdatedAt(null);
+              setIsUsingSnapshot(false);
+              setIsOfflineNoSnapshot(true);
+            }
+          } else {
+            // First-ever offline launch (or a cache without a policy): render the empty state.
+            setWalletData(null);
+            setIsUsingSnapshot(false);
+            setSnapshotUpdatedAt(null);
+            setIsOfflineNoSnapshot(true);
+          }
+        } else {
+          console.error('Failed to load user:', err);
+        }
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -509,13 +662,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         hasUser: !!currentUser,
         isNative: isNativeShell(),
       });
-      if (!currentUser && !landing && !isPublicPath(pathname)) {
+      if (!currentUser && !landing && !isPublicPath(pathname) && !isOfflineNoSnapshot) {
         router.push(authHref('login', pathname));
       } else if (currentUser && shouldRedirectAuthedAwayFrom(pathname)) {
         router.push(safeNextPath(new URLSearchParams(window.location.search).get('next')));
       }
     }
-  }, [authMode, currentUser, isAuthLoading, pathname, router]);
+  }, [authMode, currentUser, isAuthLoading, pathname, router, isOfflineNoSnapshot]);
 
   const setAuthMode = (mode: AuthMode) => {
     setActiveAuthMode(mode);
@@ -539,11 +692,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       // Native shells keep the Bearer token themselves; drop it on sign-out.
       storeSessionToken(null);
+      // Signing out (or deleting the account, which calls logout) purges the offline cache too.
+      clearAllOfflineSnapshots();
       setCurrentUserState(null);
       setWalletData(null);
       setWallets([]);
       setActiveWalletIdState(null);
       activeWalletIdRef.current = null;
+      setIsOffline(false);
+      setIsUsingSnapshot(false);
+      setSnapshotUpdatedAt(null);
+      setIsOfflineNoSnapshot(false);
       if (typeof window !== 'undefined') {
         localStorage.removeItem('aura_active_user_id');
         localStorage.removeItem('aura_active_wallet_id');
@@ -611,9 +770,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             localStorage.removeItem('aura_active_wallet_id');
           }
         }
+
+        // Cache the session so the next cold launch can boot read-only without the network.
+        saveOfflineSession({ user: currentUser, wallets: walletList, activeWalletId: targetId });
+        setIsOffline(false);
+        setIsOfflineNoSnapshot(false);
       }
+      // An HTTP error (4xx/5xx) is not an offline signal, and there is nothing new to cache.
     } catch (err) {
-      console.error('Failed to load wallets:', err);
+      if (isNetworkError(err)) {
+        setIsOffline(true);
+        const cachedSession = readOfflineSession();
+        if (cachedSession && cachedSession.user.id === currentUser.id) {
+          // Keep whatever is already in memory; fall back to the cached list on a cold boot.
+          setWallets((prev) => (prev.length > 0 ? prev : cachedSession.wallets));
+          if (!activeWalletIdRef.current && cachedSession.activeWalletId) {
+            setActiveWalletIdState(cachedSession.activeWalletId);
+            activeWalletIdRef.current = cachedSession.activeWalletId;
+          }
+          const activeId = activeWalletIdRef.current;
+          if (activeId) {
+            const snapshot = readWalletSnapshot(currentUser.id, activeId, selectedMonthRef.current);
+            if (snapshot) setIsUsingSnapshot(true);
+          }
+        }
+      } else {
+        console.error('Failed to load wallets:', err);
+      }
     }
   }, [currentUser, getHeaders]);
 
@@ -662,15 +845,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const status = displayInvoiceStatus(inv, today);
           return { ...inv, status, overdue: status === 'OVERDUE' };
         });
-        setWalletData({ ...data, today, invoices });
+        const normalized: WalletDetailData = { ...data, today, invoices };
+        setWalletData(normalized);
+
+        const snapshotUserId = normalized.currentUser?.id ?? currentUser?.id;
+        if (snapshotUserId) saveWalletSnapshot(snapshotUserId, normalized);
+        setIsOffline(false);
+        setIsUsingSnapshot(false);
+        setIsOfflineNoSnapshot(false);
+        setSnapshotUpdatedAt(null);
       }
       setIsLoading(false);
     } catch (err) {
       if (requestId !== walletRequestCounterRef.current) return;
-      console.error('Failed to fetch wallet details:', err);
+      if (isNetworkError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        // Read-only fallback: the preferred month first, then the latest snapshot for the budget.
+        setIsOffline(true);
+        const userId = currentUser?.id ?? '';
+        const snapshot = userId ? readWalletSnapshot(userId, activeWalletId, selectedMonthRef.current) : null;
+        if (snapshot) {
+          setWalletData(snapshot.walletData);
+          setIsUsingSnapshot(true);
+          setSnapshotUpdatedAt(snapshot.savedAt);
+          setIsOfflineNoSnapshot(false);
+        } else {
+          setIsUsingSnapshot(false);
+          setSnapshotUpdatedAt(null);
+          // Keep figures already in memory; only a truly empty screen gets the empty state.
+          setIsOfflineNoSnapshot(!walletDataRef.current);
+        }
+      } else {
+        console.error('Failed to fetch wallet details:', err);
+      }
       setIsLoading(false);
     }
-  }, [activeWalletId, selectedMonth, getHeaders]);
+  }, [activeWalletId, selectedMonth, getHeaders, currentUser]);
 
   useEffect(() => {
     let isMounted = true;
@@ -692,6 +901,112 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [activeWalletId, refreshWallet]);
 
+  /*
+   * "Retry" from the offline banner. One retry at a time: re-check the session when we never had
+   * one, then reload budgets and the active month. Success clears every offline flag through the
+   * normal refresh paths; a still-offline retry keeps the snapshot (or the empty state) quietly.
+   */
+  const retryConnection = useCallback(async () => {
+    if (retryingConnectionRef.current) return;
+    retryingConnectionRef.current = true;
+    setIsRetryingConnection(true);
+    const wasOffline = wasOfflineRef.current;
+
+    try {
+      let user = currentUser;
+
+      if (!user) {
+        if (authMode === 'normal') {
+          if (isNativeShell()) await hydrateSessionToken();
+          const res = await apiFetch('/api/auth/me', { credentials: 'include' });
+          if (res.ok) {
+            const data = await res.json();
+            user = data.user ?? null;
+            if (user) {
+              setCurrentUserState(user);
+              setIsOffline(false);
+              setIsOfflineNoSnapshot(false);
+            }
+          } else if (res.status === 401 || res.status === 403) {
+            setIsOffline(false);
+            setIsOfflineNoSnapshot(false);
+            return;
+          }
+        } else {
+          const res = await apiFetch('/api/users');
+          if (res.ok) {
+            const data = await res.json();
+            const list: User[] = data.users || [];
+            setUsers(list);
+            const savedUserId = typeof window !== 'undefined' ? localStorage.getItem('aura_active_user_id') : null;
+            user = list.find((u) => u.id === savedUserId) || list[0] || null;
+            if (user) {
+              setCurrentUserState(user);
+              setIsOffline(false);
+              setIsOfflineNoSnapshot(false);
+            }
+          }
+        }
+      }
+
+      if (!user) {
+        if (typeof navigator === 'undefined' || navigator.onLine === false) {
+          setIsOffline(true);
+          setIsOfflineNoSnapshot(true);
+        }
+        return;
+      }
+
+      /*
+       * When the session was just recovered, the currentUser/activeWalletId effects own the first
+       * load; refreshing here would still close over the old (null) values.
+       */
+      if (currentUser) {
+        await refreshWallets();
+        await refreshWallet();
+      }
+
+      if (wasOffline && (typeof navigator === 'undefined' || navigator.onLine)) {
+        showToast(t('offline.backOnlineToast'));
+        wasOfflineRef.current = false;
+      }
+    } catch (err) {
+      if (!isNetworkError(err)) console.error('Failed to retry connection:', err);
+      setIsOffline(true);
+    } finally {
+      retryingConnectionRef.current = false;
+      setIsRetryingConnection(false);
+    }
+  }, [authMode, currentUser, refreshWallet, refreshWallets, showToast, t]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOffline = () => {
+      setIsOffline(true);
+      wasOfflineRef.current = true;
+      if (walletDataRef.current) {
+        // The figures already on screen become the read-only snapshot.
+        setIsUsingSnapshot(true);
+        setSnapshotUpdatedAt((previous) => previous ?? new Date().toISOString());
+        setIsOfflineNoSnapshot(false);
+      } else {
+        setIsOfflineNoSnapshot(true);
+      }
+    };
+
+    const handleOnline = () => {
+      void retryConnection();
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [retryConnection]);
+
   return (
     <AppContext.Provider
       value={{
@@ -707,6 +1022,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         refreshWallet,
         refreshWallets,
+        isOffline,
+        isUsingSnapshot,
+        snapshotUpdatedAt,
+        isOfflineNoSnapshot,
+        isRetryingConnection,
+        retryConnection,
         selectedMonth,
         setSelectedMonth,
         goToPrevMonth,
@@ -737,9 +1058,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         closeAddMoney,
         openAddExpense,
         openAddInvoice,
-        isInviteOpen,
+        isInviteOpen: isInviteOpenState,
         setIsInviteOpen,
-        isNewWalletOpen,
+        isNewWalletOpen: isNewWalletOpenState,
         setIsNewWalletOpen,
         toastMessage,
         showToast,
