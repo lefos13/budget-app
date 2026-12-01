@@ -17,6 +17,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { interpolate } from '@/lib/i18n/translator';
+import { renderActivityDetails } from '@/lib/activity-log';
 import { roleBadgeClass, roleLabel } from '@/lib/roles';
 import { useApp, CategoryWithSpent } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -718,7 +719,7 @@ export default function WalletPage() {
                       <div className={`w-2 h-2 rounded-full ${dotColor} mt-1.5 shrink-0`} />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{actionTitle}</p>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mt-0.5 break-words">{log.details}</p>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mt-0.5 break-words">{renderActivityDetails(log.details, t)}</p>
                         <div className="flex flex-wrap items-center gap-1.5 text-meta text-zinc-400 mt-1">
                           <Clock className="w-3 h-3" />
                           <span>{formatDate(log.timestamp, 'MMM d, yyyy · h:mm a', dateLocale)}</span>

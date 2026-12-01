@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function PATCH(
   req: NextRequest,
@@ -139,7 +140,10 @@ export async function PATCH(
         walletId: id,
         userId: user.id,
         action: 'CATEGORY_UPDATED',
-        details: `${user.name} updated category "${updated.name}"`,
+        details: encodeActivityDetails('CATEGORY_UPDATED', {
+          user: user.name,
+          name: updated.name,
+        }),
       },
     });
 
@@ -229,7 +233,10 @@ export async function DELETE(
           walletId: id,
           userId: user.id,
           action: 'CATEGORY_DELETED',
-          details: `${user.name} deleted category "${category.name}"`,
+          details: encodeActivityDetails('CATEGORY_DELETED', {
+            user: user.name,
+            name: category.name,
+          }),
         },
       });
 

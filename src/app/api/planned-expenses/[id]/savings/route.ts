@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { canLinkToSavings } from '@/lib/savings';
 import { isValidMonthKey } from '@/lib/month';
 import {
@@ -130,7 +131,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             walletId: plannedExpense.walletId,
             userId: user.id,
             action: 'SAVINGS_BUCKET_CREATED',
-            details: `${user.name} created savings bucket "${bucket.name}"`,
+            details: encodeActivityDetails('SAVINGS_BUCKET_CREATED', {
+              user: user.name,
+              name: bucket.name,
+            }),
           },
         });
       } else {
@@ -157,7 +161,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           walletId: plannedExpense.walletId,
           userId: user.id,
           action: 'PLANNED_EXPENSE_LINKED',
-          details: `${user.name} is saving for "${plannedExpense.title}" in "${bucket.name}"`,
+          details: encodeActivityDetails('PLANNED_EXPENSE_LINKED', {
+            user: user.name,
+            title: plannedExpense.title,
+            bucket: bucket.name,
+          }),
         },
       });
 
@@ -205,7 +213,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
           walletId: plannedExpense.walletId,
           userId: user.id,
           action: 'PLANNED_EXPENSE_UNLINKED',
-          details: `${user.name} stopped saving for "${plannedExpense.title}" in "${bucket?.name ?? ''}"`,
+          details: encodeActivityDetails('PLANNED_EXPENSE_UNLINKED', {
+            user: user.name,
+            title: plannedExpense.title,
+            bucket: bucket?.name ?? '',
+          }),
         },
       });
       const lifecycle = await closeBucketIfEmpty(tx, bucketId, user, disposition);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   displayInvoiceStatus,
   parseCalendarDateInput,
@@ -242,13 +243,18 @@ export async function PATCH(
       },
     });
 
-    const typeLabel = updatedInvoice.type === 'SUBSCRIPTION' ? 'subscription' : 'bill';
     await prisma.activityLog.create({
       data: {
         walletId: invoice.walletId,
         userId: user.id,
         action: updatedInvoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_UPDATED' : 'BILL_UPDATED',
-        details: `${user.name} updated ${typeLabel} "${updatedInvoice.title}"`,
+        details: encodeActivityDetails(
+          updatedInvoice.type === 'SUBSCRIPTION' ? 'SUBSCRIPTION_UPDATED' : 'BILL_UPDATED',
+          {
+            user: user.name,
+            title: updatedInvoice.title,
+          }
+        ),
       },
     });
 

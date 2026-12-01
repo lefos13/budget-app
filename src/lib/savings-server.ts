@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { encodeActivityDetails } from './activity-log';
 import { getCurrentUser } from './session';
 import { round2, shouldAutoCloseBucket, SavingsBucketInput } from './savings';
 import { getCurrentMonthKey, getMonthKey, compareMonthKeys } from './month';
@@ -197,10 +198,16 @@ export async function closeBucket(
       action: 'SAVINGS_BUCKET_CLOSED',
       details:
         leftover > 0
-          ? `${user.name} closed savings bucket "${bucket.name}" and moved €${leftover.toFixed(2)} to ${
-              disposition?.type === 'GENERAL' ? 'General savings' : 'another bucket'
-            }`
-          : `${user.name} closed savings bucket "${bucket.name}"`,
+          ? encodeActivityDetails(
+              disposition?.type === 'GENERAL'
+                ? 'SAVINGS_BUCKET_CLOSED_TO_GENERAL'
+                : 'SAVINGS_BUCKET_CLOSED_TO_OTHER',
+              { user: user.name, name: bucket.name, amount: leftover.toFixed(2) }
+            )
+          : encodeActivityDetails('SAVINGS_BUCKET_CLOSED_EMPTY', {
+              user: user.name,
+              name: bucket.name,
+            }),
     },
   });
   return { closed: true, movedTo, leftover };

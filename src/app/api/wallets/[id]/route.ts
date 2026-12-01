@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import { monthlyEquivalent, pickSeriesOccurrences } from '@/lib/recurrence';
 import { computeMonthSummary } from '@/lib/month-summary';
@@ -339,7 +340,10 @@ export async function PATCH(
         walletId: id,
         userId: user.id,
         action: 'WALLET_UPDATED',
-        details: `Updated wallet settings (Budget: ${updated.currency} ${updated.monthlyBudget})`,
+        details: encodeActivityDetails('WALLET_UPDATED', {
+          currency: updated.currency,
+          budget: updated.monthlyBudget,
+        }),
       },
     });
 

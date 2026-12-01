@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { compareMonthKeys, getCurrentMonthKey, isValidMonthKey } from '@/lib/month';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   closeBucketIfEmpty,
   parseAmount,
@@ -104,8 +105,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ bu
           userId: user.id,
           action: data.name ? 'SAVINGS_BUCKET_RENAMED' : 'SAVINGS_GOAL_UPDATED',
           details: data.name
-            ? `${user.name} renamed savings bucket "${bucket.name}" to "${data.name}"`
-            : `${user.name} updated the target of "${bucket.name}"`,
+            ? encodeActivityDetails('SAVINGS_BUCKET_RENAMED', {
+                user: user.name,
+                oldName: bucket.name,
+                newName: data.name,
+              })
+            : encodeActivityDetails('SAVINGS_GOAL_UPDATED', {
+                user: user.name,
+                name: bucket.name,
+              }),
         },
       });
       // Removing a goal's target turns it back into a linked bucket: with no pending payment it must close.

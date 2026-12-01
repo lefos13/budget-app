@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { round2 } from '@/lib/savings';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { getBucketBalance, loadBucketForWrite, parseAmount, SavingsRequestError } from '@/lib/savings-server';
 
 /**
@@ -69,9 +70,41 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
           walletId: bucket.walletId,
           userId: user.id,
           action: bucket.kind === 'GENERAL' ? 'SAVINGS_GENERAL_ADJUSTED' : 'SAVINGS_BUCKET_ADJUSTED',
-          details: `${user.name} manually ${direction === 'IN' ? 'added' : 'removed'} €${amount.toFixed(2)} ${
-            direction === 'IN' ? 'to' : 'from'
-          } ${bucket.kind === 'GENERAL' ? 'General savings' : `"${bucket.name}"`}${trimmedNote ? ` ("${trimmedNote}")` : ''}`,
+          details:
+            bucket.kind === 'GENERAL'
+              ? direction === 'IN'
+                ? trimmedNote
+                  ? encodeActivityDetails('SAVINGS_ADJUST_GENERAL_IN_NOTE', {
+                      user: user.name,
+                      amount: amount.toFixed(2),
+                      note: trimmedNote,
+                    })
+                  : encodeActivityDetails('SAVINGS_ADJUST_GENERAL_IN', {
+                      user: user.name,
+                      amount: amount.toFixed(2),
+                    })
+                : trimmedNote
+                ? encodeActivityDetails('SAVINGS_ADJUST_GENERAL_OUT_NOTE', {
+                    user: user.name,
+                    amount: amount.toFixed(2),
+                    note: trimmedNote,
+                  })
+                : encodeActivityDetails('SAVINGS_ADJUST_GENERAL_OUT', {
+                    user: user.name,
+                    amount: amount.toFixed(2),
+                  })
+              : trimmedNote
+              ? encodeActivityDetails('SAVINGS_ADJUST_GOAL_IN_NOTE', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  name: bucket.name,
+                  note: trimmedNote,
+                })
+              : encodeActivityDetails('SAVINGS_ADJUST_GOAL_IN', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  name: bucket.name,
+                }),
         },
       });
       return created;

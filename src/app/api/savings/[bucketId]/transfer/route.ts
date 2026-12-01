@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { round2 } from '@/lib/savings';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   getBucketBalance,
   loadBucketForWrite,
@@ -60,13 +61,30 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
         amount,
         userId: user.id,
       });
-      const label = (b: { kind: string; name: string }) => (b.kind === 'GENERAL' ? 'General savings' : b.name);
       await tx.activityLog.create({
         data: {
           walletId: bucket.walletId,
           userId: user.id,
           action: 'SAVINGS_TRANSFER',
-          details: `${user.name} moved €${amount.toFixed(2)} from "${label(bucket)}" to "${label(target)}"`,
+          details:
+            bucket.kind === 'GENERAL'
+              ? encodeActivityDetails('SAVINGS_TRANSFER_GENERAL_TO_GOAL', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  to: target.name,
+                })
+              : target.kind === 'GENERAL'
+              ? encodeActivityDetails('SAVINGS_TRANSFER_GOAL_TO_GENERAL', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  from: bucket.name,
+                })
+              : encodeActivityDetails('SAVINGS_TRANSFER_GOAL_TO_GOAL', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  from: bucket.name,
+                  to: target.name,
+                }),
         },
       });
       return { fromBucketId: bucket.id, toBucketId: target.id, amount };

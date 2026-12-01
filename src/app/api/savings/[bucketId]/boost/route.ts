@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { round2 } from '@/lib/savings';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import {
   getBucketBalance,
   loadBucketForWrite,
@@ -60,7 +61,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
           walletId: bucket.walletId,
           userId: user.id,
           action: 'SAVINGS_BUDGET_BOOST',
-          details: `${user.name} used €${amount.toFixed(2)} from General savings as extra budget`,
+          details: encodeActivityDetails('SAVINGS_BUDGET_BOOST', {
+            user: user.name,
+            amount: amount.toFixed(2),
+          }),
         },
       });
       return created;

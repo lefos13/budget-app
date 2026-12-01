@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import { canAddMoney } from '@/lib/roles';
 import { parseAmount } from '@/lib/savings-server';
@@ -59,7 +60,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           walletId: id,
           userId: user.id,
           action: 'BONUS_ADDED',
-          details: `${user.name} added €${amount.toFixed(2)} bonus budget to ${created.monthKey}${label ? ` (${label})` : ''}`,
+          details: label
+            ? encodeActivityDetails('BONUS_ADDED_NOTE', {
+                user: user.name,
+                amount: amount.toFixed(2),
+                monthKey: created.monthKey,
+                label,
+              })
+            : encodeActivityDetails('BONUS_ADDED', {
+                user: user.name,
+                amount: amount.toFixed(2),
+                monthKey: created.monthKey,
+              }),
         },
       });
       return created;

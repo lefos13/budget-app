@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { Prisma } from '@prisma/client';
 import { isValidMonthKey } from '@/lib/month';
 import {
@@ -106,7 +107,11 @@ export async function POST(req: NextRequest) {
         walletId,
         userId: user.id,
         action: 'EXPENSE_ADDED',
-        details: `${user.name} added expense "${expense.title}" (€${expense.amount.toFixed(2)})`,
+        details: encodeActivityDetails('EXPENSE_ADDED', {
+          user: user.name,
+          title: expense.title,
+          amount: expense.amount.toFixed(2),
+        }),
       },
     });
 

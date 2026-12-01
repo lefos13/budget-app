@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 export async function GET(
   req: NextRequest,
@@ -81,8 +82,12 @@ export async function POST(
         userId: user.id,
         action: 'INVITE_CREATED',
         details: normalizedTargetEmail
-          ? `Created targeted ${role} invite for ${normalizedTargetEmail} ("${code}")`
-          : `Created new ${role} invite code "${code}"`,
+          ? encodeActivityDetails('INVITE_CREATED_TARGETED', {
+              role,
+              email: normalizedTargetEmail,
+              code,
+            })
+          : encodeActivityDetails('INVITE_CREATED', { role, code }),
       },
     });
 

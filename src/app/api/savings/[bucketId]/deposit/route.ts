@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { loadBucketForWrite, parseAmount, parseMovementDate } from '@/lib/savings-server';
+import { encodeActivityDetails } from '@/lib/activity-log';
 
 /**
  * Saves money from the month's budget into a bucket (sub-bucket or General).
@@ -44,7 +45,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ buc
           walletId: bucket.walletId,
           userId: user.id,
           action: 'SAVINGS_DEPOSIT',
-          details: `${user.name} saved €${amount.toFixed(2)} in "${bucket.kind === 'GENERAL' ? 'General savings' : bucket.name}"`,
+          details:
+            bucket.kind === 'GENERAL'
+              ? encodeActivityDetails('SAVINGS_DEPOSIT_GENERAL', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                })
+              : encodeActivityDetails('SAVINGS_DEPOSIT_GOAL', {
+                  user: user.name,
+                  amount: amount.toFixed(2),
+                  name: bucket.name,
+                }),
         },
       });
       return created;

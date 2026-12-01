@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
+import { encodeActivityDetails } from '@/lib/activity-log';
 import { isValidMonthKey } from '@/lib/month';
 import { displayInvoiceStatus, parseCalendarDateInput, toCalendarDate } from '@/lib/calendar-date';
 import { round2, SAVINGS_TX_TYPES } from '@/lib/savings';
@@ -585,7 +586,17 @@ export async function POST(
             walletId: id,
             userId: user.id,
             action: 'DATA_IMPORTED',
-            details: `${user.name} imported ${importedCategoriesCount} new categories, ${importedExpensesCount} expenses, ${importedInvoicesCount} invoices/subscriptions, ${importedSubscriptionExpenses} subscription expenses, ${importedPlannedExpensesCount} planned expenses, ${importedGoalBucketIds.length} savings buckets, ${importedSavingsTxCount} savings movements, and ${importedLogsCount} history logs`,
+            details: encodeActivityDetails('DATA_IMPORTED', {
+              user: user.name,
+              categories: importedCategoriesCount,
+              expenses: importedExpensesCount,
+              invoices: importedInvoicesCount,
+              subscriptionExpenses: importedSubscriptionExpenses,
+              plannedExpenses: importedPlannedExpensesCount,
+              goals: importedGoalBucketIds.length,
+              savingsMovements: importedSavingsTxCount,
+              logs: importedLogsCount,
+            }),
           },
         });
 
