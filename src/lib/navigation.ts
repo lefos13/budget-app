@@ -31,19 +31,10 @@ export const MOBILE_BAR_SLOTS: MobileBarSlot[] = (() => {
   return [...items.slice(0, mid), 'add', ...items.slice(mid)];
 })();
 
-/** Older screens still served (until their replacement lands) that keep the month bar. */
-const LEGACY_MONTH_SCOPED_HREFS = ['/calendar'];
+/** Every signed-in app destination (robots/noindex). Old URLs (/alerts, /recurring, /calendar) redirect to Payments. */
+export const APP_ROUTE_HREFS: string[] = NAV_ITEMS.map((i) => i.href);
 
-/** Every signed-in app route reachable from the shell or an old link (for robots/noindex). */
-export const APP_ROUTE_HREFS: string[] = [
-  ...NAV_ITEMS.map((i) => i.href),
-  ...LEGACY_MONTH_SCOPED_HREFS,
-];
-
-const MONTH_SCOPED_HREFS = new Set<string>([
-  ...NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href),
-  ...LEGACY_MONTH_SCOPED_HREFS,
-]);
+const MONTH_SCOPED_HREFS = new Set<string>(NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href));
 
 export function isMonthScopedPath(pathname: string): boolean {
   if (!pathname) return false;

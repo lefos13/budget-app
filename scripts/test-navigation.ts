@@ -154,10 +154,10 @@ function run() {
   }
   console.log('✓ Test 9: the registry lists exactly the five destinations');
 
-  // The month bar shows on Month, Expenses and Payments only (plus the old calendar page until it redirects).
+  // The month bar shows on Month, Expenses and Payments only.
   assert.deepEqual(NAV_ITEMS.filter((i) => i.monthScoped).map((i) => i.href), ['/', '/expenses', '/payments']);
-  for (const p of ['/', '/expenses', '/payments', '/calendar']) assert.equal(isMonthScopedPath(p), true, p);
-  for (const p of ['/savings', '/wallet', '/profile', '/alerts', '/recurring', '/payments/x', '']) {
+  for (const p of ['/', '/expenses', '/payments']) assert.equal(isMonthScopedPath(p), true, p);
+  for (const p of ['/savings', '/wallet', '/profile', '/alerts', '/recurring', '/calendar', '/payments/x', '']) {
     assert.equal(isMonthScopedPath(p), false, p);
   }
   console.log('✓ Test 9b: month-scoped routes are Month, Expenses, Payments');
@@ -180,8 +180,8 @@ function run() {
   assert.equal(isNavItemActive(payments, null), false);
   console.log('✓ Test 9d: active destination matching');
 
-  assert.deepEqual(APP_ROUTE_HREFS, ['/', '/expenses', '/payments', '/savings', '/wallet', '/calendar']);
-  console.log('✓ Test 9e: app routes (robots) cover the destinations and the old calendar page');
+  assert.deepEqual(APP_ROUTE_HREFS, ['/', '/expenses', '/payments', '/savings', '/wallet']);
+  console.log('✓ Test 9e: app routes (robots) are the five destinations');
 
   assert.deepEqual(LEGACY_PAYMENT_VIEWS, { '/alerts': 'overdue', '/recurring': 'repeating' });
   assert.equal(paymentsViewFromQuery('overdue'), 'overdue');
