@@ -2,7 +2,7 @@ import type { Metadata, MetadataRoute } from 'next';
 import { en } from '@/lib/i18n/dictionaries/en';
 import { el } from '@/lib/i18n/dictionaries/el';
 import type { Language } from '@/lib/i18n/types';
-import { NAV_GROUPS } from '@/lib/navigation';
+import { APP_ROUTE_HREFS } from '@/lib/navigation';
 
 /*
  * Canonical production origin. Deliberately not PUBLIC_BASE_URL: the landing pages are
@@ -91,7 +91,7 @@ export function landingJsonLd(lang: Language): Record<string, unknown>[] {
 
 /** Signed-in app pages. Never linked publicly, so they are blocked outright (and also noindex). */
 export const PRIVATE_APP_PATHS: string[] = [
-  ...NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter((href) => href !== '/'),
+  ...APP_ROUTE_HREFS.filter((href) => href !== '/'),
   '/profile',
 ];
 

@@ -4,6 +4,8 @@
   --background: #fafafa;
   --foreground: #09090b;
   --app-header-h: 3.5rem;
+  /* Phone bottom bar row (MobileBottomBar); AppShell reserves it plus the safe-area inset under the content. */
+  --app-bottom-bar-h: 3.75rem;
 }
 
 @theme inline {

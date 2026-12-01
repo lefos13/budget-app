@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { en } from '../src/lib/i18n/dictionaries/en';
 import { el } from '../src/lib/i18n/dictionaries/el';
-import { NAV_GROUPS } from '../src/lib/navigation';
+import { APP_ROUTE_HREFS } from '../src/lib/navigation';
 import {
   SITE_URL,
   LANDING_LANGUAGES,
@@ -74,7 +74,7 @@ function run() {
   }
   console.log('✓ Test 3: JSON-LD describes a free WebApplication published by LnF, plus the FAQ');
 
-  const appHrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)).filter((h) => h !== '/');
+  const appHrefs = APP_ROUTE_HREFS.filter((h) => h !== '/');
   for (const href of [...appHrefs, '/profile']) {
     assert.ok(PRIVATE_APP_PATHS.includes(href), `${href} must be private`);
   }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { en } from '../src/lib/i18n/dictionaries/en';
 import { el } from '../src/lib/i18n/dictionaries/el';
-import { NAV_GROUPS } from '../src/lib/navigation';
+import { MOBILE_BAR_SLOTS } from '../src/lib/navigation';
 import { lockScroll, unlockScroll } from '../src/lib/scroll-lock';
 
 /*
@@ -58,17 +58,27 @@ function run() {
   assert.deepEqual(stillUsingOldLabel, [], 'bills are marked paid with "Mark paid / Εξόφληση" everywhere');
   console.log('✓ Test 1: one "Mark paid / Εξόφληση" label');
 
-  const barItems = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.mobileBar);
-  assert.deepEqual(
-    barItems.map((i) => el.navShort[i.labelKey as keyof typeof el.navShort]),
-    ['Αρχική', 'Πληρωμές', 'Έξοδα', 'Κουμπαράς', 'Ημερολόγιο']
+  const barLabels = (dict: typeof el | typeof en) =>
+    MOBILE_BAR_SLOTS.map((slot) => (slot === 'add' ? '+' : dict.nav[slot.labelKey]));
+  assert.deepEqual(barLabels(el), ['Μήνας', 'Έξοδα', '+', 'Πληρωμές', 'Στόχοι']);
+  assert.deepEqual(barLabels(en), ['Month', 'Expenses', '+', 'Payments', 'Goals']);
+  console.log('✓ Test 2: bottom bar is Μήνας · Έξοδα · + · Πληρωμές · Στόχοι');
+
+  /* The bar reserves its height plus the home-indicator inset; content and sheets stay clear of it. */
+  const css = read('src/app/globals.css');
+  assert.match(css, /--app-bottom-bar-h:\s*[\d.]+rem/);
+  const bar = read('src/components/shell/mobile-bottom-bar.tsx');
+  assert.match(bar, /h-\[var\(--app-bottom-bar-h\)\]/, 'bar row height comes from the shared variable');
+  assert.match(bar, /env\(safe-area-inset-bottom/, 'bar pads the home indicator');
+  assert.match(bar, /\bz-40\b/, 'bar sits under dialogs (z-50)');
+  assert.match(read('src/components/ui/dialog.tsx'), /\bz-50\b/);
+  assert.match(
+    read('src/components/app-shell.tsx'),
+    /pb-\[calc\(var\(--app-bottom-bar-h\)\+[\d.]+rem\+env\(safe-area-inset-bottom/,
+    'main content reserves the bar height and the inset'
   );
-  assert.deepEqual(
-    barItems.map((i) => en.navShort[i.labelKey as keyof typeof en.navShort]),
-    ['Home', 'Payments', 'Expenses', 'Savings', 'Calendar']
-  );
-  assert.doesNotMatch(read('src/components/sidebar.tsx'), /\.split\(' '\)\[0\]/);
-  console.log('✓ Test 2: bottom bar uses dedicated short labels');
+  assert.doesNotMatch(read('src/components/month-switcher.tsx'), /month\.today\b/, 'one "back to this month" action');
+  console.log('✓ Test 2b: bottom bar never covers content or a sheet\'s actions');
 
   for (const file of MIGRATED_LISTS) {
     const src = read(file);
