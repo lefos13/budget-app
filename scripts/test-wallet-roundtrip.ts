@@ -226,7 +226,7 @@ async function run() {
     assert.equal(exportRes.status, 200, 'Export route must return 200 for member');
     const exportJson = await exportRes.json();
 
-    assert.equal(exportJson.version, '2.3', 'Export version must be 2.3 (additive invoice seriesRef)');
+    assert.equal(exportJson.version, '2.4', 'Export version must be 2.4 (additive goal target fields)');
     assert.equal(exportJson.categories.length, 2, 'Categories count should match');
     assert.equal(exportJson.expenses.length, 3, 'Expenses count should match');
     assert.equal(exportJson.invoices.length, 3, 'Invoices count should match');
@@ -844,7 +844,7 @@ async function run() {
     );
     assert.equal(subExportRes.status, 200);
     const subExport = await subExportRes.json();
-    assert.equal(subExport.version, '2.3');
+    assert.equal(subExport.version, '2.4');
     assert.equal(subExport.expenses.length, 1, 'only the already-linked subscription has an expense in the file');
     assert.equal(subExport.invoices.length, 3);
 

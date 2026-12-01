@@ -72,7 +72,7 @@ export async function GET(
     });
 
     const exportData = {
-      version: '2.3',
+      version: '2.4',
       exportedAt: new Date().toISOString(),
       wallet: {
         name: wallet.name,
@@ -161,6 +161,8 @@ export async function GET(
         color: b.color,
         icon: b.icon,
         status: b.status,
+        targetAmount: b.targetAmount,
+        targetMonth: b.targetMonth,
         closedAt: b.closedAt ? b.closedAt.toISOString() : null,
         createdAt: b.createdAt.toISOString(),
       })),

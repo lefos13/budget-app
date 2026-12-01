@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowRightLeft, CalendarClock, Check, Pencil, PiggyBank, Plus, Unlink, X } from 'lucide-react';
+import React from 'react';
+import { ArrowRightLeft, CalendarClock, CheckCircle2, Pencil, Plus, Target, Unlink } from 'lucide-react';
+import { CardHeader } from '@/components/ui/card-header';
+import { IconButton, ItemRow } from '@/components/ui/item-row';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -19,8 +21,10 @@ interface BucketCardProps {
   onEditExpense?: (expense: SavingsExpense) => void;
   onDeposit: () => void;
   onMove: () => void;
-  /** Resolves true when the rename was saved. */
-  onRename: (name: string) => Promise<boolean>;
+  /** Opens the edit dialog for this goal. */
+  onEditGoal?: () => void;
+  /** Closes the goal; leftover money goes through the disposition step. */
+  onCloseGoal?: () => void;
 }
 
 export function BucketCard({
@@ -31,161 +35,145 @@ export function BucketCard({
   busyExpenseId,
   onUnlink,
   onEditExpense,
-  onMove,
   onDeposit,
-  onRename,
+  onMove,
+  onEditGoal,
+  onCloseGoal,
 }: BucketCardProps) {
   const { t, dateLocale } = useTranslation();
   const percent = Math.round(bucket.progress * 100);
-  const [draftName, setDraftName] = useState<string | null>(null);
-  const [isSavingName, setIsSavingName] = useState(false);
 
-  const saveName = async () => {
-    if (draftName === null) return;
-    const trimmed = draftName.trim();
-    if (!trimmed || trimmed.length > 60) return;
-    if (trimmed === bucket.name) {
-      setDraftName(null);
-      return;
-    }
-    setIsSavingName(true);
-    const ok = await onRename(trimmed);
-    setIsSavingName(false);
-    if (ok) setDraftName(null);
-  };
+  const deadlineText =
+    bucket.isFreeStanding && bucket.targetMonth
+      ? interpolate(t('savings.goalUntil'), {
+          month: formatDate(new Date(`${bucket.targetMonth}-01T12:00:00`), 'MMM yyyy', dateLocale),
+        })
+      : bucket.nextDueDate
+        ? interpolate(t('savings.nextDue'), {
+            date: formatCalendarDate(bucket.nextDueDate, 'MMM yyyy', dateLocale),
+          })
+        : bucket.target > 0
+          ? t('savings.goalNoDeadline')
+          : null;
 
   return (
-    <article className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
-      <div className="p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+    <article
+      data-test={`goal-card-${bucket.id}`}
+      className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+    >
+      <div className="p-4 sm:p-5 space-y-4">
+        <CardHeader
+          as="h3"
+          icon={
             <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border"
-              style={{ backgroundColor: `${bucket.color}1a`, color: bucket.color, borderColor: `${bucket.color}40` }}
+              className="size-10 rounded-2xl flex items-center justify-center border"
+              style={{
+                backgroundColor: `${bucket.color}1a`,
+                color: bucket.color,
+                borderColor: `${bucket.color}40`,
+              }}
             >
-              <PiggyBank className="w-5 h-5" />
+              <Target className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              {draftName === null ? (
-                <div className="flex items-center gap-1 min-w-0">
-                  <h3 className="text-base font-bold text-zinc-900 dark:text-white truncate">{bucket.name}</h3>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => setDraftName(bucket.name)}
-                      aria-label={t('savings.rename')}
-                      title={t('savings.rename')}
-                      className="size-11 sm:size-7 inline-flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <form
-                  className="flex items-center gap-1"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void saveName();
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={draftName}
-                    maxLength={60}
-                    autoFocus
-                    disabled={isSavingName}
-                    aria-label={t('savings.newBucketName')}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setDraftName(null);
-                    }}
-                    className="min-w-0 w-40 sm:w-52 px-2 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-sm font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSavingName || !draftName.trim()}
-                    aria-label={t('common.save')}
-                    className="size-11 sm:size-7 inline-flex items-center justify-center text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-md cursor-pointer disabled:opacity-40"
-                  >
-                    <Check className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSavingName}
-                    onClick={() => setDraftName(null)}
-                    aria-label={t('common.cancel')}
-                    className="size-11 sm:size-7 inline-flex items-center justify-center text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-md cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </form>
-              )}
-              {bucket.nextDueDate && (
-                <p className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
-                  <CalendarClock className="w-3 h-3" />
-                  {interpolate(t('savings.nextDue'), {
-                    date: formatCalendarDate(bucket.nextDueDate, 'MMM yyyy', dateLocale),
-                  })}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="text-right shrink-0">
-            <p className="text-lg font-black text-zinc-900 dark:text-white tabular-nums">
+          }
+          title={bucket.name}
+          description={
+            deadlineText ? (
+              <span className="inline-flex items-center gap-1 mt-0.5">
+                <CalendarClock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>{deadlineText}</span>
+              </span>
+            ) : undefined
+          }
+          actions={
+            canEdit && onEditGoal ? (
+              <IconButton
+                icon={Pencil}
+                aria-label={t('savings.editGoal')}
+                data-test="goal-edit"
+                onClick={onEditGoal}
+              />
+            ) : undefined
+          }
+        />
+
+        {/* Balance + target + progress bar */}
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tabular-nums whitespace-nowrap">
               {formatCurrency(bucket.balance, currency)}
             </p>
-            <p className="text-meta text-zinc-500 tabular-nums">
-              {interpolate(t('savings.savedOfTarget'), {
-                saved: `${percent}%`,
-                target: formatCurrency(bucket.target, currency),
-              })}
-            </p>
+            {bucket.target > 0 ? (
+              <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                {interpolate(t('savings.savedOfTarget'), {
+                  saved: `${percent}%`,
+                  target: formatCurrency(bucket.target, currency),
+                })}
+              </p>
+            ) : (
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t('savings.saved')}</p>
+            )}
           </div>
-        </div>
 
-        <div
-          className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label={t('savings.saved')}
-        >
-          <div className="h-full rounded-full transition-all" style={{ width: `${percent}%`, backgroundColor: bucket.color }} />
-        </div>
-
-        <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
-          <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
-            <p className="text-chip font-bold uppercase tracking-wider text-zinc-500">{t('savings.dueThisMonth')}</p>
-            <p
-              className={`text-sm font-black tabular-nums mt-0.5 ${
-                bucket.savingsDue > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
-              }`}
+          {bucket.target > 0 && (
+            <div
+              className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-label={t('savings.saved')}
             >
-              {formatCurrency(bucket.savingsDue, currency)}
-            </p>
-          </div>
-          <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
-            <p className="text-chip font-bold uppercase tracking-wider text-zinc-500">{t('savings.monthlyContribution')}</p>
-            <p className="text-sm font-black text-zinc-900 dark:text-white tabular-nums mt-0.5">
-              {formatCurrency(bucket.contributionDue, currency)}
-            </p>
-          </div>
+              <div
+                className="h-full rounded-full transition-all"
+                style={{ width: `${Math.min(100, percent)}%`, backgroundColor: bucket.color }}
+              />
+            </div>
+          )}
         </div>
 
-        {canEdit && (canDeposit || bucket.balance > 0) && (
-          <div className="flex gap-2">
+        {/* This month's suggested amount */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
+          {bucket.savingsDue > 0 ? (
+            <>
+              <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                {t('savings.dueThisMonth')}
+              </span>
+              <span className="text-sm font-black text-amber-600 dark:text-amber-400 tabular-nums whitespace-nowrap">
+                {formatCurrency(bucket.savingsDue, currency)}
+              </span>
+            </>
+          ) : bucket.contributionDue > 0 ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{interpolate(t('savings.savedAmount'), { amount: formatCurrency(bucket.contributed, currency) })}</span>
+              </span>
+              <span className="text-xs font-semibold text-zinc-500 tabular-nums whitespace-nowrap">
+                {interpolate(t('savings.contributionPerMonth'), { amount: formatCurrency(bucket.contributionDue, currency) })}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              {t('savings.freeSavingNote')}
+            </span>
+          )}
+        </div>
+
+        {/* Primary & secondary actions: >= 44px touch targets on mobile */}
+        {canEdit && (canDeposit || bucket.balance > 0 || (bucket.expenses.length === 0 && onCloseGoal)) && (
+          <div className="flex flex-wrap gap-2">
             {canDeposit && (
               <button
                 type="button"
+                data-test="goal-deposit"
                 onClick={onDeposit}
-                className="flex-1 min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                className="flex-1 min-w-[9rem] min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {bucket.savingsDue > 0
-                    ? `${t('savings.deposit')} ${formatCurrency(bucket.savingsDue, currency)}`
+                    ? `${t('savings.deposit')} (${formatCurrency(bucket.savingsDue, currency)})`
                     : t('savings.deposit')}
                 </span>
               </button>
@@ -193,76 +181,91 @@ export function BucketCard({
             {bucket.balance > 0 && (
               <button
                 type="button"
+                data-test="goal-move"
                 onClick={onMove}
-                className="min-h-11 sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-bold transition-all cursor-pointer"
+                className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
               >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
+                <ArrowRightLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('savings.move')}</span>
+              </button>
+            )}
+            {/* A goal without linked payments stays open until closed on purpose. */}
+            {bucket.expenses.length === 0 && onCloseGoal && (
+              <button
+                type="button"
+                data-test="goal-close"
+                onClick={onCloseGoal}
+                className="min-h-11 sm:min-h-9 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('savings.closeGoal')}</span>
               </button>
             )}
           </div>
         )}
       </div>
 
-      <div className="border-t border-zinc-100 dark:border-zinc-800">
-        <p className="px-5 pt-3 text-chip font-bold uppercase tracking-wider text-zinc-400">{t('savings.expensesInBucket')}</p>
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-          {bucket.expenses.map((e) => (
-            <li key={e.id} className="px-4 sm:px-5 py-3 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-1.5 min-[380px]:gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">{e.title}</p>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  {formatCalendarDate(e.expectedDate, 'MMM d, yyyy', dateLocale)}
-                  {' · '}
-                  {e.isTrackingActive === false && e.trackFromMonth
-                    ? interpolate(t('savings.startsIn'), {
-                        month: formatDate(new Date(`${e.trackFromMonth}-01T12:00:00`), 'MMM yyyy', dateLocale),
-                      })
-                    : e.monthsLeft >= 1
-                      ? `${interpolate(t('savings.contributionPerMonth'), {
-                          amount: formatCurrency(e.contribution, currency),
-                        })} · ${
-                          e.monthsLeft === 1
-                            ? t('savings.monthsLeftOne')
-                            : interpolate(t('savings.monthsLeft'), { count: e.monthsLeft })
-                        }`
-                      : t('savings.dueNow')}
-                </p>
-              </div>
-              <div className="flex items-center justify-between min-[380px]:justify-end gap-2 shrink-0">
-                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 tabular-nums whitespace-nowrap">
-                  {formatCurrency(e.allocated, currency)} / {formatCurrency(e.amount, currency)}
-                </span>
-                {canEdit && (
+      {bucket.expenses.length > 0 && (
+        <div className="border-t border-zinc-100 dark:border-zinc-800">
+          <p className="px-4 sm:px-5 pt-3 text-chip font-bold uppercase tracking-wider text-zinc-400">
+            {t('savings.expensesInBucket')}
+          </p>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {bucket.expenses.map((e) => (
+              <ItemRow
+                key={e.id}
+                as="li"
+                className="px-4 sm:px-5 py-3"
+                title={e.title}
+                titleText={e.title}
+                amount={`${formatCurrency(e.allocated, currency)} / ${formatCurrency(e.amount, currency)}`}
+                meta={
                   <>
-                    {onEditExpense && (
-                      <button
-                        type="button"
-                        onClick={() => onEditExpense(e)}
-                        aria-label={t('savings.editExpense')}
-                        title={t('savings.editExpense')}
-                        className="size-11 sm:size-8 inline-flex items-center justify-center text-zinc-400 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busyExpenseId === e.id}
-                      onClick={() => onUnlink({ id: e.id, title: e.title })}
-                      aria-label={t('savings.unlinkTitle')}
-                      title={t('savings.unlinkTitle')}
-                      className="size-11 sm:size-8 inline-flex items-center justify-center text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Unlink className="w-3.5 h-3.5" />
-                    </button>
+                    <span>{formatCalendarDate(e.expectedDate, 'MMM d, yyyy', dateLocale)}</span>
+                    <span>·</span>
+                    <span>
+                      {e.isTrackingActive === false && e.trackFromMonth
+                        ? interpolate(t('savings.startsIn'), {
+                            month: formatDate(new Date(`${e.trackFromMonth}-01T12:00:00`), 'MMM yyyy', dateLocale),
+                          })
+                        : e.monthsLeft >= 1
+                          ? `${interpolate(t('savings.contributionPerMonth'), {
+                              amount: formatCurrency(e.contribution, currency),
+                            })} · ${
+                              e.monthsLeft === 1
+                                ? t('savings.monthsLeftOne')
+                                : interpolate(t('savings.monthsLeft'), { count: e.monthsLeft })
+                            }`
+                          : t('savings.dueNow')}
+                    </span>
                   </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+                }
+                actions={
+                  canEdit ? (
+                    <>
+                      {onEditExpense && (
+                        <IconButton
+                          icon={Pencil}
+                          tone="amber"
+                          aria-label={t('savings.editExpense')}
+                          onClick={() => onEditExpense(e)}
+                        />
+                      )}
+                      <IconButton
+                        icon={Unlink}
+                        tone="rose"
+                        disabled={busyExpenseId === e.id}
+                        aria-label={t('savings.unlinkTitle')}
+                        onClick={() => onUnlink({ id: e.id, title: e.title })}
+                      />
+                    </>
+                  ) : undefined
+                }
+              />
+            ))}
+          </ul>
+        </div>
+      )}
     </article>
   );
 }

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { getCurrentUser } from './session';
-import { round2, SavingsBucketInput } from './savings';
+import { round2, shouldAutoCloseBucket, SavingsBucketInput } from './savings';
 import { getCurrentMonthKey, getMonthKey, compareMonthKeys } from './month';
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -139,29 +139,26 @@ export async function transferBetweenBuckets(
 }
 
 /**
- * Enforces "a sub-bucket exists only while it has ≥1 PENDING linked planned expense".
- * Call after any change that may have removed a bucket's last pending expense, inside the same transaction.
- * Zero balance → closes silently. Leftover → requires a disposition (other active sub-bucket or General).
+ * Closes an active sub-bucket: moves its leftover to the chosen destination, marks it CLOSED and logs it.
+ * A bucket that still saves for a pending payment cannot be closed (400); leftover needs a disposition.
  */
-export async function closeBucketIfEmpty(
+export async function closeBucket(
   tx: Prisma.TransactionClient,
-  bucketId: string,
+  bucket: { id: string; walletId: string; name: string },
   user: { id: string; name: string },
   disposition: Disposition | undefined
 ): Promise<{ closed: boolean; movedTo?: string; leftover: number }> {
-  const bucket = await tx.savingsBucket.findUnique({ where: { id: bucketId } });
-  if (!bucket || bucket.kind === 'GENERAL' || bucket.status !== 'ACTIVE') {
-    return { closed: false, leftover: 0 };
-  }
   const pendingCount = await tx.plannedExpense.count({
-    where: { savingsBucketId: bucketId, status: 'PENDING' },
+    where: { savingsBucketId: bucket.id, status: 'PENDING' },
   });
-  if (pendingCount > 0) return { closed: false, leftover: 0 };
+  if (pendingCount > 0) {
+    throw new SavingsRequestError('This goal is still saving for a payment', 409);
+  }
 
-  const leftover = await getBucketBalance(tx, bucketId);
+  const leftover = await getBucketBalance(tx, bucket.id);
   let movedTo: string | undefined;
   if (leftover > 0) {
-    if (!disposition) throw new DispositionRequiredError(bucketId, leftover);
+    if (!disposition) throw new DispositionRequiredError(bucket.id, leftover);
     let targetId: string;
     if (disposition.type === 'GENERAL') {
       targetId = (await getOrCreateGeneralBucket(tx, bucket.walletId)).id;
@@ -190,7 +187,7 @@ export async function closeBucketIfEmpty(
   }
 
   await tx.savingsBucket.update({
-    where: { id: bucketId },
+    where: { id: bucket.id },
     data: { status: 'CLOSED', closedAt: new Date() },
   });
   await tx.activityLog.create({
@@ -207,6 +204,29 @@ export async function closeBucketIfEmpty(
     },
   });
   return { closed: true, movedTo, leftover };
+}
+
+/**
+ * Enforces "a sub-bucket exists only while it has ≥1 PENDING linked planned expense" — except for a
+ * free-standing goal (one with its own target), which never closes on its own.
+ * Call after any change that may have removed a bucket's last pending expense, inside the same transaction.
+ * Zero balance → closes silently. Leftover → requires a disposition (other active sub-bucket or General).
+ */
+export async function closeBucketIfEmpty(
+  tx: Prisma.TransactionClient,
+  bucketId: string,
+  user: { id: string; name: string },
+  disposition: Disposition | undefined
+): Promise<{ closed: boolean; movedTo?: string; leftover: number }> {
+  const bucket = await tx.savingsBucket.findUnique({ where: { id: bucketId } });
+  if (!bucket || bucket.kind === 'GENERAL' || bucket.status !== 'ACTIVE') {
+    return { closed: false, leftover: 0 };
+  }
+  const pendingCount = await tx.plannedExpense.count({
+    where: { savingsBucketId: bucketId, status: 'PENDING' },
+  });
+  if (!shouldAutoCloseBucket(bucket, pendingCount)) return { closed: false, leftover: 0 };
+  return closeBucket(tx, bucket, user, disposition);
 }
 
 /**
@@ -240,6 +260,8 @@ export async function loadSavingsInputs(db: Db, walletId: string) {
     kind: b.kind,
     ledger: b.transactions,
     pending: b.plannedExpenses,
+    targetAmount: b.targetAmount,
+    targetMonth: b.targetMonth,
   }));
   return { buckets, inputs };
 }

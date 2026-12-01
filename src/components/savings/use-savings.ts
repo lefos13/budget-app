@@ -25,6 +25,13 @@ export interface SavingsBucketView {
   status: string;
   balance: number;
   target: number;
+  /** Target of a free-standing goal (null for a goal linked to a payment). */
+  targetAmount: number | null;
+  /** Month the free-standing goal should be reached in ('YYYY-MM'), null without a deadline. */
+  targetMonth: string | null;
+  isFreeStanding: boolean;
+  monthsLeft: number;
+  remainingToTarget: number;
   progress: number;
   contributionDue: number;
   contributed: number;

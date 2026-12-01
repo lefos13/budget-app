@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ChevronRight, PiggyBank, Plus } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Plus, Target } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
@@ -33,11 +33,14 @@ export function MonthlySavingsCard() {
   const totalDue = round2(rows.reduce((s, b) => s + b.savingsDue, 0));
 
   return (
-    <section className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden">
+    <section
+      data-test="monthly-goals-card"
+      className="rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm overflow-hidden"
+    >
       <div className="p-5 sm:p-6 border-b border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200/80 dark:border-emerald-800/60 shadow-xs shrink-0">
-            <PiggyBank className="w-5 h-5" />
+            <Target className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white truncate">{t('savings.monthlyCardTitle')}</h2>

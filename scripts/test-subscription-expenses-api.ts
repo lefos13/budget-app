@@ -220,7 +220,7 @@ async function main() {
     // A 2.3 export that already carries the expense backfills nothing extra.
     const exportRes = await call(`/api/wallets/${wallet.id}/export`, owner.id);
     assert.equal(exportRes.status, 200);
-    assert.equal(exportRes.data.version, '2.3');
+    assert.equal(exportRes.data.version, '2.4');
     const freshWallet = await prisma.wallet.create({
       data: {
         name: `Subscription Export Target ${suffix}`,

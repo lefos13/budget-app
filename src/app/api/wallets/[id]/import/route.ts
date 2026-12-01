@@ -338,6 +338,14 @@ export async function POST(
           if (typeof b.name !== 'string' || !b.name.trim()) continue;
           const closedAt = b.closedAt && !isNaN(new Date(b.closedAt).getTime()) ? new Date(b.closedAt) : null;
           const createdAt = b.createdAt && !isNaN(new Date(b.createdAt).getTime()) ? new Date(b.createdAt) : undefined;
+          // 2.4+: a goal may carry its own target and target month (free-standing). Older files have none.
+          const rawTargetAmount = typeof b.targetAmount === 'number' ? b.targetAmount : Number(b.targetAmount);
+          const targetAmount =
+            Number.isFinite(rawTargetAmount) && rawTargetAmount > 0 ? round2(rawTargetAmount) : null;
+          const targetMonth =
+            targetAmount !== null && typeof b.targetMonth === 'string' && isValidMonthKey(b.targetMonth)
+              ? b.targetMonth
+              : null;
           const created = await tx.savingsBucket.create({
             data: {
               walletId: id,
@@ -347,6 +355,8 @@ export async function POST(
               icon: typeof b.icon === 'string' && b.icon.trim() ? b.icon.trim().slice(0, 40) : 'PiggyBank',
               status: b.status === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
               closedAt: b.status === 'CLOSED' ? closedAt ?? new Date() : null,
+              targetAmount,
+              targetMonth,
               ...(createdAt ? { createdAt } : {}),
             },
           });
@@ -475,8 +485,9 @@ export async function POST(
           importedSavingsTxCount++;
         }
 
-        // 4c. Savings invariants: no negative balances; an ACTIVE bucket needs a pending expense —
-        //     otherwise it closes and its money moves to General (never silently lost).
+        // 4c. Savings invariants: no negative balances; an ACTIVE linked bucket needs a pending expense —
+        //     otherwise it closes and its money moves to General (never silently lost). A free-standing
+        //     goal (one with its own target) stays ACTIVE with no linked payment.
         const generalId = bucketRefMap.size > 0 || importedSavingsTxCount > 0 ? (await getOrCreateGeneralBucket(tx, id)).id : null;
         for (const bucketId of [...importedGoalBucketIds, ...(generalId ? [generalId] : [])]) {
           if (round2(await getBucketBalance(tx, bucketId)) < 0) {
@@ -487,7 +498,7 @@ export async function POST(
           const bucket = await tx.savingsBucket.findUnique({ where: { id: bucketId } });
           if (!bucket) continue;
           const pending = await tx.plannedExpense.count({ where: { savingsBucketId: bucketId, status: 'PENDING' } });
-          if (bucket.status === 'ACTIVE' && pending > 0) continue;
+          if (bucket.status === 'ACTIVE' && (pending > 0 || bucket.targetAmount !== null)) continue;
           const balance = await getBucketBalance(tx, bucketId);
           if (balance > 0 && generalId) {
             await transferBetweenBuckets(tx, {

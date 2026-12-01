@@ -87,14 +87,14 @@ export function AdjustGeneralModal({ generalId, direction, balance, onClose, onD
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="px-4 py-2.5 rounded-xl text-sm sm:text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
+            className="min-h-11 sm:min-h-9 px-4 py-2 rounded-xl text-sm font-semibold text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors disabled:opacity-50"
           >
             {t('common.cancel')}
           </button>
           <button
             type="submit"
             disabled={isSubmitting || !canSubmit}
-            className={`px-4 py-2.5 rounded-xl text-white text-sm sm:text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`min-h-11 sm:min-h-9 px-4 py-2 rounded-xl text-white text-sm font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               isOut ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'
             }`}
           >
