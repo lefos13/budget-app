@@ -14,17 +14,17 @@ export function LegalFooterLinks({ className = '' }: { className?: string }) {
   return (
     <nav
       aria-label={t('legal.navLabel')}
-      className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs ${className}`}
+      className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-0 text-xs ${className}`}
     >
       <Link
         href="/privacy"
-        className="inline-flex items-center min-h-11 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-words"
+        className="relative inline-flex items-center py-2 leading-4 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-words after:content-[''] after:absolute after:inset-x-0 after:-inset-y-1.5"
       >
         {t('legal.privacyLink')}
       </Link>
       <Link
         href="/delete-account"
-        className="inline-flex items-center min-h-11 font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 break-words"
+        className="relative inline-flex items-center py-2 leading-4 font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 break-words after:content-[''] after:absolute after:inset-x-0 after:-inset-y-1.5"
       >
         {t('legal.deleteAccountLink')}
       </Link>
