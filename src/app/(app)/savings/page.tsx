@@ -18,6 +18,7 @@ import { useDisposition, type DispositionChoice } from '@/components/savings/dis
 import { MoveMoneyModal } from '@/components/savings/move-money-modal';
 import { NewGoalModal } from '@/components/savings/new-goal-modal';
 import { canAddMoney } from '@/lib/roles';
+import { apiFetch } from '@/lib/api-client';
 
 export default function SavingsPage() {
   const { walletData, isLoading, currentUser, refreshWallet, showToast, selectedMonth, goToCurrentMonth, openEditPlannedExpense, openAddMoney } = useApp();
@@ -66,7 +67,7 @@ export default function SavingsPage() {
   const handleUnlink = async (expense: { id: string; title: string }, choice?: DispositionChoice): Promise<boolean> => {
     setBusyExpenseId(expense.id);
     try {
-      const res = await fetch(`/api/planned-expenses/${expense.id}/savings`, {
+      const res = await apiFetch(`/api/planned-expenses/${expense.id}/savings`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -104,7 +105,7 @@ export default function SavingsPage() {
   /* Closing a goal with money in it asks where the money goes (the existing disposition rule). */
   const handleCloseGoal = async (bucket: { id: string; name: string }, choice?: DispositionChoice): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/savings/${bucket.id}/close`, {
+      const res = await apiFetch(`/api/savings/${bucket.id}/close`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

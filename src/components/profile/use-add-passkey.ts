@@ -5,6 +5,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { translateApiError } from '@/lib/i18n/api-errors';
+import { apiFetch } from '@/lib/api-client';
 
 export function useAddPasskey() {
   const [isAdding, setIsAdding] = useState(false);
@@ -15,7 +16,7 @@ export function useAddPasskey() {
     async (onSuccess?: () => void | Promise<void>): Promise<boolean> => {
       setIsAdding(true);
       try {
-        const optRes = await fetch('/api/auth/passkey/register/options', {
+        const optRes = await apiFetch('/api/auth/passkey/register/options', {
           method: 'POST',
           credentials: 'include',
         });
@@ -43,7 +44,7 @@ export function useAddPasskey() {
           return false;
         }
 
-        const verifyRes = await fetch('/api/auth/passkey/register/verify', {
+        const verifyRes = await apiFetch('/api/auth/passkey/register/verify', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

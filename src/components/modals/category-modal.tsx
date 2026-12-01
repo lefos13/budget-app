@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { useApp, CategoryWithSpent } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { CATEGORY_ICONS, getCategoryIcon } from '@/lib/category-icons';
+import { apiFetch } from '@/lib/api-client';
 
 export interface CategoryModalProps {
   open: boolean;
@@ -89,7 +90,7 @@ function CategoryModalDialog({
         : `/api/wallets/${activeWalletId}/categories`;
       const method = isEdit ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',

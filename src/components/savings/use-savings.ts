@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { apiFetch } from '@/lib/api-client';
 
 export interface SavingsExpense {
   id: string;
@@ -80,7 +81,7 @@ export function useSavings() {
     const requestKey = `${activeWalletId}:${selectedMonth}`;
     const fetchSavings = async () => {
       try {
-        const res = await fetch(`/api/wallets/${activeWalletId}/savings?month=${selectedMonth}`, {
+        const res = await apiFetch(`/api/wallets/${activeWalletId}/savings?month=${selectedMonth}`, {
           headers: currentUser ? { 'x-user-id': currentUser.id } : {},
           credentials: 'include',
         });

@@ -19,6 +19,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
+import { apiFetch } from '@/lib/api-client';
 
 interface ImportPreviewData {
   wallet?: { name?: string; currency?: string };
@@ -123,7 +124,7 @@ function ImportWalletModalDialog({ onClose }: { onClose: () => void }) {
       setIsImporting(true);
       setError(null);
 
-      const res = await fetch(`/api/wallets/${activeWalletId}/import`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}/import`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

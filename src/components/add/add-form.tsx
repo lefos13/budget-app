@@ -21,6 +21,7 @@ import {
   type AddFormKind,
   type RepeatValue,
 } from '@/lib/add-form';
+import { apiFetch } from '@/lib/api-client';
 
 const FIELD =
   'w-full min-h-11 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 text-base sm:text-sm text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500';
@@ -96,7 +97,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
   useEffect(() => {
     if (!wantsGoal || !activeWalletId) return;
     let cancelled = false;
-    fetch(`/api/wallets/${activeWalletId}/savings`, {
+    apiFetch(`/api/wallets/${activeWalletId}/savings`, {
       headers: currentUser ? { 'x-user-id': currentUser.id } : {},
       credentials: 'include',
     })
@@ -114,7 +115,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
   }, [wantsGoal, activeWalletId, currentUser]);
 
   const post = (path: string, body: Record<string, unknown>) =>
-    fetch(path, {
+    apiFetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(currentUser ? { 'x-user-id': currentUser.id } : {}) },
       credentials: 'include',

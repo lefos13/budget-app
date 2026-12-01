@@ -21,6 +21,7 @@ import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date
 import { canLinkToSavings } from '@/lib/savings';
 import { useSavings } from '@/components/savings/use-savings';
 import { useDisposition, type DispositionChoice } from '@/components/savings/disposition-modal';
+import { apiFetch } from '@/lib/api-client';
 
 const NEW_BUCKET = '__new__';
 
@@ -172,7 +173,7 @@ function AddExpenseModalDialog() {
 
     try {
       if (isEditExpense && editingExpense) {
-        const res = await fetch(`/api/expenses/${editingExpense.id}`, {
+        const res = await apiFetch(`/api/expenses/${editingExpense.id}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -205,7 +206,7 @@ function AddExpenseModalDialog() {
         }
       } else if (isEditPlanned && editingPlannedExpense) {
         const patchPlanned = async (choice?: DispositionChoice): Promise<boolean> => {
-          const res = await fetch(`/api/planned-expenses/${editingPlannedExpense.id}`, {
+          const res = await apiFetch(`/api/planned-expenses/${editingPlannedExpense.id}`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
@@ -245,7 +246,7 @@ function AddExpenseModalDialog() {
         };
         await patchPlanned();
       } else if (kind === 'PLANNED') {
-        const res = await fetch('/api/planned-expenses', {
+        const res = await apiFetch('/api/planned-expenses', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -268,7 +269,7 @@ function AddExpenseModalDialog() {
             const created = await res.json().catch(() => null);
             const plannedId: string | undefined = created?.plannedExpense?.id;
             if (plannedId) {
-              const linkRes = await fetch(`/api/planned-expenses/${plannedId}/savings`, {
+              const linkRes = await apiFetch(`/api/planned-expenses/${plannedId}/savings`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -301,7 +302,7 @@ function AddExpenseModalDialog() {
           }
         }
       } else {
-        const res = await fetch('/api/expenses', {
+        const res = await apiFetch('/api/expenses', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
