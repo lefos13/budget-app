@@ -67,7 +67,7 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
         <button
           type="button"
           onClick={onOpen}
-          data-testid="payment-row-open"
+          data-test="payment-row-open"
           className="text-left cursor-pointer hover:underline underline-offset-2 decoration-zinc-300 after:absolute after:inset-x-0 after:-inset-y-3 relative focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
         >
           {payment.title}
@@ -108,7 +108,7 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
             icon={CheckCircle2}
             disabled={settling}
             onClick={onSettle}
-            data-testid="payment-settle"
+            data-test="payment-settle"
             aria-label={interpolate(t('common.markPaidAria'), { title: payment.title })}
           >
             {settling ? t('common.processing') : t('common.markPaid')}

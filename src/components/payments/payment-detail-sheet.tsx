@@ -59,7 +59,7 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
             type="button"
             onClick={onSettle}
             disabled={settling}
-            data-testid="payment-detail-settle"
+            data-test="payment-detail-settle"
             className="min-h-12 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <CheckCircle2 className="w-4 h-4" aria-hidden="true" />

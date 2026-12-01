@@ -206,7 +206,7 @@ function PaymentsScreen() {
   const openPayment = items.find((p) => p.key === openKey) ?? null;
 
   return (
-    <div className="max-w-3xl space-y-4" data-testid="payments-page">
+    <div className="max-w-3xl space-y-4" data-test="payments-page">
       <header className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
@@ -215,7 +215,7 @@ function PaymentsScreen() {
             </h1>
             <p
               className="text-sm text-zinc-600 dark:text-zinc-300 mt-0.5 tabular-nums"
-              data-testid={view === 'repeating' ? 'payments-monthly-cost' : 'payments-summary'}
+              data-test={view === 'repeating' ? 'payments-monthly-cost' : 'payments-summary'}
             >
               {summaryLine}
             </p>
@@ -240,7 +240,7 @@ function PaymentsScreen() {
               <Link
                 key={key}
                 href={key === 'month' ? '/payments' : `/payments?view=${key}`}
-                data-testid={`payments-filter-${key}`}
+                data-test={`payments-filter-${key}`}
                 aria-current={isActive ? 'page' : undefined}
                 className={`min-h-11 inline-flex items-center gap-2 pl-3.5 pr-2.5 rounded-full border text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
@@ -269,7 +269,7 @@ function PaymentsScreen() {
       {items.length === 0 ? (
         <div
           className="px-5 py-10 rounded-3xl border border-dashed border-zinc-200 dark:border-zinc-800 text-center"
-          data-testid="payments-empty"
+          data-test="payments-empty"
         >
           <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">{empty.text}</p>
           <div className="mt-4">
@@ -293,10 +293,10 @@ function PaymentsScreen() {
         <>
           <ul
             className="rounded-3xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden"
-            data-testid="payments-list"
+            data-test="payments-list"
           >
             {items.map((payment) => (
-              <li key={payment.key} data-testid="payment-row" data-payment-key={payment.key}>
+              <li key={payment.key} data-test="payment-row" data-payment-key={payment.key}>
                 <PaymentRow
                   payment={payment}
                   today={model.today}
