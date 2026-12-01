@@ -6,6 +6,7 @@ import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { useAddPasskey } from '@/components/profile/use-add-passkey';
+import { apiFetch } from '@/lib/api-client';
 
 const emptySubscribe = () => () => {};
 
@@ -49,7 +50,7 @@ export function PasskeySetupPrompt() {
     let isMounted = true;
     async function checkPasskeys() {
       try {
-        const res = await fetch('/api/auth/passkeys', {
+        const res = await apiFetch('/api/auth/passkeys', {
           credentials: 'include',
         });
         if (res.ok) {

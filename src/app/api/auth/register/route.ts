@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, createSessionToken, setSessionCookie } from '@/lib/auth';
+import { hashPassword, createSessionToken, attachSession, isMobileClientRequest } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
 
     // Issue session token
     const token = createSessionToken({ userId: user.id, email: user.email });
+    const includeToken = isMobileClientRequest(req.headers, body.includeToken === true);
 
     const safeUser = {
       id: user.id,
@@ -93,11 +94,12 @@ export async function POST(req: NextRequest) {
       {
         user: safeUser,
         wallet,
+        ...(includeToken ? { token } : {}),
       },
       { status: 201 }
     );
 
-    setSessionCookie(response, token);
+    attachSession(response, token, includeToken);
     return response;
   } catch (error) {
     console.error('Error in /api/auth/register:', error);

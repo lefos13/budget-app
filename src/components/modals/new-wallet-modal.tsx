@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
+import { apiFetch } from '@/lib/api-client';
 
 export function NewWalletModal() {
   const {
@@ -44,7 +45,7 @@ export function NewWalletModal() {
 
     try {
       setIsSubmitting(true);
-      const res = await fetch('/api/wallets', {
+      const res = await apiFetch('/api/wallets', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

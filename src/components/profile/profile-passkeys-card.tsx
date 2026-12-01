@@ -10,6 +10,7 @@ import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
 import { useAddPasskey } from './use-add-passkey';
 import { IconButton } from '@/components/ui/item-row';
+import { apiFetch } from '@/lib/api-client';
 
 interface PasskeyItem {
   id: string;
@@ -48,7 +49,7 @@ export function ProfilePasskeysCard() {
 
   const fetchPasskeys = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/passkeys', {
+      const res = await apiFetch('/api/auth/passkeys', {
         credentials: 'include',
       });
       if (res.ok) {
@@ -67,7 +68,7 @@ export function ProfilePasskeysCard() {
     let isMounted = true;
     async function load() {
       try {
-        const res = await fetch('/api/auth/passkeys', {
+        const res = await apiFetch('/api/auth/passkeys', {
           credentials: 'include',
         });
         if (res.ok) {
@@ -120,7 +121,7 @@ export function ProfilePasskeysCard() {
 
     setIsSavingRename(true);
     try {
-      const res = await fetch(`/api/auth/passkeys/${id}`, {
+      const res = await apiFetch(`/api/auth/passkeys/${id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -152,7 +153,7 @@ export function ProfilePasskeysCard() {
   const handleConfirmDelete = async (id: string) => {
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/auth/passkeys/${id}`, {
+      const res = await apiFetch(`/api/auth/passkeys/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });

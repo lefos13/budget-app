@@ -29,6 +29,7 @@ import { CategoryModal } from '@/components/modals/category-modal';
 import { getCategoryIcon } from '@/lib/category-icons';
 import { IconButton } from '@/components/ui/item-row';
 import { CardHeader } from '@/components/ui/card-header';
+import { apiFetch } from '@/lib/api-client';
 
 const SECTIONS = ['budget', 'members', 'categories', 'data', 'activity'] as const;
 type SettingsSection = (typeof SECTIONS)[number];
@@ -144,7 +145,7 @@ export default function WalletPage() {
 
     try {
       setIsUpdating(true);
-      const res = await fetch(`/api/wallets/${activeWalletId}`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -173,7 +174,7 @@ export default function WalletPage() {
     try {
       setIsExporting(true);
       showToast(t('toasts.exportStarted'));
-      const res = await fetch(`/api/wallets/${activeWalletId}/export`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}/export`, {
         headers: currentUser ? { 'x-user-id': currentUser.id } : {},
       });
       if (!res.ok) throw new Error('Failed to export');
@@ -200,7 +201,7 @@ export default function WalletPage() {
     if (!activeWalletId) return;
     try {
       setIsDeletingCategory(true);
-      const res = await fetch(`/api/wallets/${activeWalletId}/categories/${categoryId}`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}/categories/${categoryId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

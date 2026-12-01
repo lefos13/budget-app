@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date';
+import { apiFetch } from '@/lib/api-client';
 
 export function AddInvoiceModal({ initialDate }: { initialDate?: string }) {
   const { isAddInvoiceOpen } = useApp();
@@ -73,7 +74,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
       const isSub = type === 'SUBSCRIPTION';
 
       if (isEdit && editingInvoice) {
-        const res = await fetch(`/api/invoices/${editingInvoice.id}`, {
+        const res = await apiFetch(`/api/invoices/${editingInvoice.id}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -102,7 +103,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
           setErrorMessage(data.error || t.bills.updateFailed);
         }
       } else {
-        const res = await fetch('/api/invoices', {
+        const res = await apiFetch('/api/invoices', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

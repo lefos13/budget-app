@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { translateApiError } from '@/lib/i18n/api-errors';
+import { apiFetch } from '@/lib/api-client';
 
 export function InviteModal() {
   const {
@@ -43,7 +44,7 @@ export function InviteModal() {
   const handleGenerateNew = async () => {
     try {
       setIsGenerating(true);
-      const res = await fetch(`/api/wallets/${activeWalletId}/invites`, {
+      const res = await apiFetch(`/api/wallets/${activeWalletId}/invites`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

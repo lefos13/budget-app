@@ -11,6 +11,7 @@ import { formatCalendarDate } from '@/lib/calendar-date';
 import { ItemRow } from '@/components/ui/item-row';
 import { Dialog } from '@/components/ui/dialog';
 import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
+import { apiFetch } from '@/lib/api-client';
 
 type SortKey = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc';
 const SORT_KEYS: SortKey[] = ['date-desc', 'date-asc', 'amount-desc', 'amount-asc'];
@@ -65,7 +66,7 @@ export default function ExpensesPage() {
     const fetchKey = `${activeWalletId}:${selectedMonth}`;
     const fetchExpenses = async () => {
       try {
-        const res = await fetch(`/api/expenses?walletId=${activeWalletId}&month=${selectedMonth}`);
+        const res = await apiFetch(`/api/expenses?walletId=${activeWalletId}&month=${selectedMonth}`);
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {

@@ -6,6 +6,7 @@ import confetti from 'canvas-confetti';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
+import { apiFetch } from '@/lib/api-client';
 
 interface PendingInvite {
   id: string;
@@ -33,7 +34,7 @@ export function PendingInvitesBanner() {
     let isMounted = true;
     async function loadPending() {
       try {
-        const res = await fetch('/api/invites/pending', {
+        const res = await apiFetch('/api/invites/pending', {
           headers: {
             'x-user-id': currentUser!.id,
           },
@@ -57,7 +58,7 @@ export function PendingInvitesBanner() {
   const handleAction = async (invite: PendingInvite, action: 'ACCEPT' | 'DECLINE') => {
     try {
       setProcessingId(invite.id);
-      const res = await fetch('/api/invites/pending', {
+      const res = await apiFetch('/api/invites/pending', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
