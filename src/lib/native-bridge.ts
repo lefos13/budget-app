@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
@@ -25,12 +25,23 @@ export interface NativeBuildInfo {
   platform: NativePlatform;
 }
 
+export type AppUpdateMode = 'IMMEDIATE' | 'FLEXIBLE';
+
+export interface StartNativeAppUpdateResult {
+  method: 'play_in_app' | 'store_intent' | 'web_link';
+  started: boolean;
+}
+
 /** Playwright (and manual dev) hook: pretends the browser is the native shell. */
 export interface NativeMockState {
   platform?: 'android' | 'ios';
   flavor?: NativeFlavor;
   versionName?: string;
   versionCode?: number;
+  appUpdate?: {
+    startUpdateMethod?: 'play_in_app' | 'store_intent';
+    flexibleDownloaded?: boolean;
+  };
 }
 
 interface CapacitorGlobal {
@@ -41,6 +52,7 @@ interface CapacitorGlobal {
 declare global {
   interface Window {
     __AURA_NATIVE_MOCK__?: NativeMockState;
+    __AURA_LAST_UPDATE_CALL__?: { mode: AppUpdateMode; storeUrl: string };
     Capacitor?: CapacitorGlobal;
   }
 }
@@ -67,8 +79,21 @@ interface AuraShellPlugin {
   getBuildInfo(): Promise<NativeBuildInfo>;
 }
 
+interface AuraAppUpdatePlugin {
+  startUpdate(options: {
+    mode: AppUpdateMode;
+    storeUrl: string;
+  }): Promise<StartNativeAppUpdateResult>;
+  completeFlexibleUpdate(): Promise<void>;
+  addListener(
+    eventName: 'flexibleUpdateDownloaded',
+    listener: () => void
+  ): Promise<PluginListenerHandle>;
+}
+
 const AuraSecureStorage = registerPlugin<AuraSecureStoragePlugin>('AuraSecureStorage');
 const AuraShell = registerPlugin<AuraShellPlugin>('AuraShell');
+const AuraAppUpdate = registerPlugin<AuraAppUpdatePlugin>('AuraAppUpdate');
 
 function capacitorGlobal(): CapacitorGlobal | undefined {
   if (typeof globalThis === 'undefined') return undefined;
@@ -214,6 +239,100 @@ export async function getAppBuildInfo(): Promise<NativeBuildInfo> {
     }
   }
   return { ...WEB_BUILD_INFO };
+}
+
+const SAFE_STORE_PROTOCOLS = new Set(['https:', 'http:', 'market:']);
+
+/** Only web/market links may ever be handed to the OS from the update UI. */
+export function isSafeStoreUrl(rawUrl: string): boolean {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    return SAFE_STORE_PROTOCOLS.has(new URL(trimmed).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ask the native shell to start a Play in-app update, falling back to the store.
+ *
+ * Web, unsafe URLs and missing plugins never open anything unexpected: they resolve
+ * with `web_link` / `started: false` and the UI can explain what to do.
+ */
+export async function startNativeAppUpdate(options: {
+  mode: AppUpdateMode;
+  storeUrl: string;
+}): Promise<StartNativeAppUpdateResult> {
+  if (!isSafeStoreUrl(options.storeUrl)) return { method: 'web_link', started: false };
+
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    window.__AURA_LAST_UPDATE_CALL__ = { mode: options.mode, storeUrl: options.storeUrl };
+    return {
+      method: window.__AURA_NATIVE_MOCK__.appUpdate?.startUpdateMethod ?? 'play_in_app',
+      started: true,
+    };
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      return await AuraAppUpdate.startUpdate(options);
+    } catch {
+      const opened =
+        typeof window !== 'undefined'
+          ? !!window.open(options.storeUrl, '_blank', 'noopener,noreferrer')
+          : false;
+      return { method: 'store_intent', started: opened };
+    }
+  }
+
+  return { method: 'web_link', started: false };
+}
+
+/** Restart a downloaded flexible update. No-op on the web and in the mock shell. */
+export async function completeFlexibleAppUpdate(): Promise<void> {
+  if (!isNativePluginAvailable()) return;
+  try {
+    await AuraAppUpdate.completeFlexibleUpdate();
+  } catch {
+    // The update may already be installing; never surface this as a user-facing error.
+  }
+}
+
+/**
+ * Notify when a flexible update finished downloading. Native listeners are paired with a
+ * DOM event (`aura:native-flexible-downloaded`) so Playwright can drive the same state.
+ */
+export function registerFlexibleUpdateDownloadedHandler(onDownloaded: () => void): () => void {
+  let removed = false;
+  let handle: PluginListenerHandle | null = null;
+
+  if (isNativePluginAvailable()) {
+    AuraAppUpdate.addListener('flexibleUpdateDownloaded', () => onDownloaded())
+      .then((listener) => {
+        if (removed) {
+          void listener.remove();
+          return;
+        }
+        handle = listener;
+      })
+      .catch(() => {});
+  }
+
+  const onMockEvent = () => onDownloaded();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('aura:native-flexible-downloaded', onMockEvent);
+  }
+
+  return () => {
+    removed = true;
+    void handle?.remove();
+    handle = null;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('aura:native-flexible-downloaded', onMockEvent);
+    }
+  };
 }
 
 /** Hide the launch splash once auth has resolved. No-op on the web. */

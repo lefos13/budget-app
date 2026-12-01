@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         // App-local plugins must be registered before the bridge starts.
         registerPlugin(AuraSecureStoragePlugin.class);
         registerPlugin(AuraShellPlugin.class);
+        registerPlugin(AuraAppUpdatePlugin.class);
 
         super.onCreate(savedInstanceState);
 
