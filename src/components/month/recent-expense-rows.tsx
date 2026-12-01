@@ -1,28 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { formatCurrency } from '@/lib/formatters';
 import { formatCalendarDate } from '@/lib/calendar-date';
+import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
 
 const MAX_ROWS = 5;
 
 /*
  * The last five expenses as single-line rows: category dot, title, day, amount. The title is the
- * only thing that may shorten; the amount never does. Tapping a row opens it for editing (members
- * only); deleting and the full list live on Expenses.
+ * only thing that may shorten; the amount never does. Tapping a row opens its detail sheet
+ * (notes, origin, edit, delete); the full list lives on Expenses.
  */
 export function RecentExpenseRows() {
-  const { walletData, openEditExpense } = useApp();
+  const { walletData } = useApp();
   const { t, dateLocale } = useTranslation();
+  const [openedId, setOpenedId] = useState<string | null>(null);
   if (!walletData) return null;
 
-  const canEdit = walletData.userRole !== 'VIEWER';
   const currency = walletData.wallet.currency;
   const rows = (walletData.recentExpenses ?? []).slice(0, MAX_ROWS);
+  const opened = rows.find((e) => e.id === openedId) ?? null;
 
   return (
     <section
@@ -65,22 +67,19 @@ export function RecentExpenseRows() {
             const rowClass = 'w-full min-h-11 px-4 sm:px-5 py-2 flex items-center gap-2.5 text-left';
             return (
               <li key={exp.id} data-test="month-recent-row">
-                {canEdit ? (
-                  <button
-                    type="button"
-                    onClick={() => openEditExpense(exp)}
-                    className={`${rowClass} cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-2 focus-visible:outline-indigo-500`}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <div className={rowClass}>{content}</div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setOpenedId(exp.id)}
+                  className={`${rowClass} cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-2 focus-visible:outline-indigo-500`}
+                >
+                  {content}
+                </button>
               </li>
             );
           })}
         </ul>
       )}
+      {opened && <ExpenseDetailSheet expense={opened} onClose={() => setOpenedId(null)} />}
     </section>
   );
 }
