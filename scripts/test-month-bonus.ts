@@ -162,7 +162,7 @@ async function main() {
     // Export / import round-trip
     const exp = await call('GET', `/api/wallets/${wallet.id}/export`, owner.id);
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, '2.4');
+    assert.equal(exp.data.version, '2.5');
     assert.equal(exp.data.monthBonuses.length, 1);
     assert.equal(exp.data.monthBonuses[0].monthKey, '2026-09');
     assert.equal(exp.data.monthBonuses[0].amount, 50.5);

@@ -14,6 +14,7 @@ import {
   transferBetweenBuckets,
 } from '@/lib/savings-server';
 import { backfillSubscriptionExpenses } from '../../../../../../deploy/backfill-subscription-expenses.mjs';
+import { isValidRfCode, normalizeRfCode } from '@/lib/rf-code';
 
 /** Ledger types whose amount adds to a bucket; every other type takes money out. */
 const INFLOW_TYPES: ReadonlySet<string> = new Set(['DEPOSIT', 'TRANSFER_IN', 'ADJUSTMENT_IN']);
@@ -245,6 +246,10 @@ export async function POST(
               ? new Date(inv.createdAt)
               : undefined;
 
+          // 2.5+: the RF code round-trips; an invalid old value is dropped rather than failing the import.
+          const rfCode =
+            typeof inv.rfCode === 'string' && isValidRfCode(inv.rfCode) ? normalizeRfCode(inv.rfCode) : null;
+
           const createdInvoice = await tx.invoiceBill.create({
             data: {
               walletId: id,
@@ -263,6 +268,7 @@ export async function POST(
                   ? inv.invoiceNumber.trim()
                   : null,
               notes: typeof inv.notes === 'string' && inv.notes.trim() ? inv.notes.trim() : null,
+              rfCode,
               paidAt,
               paidByUserId,
               ...(seriesId ? { seriesId } : {}),
@@ -454,6 +460,10 @@ export async function POST(
               ? entry.trackFromMonth
               : null;
 
+          // 2.5+: a planned payment's RF code round-trips; an invalid old value is dropped.
+          const rfCode =
+            typeof entry.rfCode === 'string' && isValidRfCode(entry.rfCode) ? normalizeRfCode(entry.rfCode) : null;
+
           const createdPlanned = await tx.plannedExpense.create({
             data: {
               walletId: id,
@@ -464,6 +474,7 @@ export async function POST(
               expectedDate: parsedExpectedDate,
               trackFromMonth,
               notes,
+              rfCode,
               status,
               realizedExpenseId,
               savingsBucketId,

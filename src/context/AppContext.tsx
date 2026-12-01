@@ -101,6 +101,8 @@ export interface InvoiceItem {
   recurrenceInterval: string;
   reminderDaysBefore: number;
   invoiceNumber: string | null;
+  /** Greek DIAS payment reference (25 characters), when the bill has one. */
+  rfCode?: string | null;
   notes: string | null;
   paidAt: string | null;
   paidByUser?: User | null;
@@ -117,6 +119,8 @@ export interface PlannedExpenseItem {
   expectedDate: string;
   trackFromMonth?: string | null;
   notes: string | null;
+  /** Greek DIAS payment reference (25 characters), when the payment has one. */
+  rfCode?: string | null;
   status: 'PENDING' | 'REALIZED';
   realizedExpenseId: string | null;
   savingsBucketId?: string | null;

@@ -232,6 +232,9 @@ export async function POST(
                   reminderDaysBefore: updatedInvoice.reminderDaysBefore,
                   notes: updatedInvoice.notes,
                   invoiceNumber: null,
+                  // The reference belongs to the biller relationship, not the occurrence: it carries forward
+                  // (still editable next month if the biller issues a new one).
+                  rfCode: updatedInvoice.rfCode,
                   paidAt: null,
                   paidByUserId: null,
                   dueDate: nextDueDate,

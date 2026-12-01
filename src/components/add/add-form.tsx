@@ -8,6 +8,7 @@ import { useApp, type AddFormPreset } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { userTodayCalendarDateKey } from '@/lib/calendar-date';
+import { RfCodeField } from '@/components/rf/rf-code-field';
 import {
   REPEAT_CHOICES,
   addFormTarget,
@@ -82,6 +83,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
     activeWalletId ? defaultAddFormCategory(readLastCategory(activeWalletId), categories) : ''
   );
   const [date, setDate] = useState(preset.date ?? userTodayCalendarDateKey());
+  const [rfCode, setRfCode] = useState('');
   const [wantsGoal, setWantsGoal] = useState(false);
   const [goalChoice, setGoalChoice] = useState<AddFormGoalChoice>({ mode: 'NEW' });
   const [newGoalName, setNewGoalName] = useState('');
@@ -142,7 +144,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
         target === 'EXPENSE'
           ? await post('/api/expenses', { ...common, date })
           : target === 'PLANNED'
-            ? await post('/api/planned-expenses', { ...common, expectedDate: date })
+            ? await post('/api/planned-expenses', { ...common, expectedDate: date, rfCode: rfCode || null })
             : await post('/api/invoices', {
                 ...common,
                 type: 'BILL',
@@ -150,6 +152,7 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
                 isRecurring: true,
                 recurrenceInterval: repeat,
                 reminderDaysBefore: 3,
+                rfCode: rfCode || null,
               });
       if (!res.ok) {
         setError(t(res.status === 403 ? 'addForm.errorForbidden' : 'addForm.errorGeneric'));
@@ -327,6 +330,16 @@ function AddFormDialog({ preset }: { preset: AddFormPreset }) {
             </div>
             {repeat !== 'NONE' && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{t('addForm.repeatHint')}</p>}
           </fieldset>
+        )}
+
+        {kind === 'TO_PAY' && (
+          <RfCodeField
+            value={rfCode}
+            onChange={setRfCode}
+            onExtractAmount={(found) => {
+              if (!amount) setAmount(String(found));
+            }}
+          />
         )}
 
         {/* Saving for a future payment: one-off, Θα πληρωθεί, in a later month (the linking rule). */}

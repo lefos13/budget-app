@@ -321,7 +321,7 @@ async function main() {
     // 12. export 2.4 round-trips the goal fields; an older 2.3 file still imports
     const exported = await call('GET', `/api/wallets/${wallet.id}/export`, owner.id);
     assert.equal(exported.status, 200);
-    assert.equal(exported.data.version, '2.4');
+    assert.equal(exported.data.version, '2.5');
     const exportedGifts = exported.data.savingsBuckets.find((b: Json) => b.ref === giftsId);
     assert.equal(exportedGifts.targetAmount, 300);
     assert.equal(exportedGifts.targetMonth, monthKeyAhead(2));

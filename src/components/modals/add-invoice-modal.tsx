@@ -8,6 +8,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { toCalendarDateKey, userTodayCalendarDateKey } from '@/lib/calendar-date';
 import { apiFetch } from '@/lib/api-client';
+import { RfCodeField } from '@/components/rf/rf-code-field';
 
 export function AddInvoiceModal({ initialDate }: { initialDate?: string }) {
   const { isAddInvoiceOpen } = useApp();
@@ -50,6 +51,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
   });
   const [categoryId, setCategoryId] = useState(() => editingInvoice?.categoryId ?? '');
   const [invoiceNumber, setInvoiceNumber] = useState(() => editingInvoice?.invoiceNumber ?? '');
+  const [rfCode, setRfCode] = useState(() => editingInvoice?.rfCode ?? '');
   const [notes, setNotes] = useState(() => editingInvoice?.notes ?? '');
   const [isRecurring, setIsRecurring] = useState(() => {
     if (editingInvoice) {
@@ -87,6 +89,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
             dueDate: toCalendarDateKey(dueDate),
             categoryId: categoryId || null,
             invoiceNumber: invoiceNumber.trim() || null,
+            rfCode: rfCode || null,
             notes: notes.trim() || null,
             isRecurring: isSub ? true : isRecurring,
             recurrenceInterval: isSub ? recurrenceInterval : (isRecurring ? recurrenceInterval : 'NONE'),
@@ -117,6 +120,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
             dueDate: toCalendarDateKey(dueDate),
             categoryId: categoryId || null,
             invoiceNumber: invoiceNumber.trim() || null,
+            rfCode: rfCode || null,
             notes: notes.trim() || null,
             isRecurring: isSub ? true : isRecurring,
             recurrenceInterval: isSub ? recurrenceInterval : (isRecurring ? recurrenceInterval : 'NONE'),
@@ -134,6 +138,7 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
           setTitle('');
           setAmount('');
           setInvoiceNumber('');
+          setRfCode('');
           setNotes('');
           setType('BILL');
           await refreshWallet();
@@ -331,6 +336,14 @@ function AddInvoiceModalDialog({ initialDate }: { initialDate?: string }) {
               />
             </div>
           </div>
+
+          <RfCodeField
+            value={rfCode}
+            onChange={setRfCode}
+            onExtractAmount={(found) => {
+              if (!amount) setAmount(String(found));
+            }}
+          />
 
           {/* Reminder & Recurrence Settings */}
           <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 space-y-3">
