@@ -22,6 +22,8 @@ interface ItemRowProps {
   as?: 'div' | 'li';
   /** `data-test` hook for the row itself (the app's test attribute). */
   testId?: string;
+  /** Keep a single primary action beside the details on narrow rows instead of a footer line. */
+  inlineActions?: boolean;
 }
 
 /*
@@ -42,11 +44,14 @@ export function ItemRow({
   className,
   as: Tag = 'div',
   testId,
+  inlineActions = false,
 }: ItemRowProps) {
   const hasFooter = Boolean(status || actions);
   return (
     <Tag className={clsx('item-row-box', className)} data-test={testId}>
-      <div className={clsx('item-row', !leading && 'item-row--no-lead')}>
+      <div
+        className={clsx('item-row', !leading && 'item-row--no-lead', inlineActions && 'item-row--inline-actions')}
+      >
         {leading && <div className="item-row__lead">{leading}</div>}
         <p
           className="item-row__title text-sm font-bold leading-snug text-zinc-900 dark:text-white line-clamp-2"

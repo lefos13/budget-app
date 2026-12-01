@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { isValidMonthKey, getCurrentMonthKey, addMonthsToKey } from '@/lib/month';
 import { displayInvoiceStatus, userTodayCalendarDateKey, type CalendarDate } from '@/lib/calendar-date';
 import { MonthProjection } from '@/lib/month-projection';
+import type { UpcomingPaymentsModel } from '@/lib/upcoming-payments';
 import type { MonthSummary } from '@/lib/month-summary';
 import { useTranslation } from '@/context/LanguageContext';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
@@ -150,6 +151,8 @@ export interface WalletDetailData {
   categories: CategoryWithSpent[];
   recentExpenses: ExpenseItem[];
   invoices: InvoiceItem[];
+  /** The upcoming-payments read model: the only source for overdue and due soon. */
+  upcomingPayments: UpcomingPaymentsModel;
   /** Today's calendar date in the user's timezone; every overdue/due-soon decision uses it. */
   today: CalendarDate;
 }

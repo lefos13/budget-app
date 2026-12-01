@@ -6,6 +6,7 @@ import { monthlyEquivalent, pickSeriesOccurrences } from '@/lib/recurrence';
 import { computeMonthSummary } from '@/lib/month-summary';
 import { computeSavingsMonth } from '@/lib/savings';
 import { loadSavingsInputs } from '@/lib/savings-server';
+import { loadUpcomingPayments } from '@/lib/payments-server';
 import { sumBonusForMonth } from '@/lib/month-bonus';
 import {
   addDaysToCalendarDateKey,
@@ -110,6 +111,14 @@ export async function GET(
       ...inv,
       overdue: isCalendarDateOverdue(inv.dueDate, today, inv.status === 'PAID'),
     }));
+
+    // The one upcoming-payments model behind the bell badge and the Payments screen: all unsettled
+    // bills, subscriptions and pending one-off planned expenses of this shared budget.
+    const upcomingPayments = await loadUpcomingPayments(prisma, id, {
+      monthKey: effectiveMonth,
+      today,
+      invoices: updatedInvoices,
+    });
 
     // Derived from the one date rule; stored OVERDUE is never read for display.
     const pendingCount = updatedInvoices.filter((i) => displayInvoiceStatus(i, today) !== 'PAID').length;
@@ -278,6 +287,7 @@ export async function GET(
       categories: categorySpending,
       recentExpenses: expenses.slice(0, 8),
       invoices: updatedInvoices,
+      upcomingPayments,
     });
   } catch (error) {
     console.error('Error fetching wallet details:', error);

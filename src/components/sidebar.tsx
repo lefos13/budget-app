@@ -25,7 +25,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
-import { getAlertBadgeInfo } from '@/lib/bill-alerts';
+import { getPaymentsBadge } from '@/lib/upcoming-payments';
 import { parseMonthKey } from '@/lib/month';
 import { NAV_GROUPS, isAuthPath, type NavItem } from '@/lib/navigation';
 
@@ -124,19 +124,23 @@ export function Sidebar() {
   const activeWallet = wallets.find((w) => w.id === activeWalletId);
   const freeToSpend = walletData?.metrics?.summary?.freeToSpend ?? activeWallet?.monthlyBudget ?? 0;
   const isForecast = walletData?.metrics?.summary?.isForecast ?? false;
-  const alertBadge = getAlertBadgeInfo(walletData?.invoices ?? [], selectedMonth, walletData?.today);
+  const alertBadge = walletData?.upcomingPayments ? getPaymentsBadge(walletData.upcomingPayments) : null;
+  const badgeCount = alertBadge?.count ?? 0;
+  const badgeLabel = alertBadge?.countLabel ?? '0';
+  const badgeHasOverdue = alertBadge?.hasOverdue ?? false;
+  const badgeOverdueCount = alertBadge?.overdueCount ?? 0;
 
   const formattedMonth = formatSelectedMonthShort(selectedMonth, language);
 
   const badgeFor = (item: NavItem) => {
-    if (item.href === '/alerts' && alertBadge.count > 0) {
+    if (item.href === '/payments' && badgeCount > 0) {
       return {
-        badge: alertBadge.count,
-        badgeLabel: alertBadge.countLabel,
-        hasOverdue: alertBadge.hasOverdue,
-        badgeAriaLabel: alertBadge.hasOverdue
-          ? interpolate(t('alerts.badgeAriaLabelOverdue'), { count: alertBadge.countLabel, overdue: alertBadge.overdueCount })
-          : interpolate(t('alerts.badgeAriaLabel'), { count: alertBadge.countLabel }),
+        badge: badgeCount,
+        badgeLabel,
+        hasOverdue: badgeHasOverdue,
+        badgeAriaLabel: badgeHasOverdue
+          ? interpolate(t('alerts.badgeAriaLabelOverdue'), { count: badgeLabel, overdue: badgeOverdueCount })
+          : interpolate(t('alerts.badgeAriaLabel'), { count: badgeLabel }),
       };
     }
     return null;
@@ -171,20 +175,20 @@ export function Sidebar() {
           )}
 
           <Link
-            href="/alerts"
-            aria-label={alertBadge.hasOverdue
-              ? interpolate(t('alerts.badgeAriaLabelOverdue'), { count: alertBadge.countLabel, overdue: alertBadge.overdueCount })
-              : interpolate(t('alerts.badgeAriaLabel'), { count: alertBadge.countLabel })}
+            href="/payments?view=overdue"
+            aria-label={badgeHasOverdue
+              ? interpolate(t('alerts.badgeAriaLabelOverdue'), { count: badgeLabel, overdue: badgeOverdueCount })
+              : interpolate(t('alerts.badgeAriaLabel'), { count: badgeLabel })}
             className="relative size-11 inline-flex items-center justify-center rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
           >
             <Bell className="w-5 h-5" />
-            {alertBadge.isVisible && (
+            {badgeCount > 0 && (
               <span
                 className={`absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full ${
-                  alertBadge.hasOverdue ? 'bg-rose-500 text-white' : 'bg-amber-500 text-white'
+                  badgeHasOverdue ? 'bg-rose-500 text-white' : 'bg-amber-500 text-white'
                 } text-chip font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-zinc-950`}
               >
-                {alertBadge.countLabel}
+                {badgeLabel}
               </span>
             )}
           </Link>
