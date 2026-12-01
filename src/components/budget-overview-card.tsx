@@ -148,7 +148,7 @@ export function BudgetOverviewCard() {
           </span>
           {!summary.isForecast && (
             <span className="text-zinc-400 text-right">
-              {t.budget.dayOfMonthTarget} <strong className="text-zinc-700 dark:text-zinc-300 font-bold">{expectedPercentage}%</strong>
+              {interpolate(t('budget.dayOfMonth'), { day: pace.daysPassed, days: pace.daysInMonth })}
             </span>
           )}
         </div>
@@ -214,7 +214,7 @@ export function BudgetOverviewCard() {
         </div>
 
         <div className="px-3 py-2 rounded-2xl bg-zinc-50/70 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-800 min-w-0">
-          <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider truncate" title={t.budget.dailyFreeToSpend}>{t.budget.dailyFreeToSpend}</p>
+          <p className="text-chip font-bold text-zinc-400 uppercase tracking-wider">{t.budget.perDayLabel}</p>
           <p className="text-base font-black text-zinc-900 dark:text-white mt-0.5 tabular-nums whitespace-nowrap">
             {formatCurrency(summary.dailyFreeToSpend, currency)}
             <span className="text-xs font-medium text-zinc-400"> {t.budget.perDay}</span>
