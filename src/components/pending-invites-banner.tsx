@@ -7,6 +7,7 @@ import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { apiFetch } from '@/lib/api-client';
+import { isNetworkError } from '@/lib/offline-snapshot';
 
 interface PendingInvite {
   id: string;
@@ -23,14 +24,14 @@ interface PendingInvite {
 }
 
 export function PendingInvitesBanner() {
-  const { currentUser, refreshWallets, setActiveWalletId, showToast } = useApp();
+  const { currentUser, refreshWallets, setActiveWalletId, showToast, isOffline } = useApp();
   const { t } = useTranslation();
 
   const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!currentUser?.email) return;
+    if (!currentUser?.email || isOffline) return;
     let isMounted = true;
     async function loadPending() {
       try {
@@ -44,14 +45,16 @@ export function PendingInvitesBanner() {
           if (isMounted) setPendingInvites(data.invites || []);
         }
       } catch (err) {
-        console.error('Failed to load pending invites:', err);
+        if (!isNetworkError(err)) {
+          console.error('Failed to load pending invites:', err);
+        }
       }
     }
     void loadPending();
     return () => {
       isMounted = false;
     };
-  }, [currentUser]);
+  }, [currentUser, isOffline]);
 
   if (pendingInvites.length === 0) return null;
 

@@ -597,7 +597,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const networkError = isNetworkError(err);
         const offline = networkError || !navigatorOnline;
 
-        if (offline && isMounted) {
+        if (offline) {
+          if (!isMounted) return;
           setIsOffline(true);
           const canBoot = shouldBootOfflineSnapshot({
             navigatorOnline,
@@ -636,7 +637,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setSnapshotUpdatedAt(null);
             setIsOfflineNoSnapshot(true);
           }
-        } else {
+        } else if (isMounted) {
           console.error('Failed to load user:', err);
         }
       } finally {
