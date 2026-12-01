@@ -174,8 +174,14 @@ function run() {
     /min-h-11/,
     'the destructive action is a thumb-sized target'
   );
-  assert.match(read('src/app/(app)/profile/page.tsx'), /AccountDeletionCard/, 'Profile carries the deletion section');
-  assert.match(read('src/app/(app)/profile/page.tsx'), /'\/privacy'|"\/privacy"/, 'Profile links the policy');
+  const profilePage = read('src/app/(app)/profile/page.tsx');
+  assert.match(profilePage, /AccountDeletionCard/, 'Profile carries the deletion section');
+  assert.match(profilePage, /<LegalFooterLinks\b/, 'Profile reuses the shared legal footer');
+  assert.doesNotMatch(
+    profilePage,
+    /href="\/(?:privacy|delete-account)"/,
+    'Profile does not duplicate the inline legal links'
+  );
   for (const authPage of [
     'src/app/(app)/login/page.tsx',
     'src/app/(app)/register/page.tsx',

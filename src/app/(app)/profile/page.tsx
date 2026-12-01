@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
 import {
   User as UserIcon,
   Mail,
@@ -18,6 +17,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { ProfileSupportCard } from '@/components/support/profile-support-card';
 import { ProfilePasskeysCard } from '@/components/profile/profile-passkeys-card';
 import { AccountDeletionCard } from '@/components/account/account-deletion-card';
+import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 import { useIsNativeShell } from '@/lib/native-bridge';
 import { apiFetch } from '@/lib/api-client';
 
@@ -449,20 +449,7 @@ export default function ProfilePage() {
 
       {!isNative && <ProfileSupportCard />}
 
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-2 text-xs">
-        <Link
-          href="/privacy"
-          className="inline-flex items-center min-h-11 font-semibold text-indigo-600 dark:text-indigo-400 hover:underline break-words"
-        >
-          {t('legal.privacyLink')}
-        </Link>
-        <Link
-          href="/delete-account"
-          className="inline-flex items-center min-h-11 font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 break-words"
-        >
-          {t('legal.deleteAccountLink')}
-        </Link>
-      </div>
+      <LegalFooterLinks className="pb-2" />
     </div>
   );
 }
