@@ -87,6 +87,22 @@ body {
 .item-row__status { grid-area: status; }
 .item-row__actions { grid-area: actions; margin-left: auto; }
 
+/* Inline actions (narrow rows only): the one action sits right of the details, under the amount. */
+@container (max-width: 35.99rem) {
+  .item-row--inline-actions {
+    grid-template-areas:
+      'lead title amount'
+      'lead details actions';
+  }
+  .item-row--no-lead.item-row--inline-actions {
+    grid-template-areas:
+      'title amount'
+      'details actions';
+  }
+  .item-row--inline-actions .item-row__footer { display: contents; }
+  .item-row--inline-actions .item-row__actions { justify-self: end; align-self: end; margin-top: 0.25rem; margin-left: 0.5rem; }
+}
+
 @container (min-width: 36rem) {
   .item-row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
