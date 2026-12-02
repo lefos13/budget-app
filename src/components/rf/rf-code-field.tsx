@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { clsx } from 'clsx';
 import { AlertCircle, CheckCircle2, Loader2, ScanLine } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
@@ -10,8 +10,8 @@ import { scanRfCode, useIsNativeShell } from '@/lib/native-bridge';
 import { FormattedRfCode, RfCodeCopyButton, RfQrButton } from './rf-code-actions';
 
 const FIELD =
-  'w-full min-h-11 px-3 py-2 rounded-xl border bg-zinc-50 dark:bg-zinc-950/50 text-base sm:text-sm font-mono tracking-wide text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2';
-const LABEL = 'block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5';
+  'w-full min-h-11 px-3 py-2 rounded-xl border bg-zinc-50 dark:bg-zinc-950/50 text-xs min-[380px]:text-sm font-mono tracking-normal sm:tracking-wide text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2';
+const LABEL = 'block text-xs font-semibold text-zinc-700 dark:text-zinc-300';
 
 interface RfCodeFieldProps {
   value: string;
@@ -39,6 +39,7 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
   const [scanError, setScanError] = useState<'denied' | 'permanent' | null>(null);
   const [scanning, setScanning] = useState(false);
   const showScan = isNative && !disabled;
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text');
@@ -77,24 +78,44 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
       } else if (result.status === 'permission_denied') {
         setScanError(result.permanentlyDenied ? 'permanent' : 'denied');
       }
+      if (result.status === 'scanned' || result.status === 'permission_denied') {
+        requestAnimationFrame(() =>
+          feedbackRef.current?.scrollIntoView({
+            block: 'nearest',
+            behavior: 'smooth',
+          }),
+        );
+      }
     } finally {
       setScanning(false);
     }
   };
 
   const status = {
-    empty: { className: 'text-zinc-500 dark:text-zinc-400', text: t('rfCode.hint') },
+    empty: {
+      className: 'text-zinc-500 dark:text-zinc-400',
+      text: t('rfCode.hint'),
+    },
     incomplete: {
       className: 'text-zinc-500 dark:text-zinc-400',
-      text: interpolate(t('rfCode.incomplete'), { count: state.value.length, total: RF_CODE_LENGTH }),
+      text: interpolate(t('rfCode.incomplete'), {
+        count: state.value.length,
+        total: RF_CODE_LENGTH,
+      }),
     },
-    valid: { className: 'text-emerald-600 dark:text-emerald-400', text: t('rfCode.valid') },
-    invalid: { className: 'text-rose-600 dark:text-rose-400', text: t('rfCode.invalid') },
+    valid: {
+      className: 'text-emerald-600 dark:text-emerald-400',
+      text: t('rfCode.valid'),
+    },
+    invalid: {
+      className: 'text-rose-600 dark:text-rose-400',
+      text: t('rfCode.invalid'),
+    },
   }[state.status];
 
   return (
     <div className={clsx('space-y-1.5', className)} data-test="rf-code-field">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <label htmlFor={inputId} className={LABEL}>
           {t('rfCode.label')}
         </label>
@@ -104,7 +125,7 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
             data-test="rf-scan-btn"
             onClick={() => void handleScan()}
             disabled={scanning}
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-2 -mt-1 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-950/70 disabled:opacity-60 disabled:cursor-not-allowed"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-950/70 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {scanning ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -142,51 +163,53 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
             : state.status === 'invalid'
               ? 'border-rose-300 dark:border-rose-900/70 focus:ring-rose-500'
               : 'border-zinc-200 dark:border-zinc-800 focus:ring-indigo-500',
-          disabled && 'opacity-60 cursor-not-allowed'
+          disabled && 'opacity-60 cursor-not-allowed',
         )}
       />
 
-      <p
-        id={statusId}
-        role="status"
-        aria-live="polite"
-        data-test="rf-code-status"
-        className={clsx('flex items-center gap-1.5 text-xs font-medium', status.className)}
-      >
-        {state.status === 'valid' && <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />}
-        {state.status === 'invalid' && <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />}
-        <span className="break-words">
-          {status.text}
-          {pastedAmount !== null && ` · ${interpolate(t('rfCode.amountFound'), { amount: pastedAmount.toFixed(2) })}`}
-        </span>
-      </p>
-
-      {scanError && (
+      <div ref={feedbackRef} className="space-y-1.5">
         <p
-          role="alert"
-          data-test="rf-scan-error"
-          className="flex items-start gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200 [overflow-wrap:anywhere]"
+          id={statusId}
+          role="status"
+          aria-live="polite"
+          data-test="rf-code-status"
+          className={clsx('flex items-center gap-1.5 text-xs font-medium', status.className)}
         >
-          <AlertCircle className="size-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            {scanError === 'permanent' ? t('rfScan.permissionDeniedPermanent') : t('rfScan.permissionDenied')}
+          {state.status === 'valid' && <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />}
+          {state.status === 'invalid' && <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />}
+          <span className="break-words">
+            {status.text}
+            {pastedAmount !== null && ` · ${interpolate(t('rfCode.amountFound'), { amount: pastedAmount.toFixed(2) })}`}
           </span>
         </p>
-      )}
 
-      {state.status === 'valid' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2">
-          <FormattedRfCode
-            rfCode={state.value}
-            data-test="rf-code-formatted"
-            className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed"
-          />
-          <div className="flex items-center gap-1.5">
-            <RfCodeCopyButton rfCode={state.value} />
-            <RfQrButton rfCode={state.value} title={t('rfCode.qrTitle')} />
+        {scanError && (
+          <p
+            role="alert"
+            data-test="rf-scan-error"
+            className="flex items-start gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200 [overflow-wrap:anywhere]"
+          >
+            <AlertCircle className="size-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {scanError === 'permanent' ? t('rfScan.permissionDeniedPermanent') : t('rfScan.permissionDenied')}
+            </span>
+          </p>
+        )}
+
+        {state.status === 'valid' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2">
+            <FormattedRfCode
+              rfCode={state.value}
+              data-test="rf-code-formatted"
+              className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed"
+            />
+            <div className="flex items-center gap-1.5">
+              <RfCodeCopyButton rfCode={state.value} />
+              <RfQrButton rfCode={state.value} title={t('rfCode.qrTitle')} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -1,9 +1,8 @@
 'use client';
 
-import { Inbox, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Inbox } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
-import { interpolate } from '@/lib/i18n/translator';
 import { usePaymentInbox } from '@/context/PaymentInboxContext';
 
 /**
@@ -34,20 +33,13 @@ export function PendingPaymentsBanner() {
             </p>
             <span
               data-test="pending-payments-count"
-              className="inline-flex min-w-6 items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-chip font-bold tabular-nums text-white"
+              className="inline-flex min-w-6 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/70 px-1.5 py-0.5 text-chip font-bold tabular-nums text-indigo-700 dark:text-indigo-200"
             >
               {pendingCount}
             </span>
           </div>
           <p className="mt-0.5 text-xs font-medium text-indigo-900/80 dark:text-indigo-200/80 break-words">
-            {interpolate(
-              t(
-                pendingCount === 1
-                  ? 'paymentInbox.bannerSubtitleOne'
-                  : 'paymentInbox.bannerSubtitleMany'
-              ),
-              { count: pendingCount }
-            )}
+            {t(pendingCount === 1 ? 'paymentInbox.bannerSubtitleOne' : 'paymentInbox.bannerSubtitleMany')}
           </p>
         </div>
       </div>
@@ -56,9 +48,9 @@ export function PendingPaymentsBanner() {
         type="button"
         data-test="pending-inbox-open"
         onClick={openInbox}
-        className="min-h-11 w-full shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition-all hover:bg-indigo-700 hover:scale-[1.02] active:scale-[0.98] cursor-pointer sm:w-auto inline-flex items-center justify-center gap-1.5"
+        className="min-h-11 w-full shrink-0 rounded-xl border border-indigo-200 dark:border-indigo-700/80 bg-white dark:bg-indigo-900/60 px-4 py-2 text-sm font-bold text-indigo-700 dark:text-indigo-100 hover:bg-indigo-100/70 dark:hover:bg-indigo-900 transition-colors cursor-pointer sm:w-auto inline-flex items-center justify-center gap-1.5"
       >
-        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
         <span>{t('paymentInbox.review')}</span>
       </button>
     </div>

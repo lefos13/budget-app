@@ -19,6 +19,26 @@ interface OpenDialogEntry {
 
 const openDialogs: OpenDialogEntry[] = [];
 
+/* Open/closed listeners: let overlays such as the toast move away from bottom sheets. The
+   notification is deferred so subscribers can set React state outside the effect turn. */
+const dialogOpenListeners = new Set<(hasOpen: boolean) => void>();
+let lastHasOpen = false;
+
+function notifyDialogOpen() {
+  const hasOpen = openDialogs.length > 0;
+  if (hasOpen === lastHasOpen) return;
+  lastHasOpen = hasOpen;
+  queueMicrotask(() => dialogOpenListeners.forEach((cb) => cb(openDialogs.length > 0)));
+}
+
+export function subscribeDialogOpen(cb: (hasOpen: boolean) => void): () => void {
+  dialogOpenListeners.add(cb);
+  queueMicrotask(() => cb(openDialogs.length > 0));
+  return () => {
+    dialogOpenListeners.delete(cb);
+  };
+}
+
 /**
  * Close the topmost dismissible dialog (used by the Android hardware Back button).
  * Returns `true` when a dialog was closed, `false` when there is nothing left to close.
@@ -113,6 +133,7 @@ export function Dialog({
     };
     entryRef.current = entry;
     openDialogs.push(entry);
+    notifyDialogOpen();
     const panel = panelRef.current;
     if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
 
@@ -149,6 +170,7 @@ export function Dialog({
       window.removeEventListener('keydown', onKeyDown);
       const index = openDialogs.indexOf(entry);
       if (index >= 0) openDialogs.splice(index, 1);
+      notifyDialogOpen();
       entryRef.current = null;
       unlockScroll(document.body.style);
       if (opener?.isConnected) opener.focus({ preventScroll: true });

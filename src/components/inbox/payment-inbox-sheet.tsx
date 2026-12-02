@@ -1,15 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  Clock,
-  Inbox,
-  Pencil,
-  Sparkles,
-  Wallet as WalletIcon,
-  X,
-} from 'lucide-react';
+import { Check, Clock, Inbox, Pencil, Sparkles, Wallet as WalletIcon, X } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -34,20 +26,13 @@ function sourcePills(item: QueuedDetectedPayment): string[] {
 }
 
 function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: UpcomingMatch | null }) {
-  const {
-    walletData,
-    wallets,
-    activeWalletId,
-    selectedMonth,
-    currentUser,
-    isOffline,
-  } = useApp();
+  const { walletData, wallets, activeWalletId, selectedMonth, currentUser, isOffline } = useApp();
   const { t, dateLocale } = useTranslation();
   const { approveAsExpense, settleMatchedPayment, dismissItem } = usePaymentInbox();
 
   const memory = useMemo(
     () => (currentUser ? lookupMerchantMemory(currentUser.id, item.merchant) : null),
-    [currentUser, item.merchant]
+    [currentUser, item.merchant],
   );
 
   const defaultWalletId = useMemo(() => {
@@ -80,7 +65,7 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
       {
         headers: currentUser ? { 'x-user-id': currentUser.id } : {},
         credentials: 'include',
-      }
+      },
     )
       .then(async (res) => {
         if (cancelled) return;
@@ -115,13 +100,10 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
   }, [activeWalletId, remoteCategories, walletData, walletId]);
 
   /* A remembered category from another budget is not selectable; the dropdown falls back to General. */
-  const selectedCategoryId =
-    categoryId && categories.some((category) => category.id === categoryId) ? categoryId : '';
+  const selectedCategoryId = categoryId && categories.some((category) => category.id === categoryId) ? categoryId : '';
 
   const currency =
-    wallets.find((wallet) => wallet.id === walletId)?.currency ||
-    walletData?.wallet.currency ||
-    item.currency;
+    wallets.find((wallet) => wallet.id === walletId)?.currency || walletData?.wallet.currency || item.currency;
   const walletName = wallets.find((wallet) => wallet.id === walletId)?.name ?? '';
   const categoryName = categories.find((category) => category.id === selectedCategoryId)?.name;
   const amountValue = parseAmountInput(amount);
@@ -227,17 +209,21 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
       )}
 
       <div className="mt-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/30 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             {t('paymentInbox.approveTitle')}
           </p>
           <button
             type="button"
             data-test="inbox-item-edit"
             onClick={() => setIsEditing((open) => !open)}
-            className="min-h-11 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            className="min-h-11 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap"
           >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            {isEditing ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             <span>{isEditing ? t('paymentInbox.doneEditing') : t('paymentInbox.edit')}</span>
           </button>
         </div>
@@ -249,21 +235,23 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
           </span>
         )}
 
-        <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 sm:grid-cols-2">
-          <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
-            <WalletIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {walletName}
-          </span>
-          <span className="min-w-0 break-words">
-            {t('paymentInbox.categoryLabel')}: {categoryName ?? t('paymentInbox.generalCategory')}
-          </span>
-          <span className="min-w-0 break-words">
-            {t('paymentInbox.dateLabel')}: {formatCalendarDate(date, 'd MMM yyyy', dateLocale)}
-          </span>
-          <span className="min-w-0 break-words tabular-nums">
-            {t('paymentInbox.amountLabel')}: {formatCurrency(amountValue ?? item.amount, currency)}
-          </span>
-        </div>
+        {!isEditing && (
+          <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 sm:grid-cols-2">
+            <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+              <WalletIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {walletName}
+            </span>
+            <span className="min-w-0 break-words">
+              {t('paymentInbox.categoryLabel')}: {categoryName ?? t('paymentInbox.generalCategory')}
+            </span>
+            <span className="min-w-0 break-words">
+              {t('paymentInbox.dateLabel')}: {formatCalendarDate(date, 'd MMM yyyy', dateLocale)}
+            </span>
+            <span className="min-w-0 break-words tabular-nums">
+              {t('paymentInbox.amountLabel')}: {formatCurrency(amountValue ?? item.amount, currency)}
+            </span>
+          </div>
+        )}
 
         {isEditing && (
           <div className="mt-3 space-y-3">
@@ -387,6 +375,12 @@ export function PaymentInboxSheet() {
   const [isConfirmingDismissAll, setIsConfirmingDismissAll] = useState(false);
   const [isDismissingAll, setIsDismissingAll] = useState(false);
 
+  /* Detected payments that match an upcoming bill come first; order is otherwise preserved. */
+  const sortedItems = useMemo(
+    () => [...items.filter((item) => matchesByItemId[item.id]), ...items.filter((item) => !matchesByItemId[item.id])],
+    [items, matchesByItemId],
+  );
+
   if (!isOpen || !currentUser) return null;
 
   const handleClose = () => {
@@ -424,38 +418,45 @@ export function PaymentInboxSheet() {
       description={t('paymentInbox.sheetDescription')}
       footer={
         items.length > 1 ? (
-          <>
-            {isConfirmingDismissAll && (
-              <span className="min-w-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400 break-words">
+          isConfirmingDismissAll ? (
+            <div className="w-full space-y-2">
+              <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 text-pretty">
+                {interpolate(t('paymentInbox.dismissAllConfirm'), {
+                  count: items.length,
+                })}{' '}
                 {t('paymentInbox.dismissAllHint')}
-              </span>
-            )}
-            {isConfirmingDismissAll && (
-              <button
-                type="button"
-                onClick={() => setIsConfirmingDismissAll(false)}
-                disabled={isDismissingAll}
-                className="min-h-11 rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 py-2 text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {t('paymentInbox.cancel')}
-              </button>
-            )}
+              </p>
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:flex sm:justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmingDismissAll(false)}
+                  disabled={isDismissingAll}
+                  className="min-h-11 px-4 whitespace-nowrap rounded-xl border border-zinc-200 dark:border-zinc-700 py-2 text-sm font-bold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {t('paymentInbox.cancel')}
+                </button>
+                <button
+                  type="button"
+                  data-test="inbox-dismiss-all-confirm"
+                  onClick={handleDismissAll}
+                  disabled={isDismissingAll}
+                  className="min-h-11 px-4 whitespace-nowrap rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {t('paymentInbox.dismissAllConfirmAction')}
+                </button>
+              </div>
+            </div>
+          ) : (
             <button
               type="button"
-              data-test={isConfirmingDismissAll ? 'inbox-dismiss-all-confirm' : 'inbox-dismiss-all'}
+              data-test="inbox-dismiss-all"
               onClick={handleDismissAll}
               disabled={isDismissingAll}
-              className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
-                isConfirmingDismissAll
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-              }`}
+              className="min-h-11 rounded-xl px-4 py-2 whitespace-nowrap text-sm font-bold text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isConfirmingDismissAll
-                ? interpolate(t('paymentInbox.dismissAllConfirm'), { count: items.length })
-                : t('paymentInbox.dismissAll')}
+              {t('paymentInbox.dismissAll')}
             </button>
-          </>
+          )
         ) : undefined
       }
     >
@@ -465,7 +466,7 @@ export function PaymentInboxSheet() {
             {t('paymentInbox.emptyState')}
           </p>
         ) : (
-          items.map((item) => (
+          sortedItems.map((item) => (
             <InboxItemCard key={item.id} item={item} match={matchesByItemId[item.id] ?? null} />
           ))
         )}

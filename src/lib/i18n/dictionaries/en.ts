@@ -1080,7 +1080,7 @@ export const en = {
   bankReturn: {
     title: 'Payment check',
     prompt: 'Did you pay {title}?',
-    description: 'Your banking app was opened from Aura. If you paid, settle it here — nothing is marked paid automatically.',
+    description: 'If you completed the payment in your bank, mark it paid here — nothing is marked paid automatically.',
     amountLabel: 'Amount',
     bankLabel: 'Bank',
     notYet: 'Not yet',
@@ -1105,8 +1105,8 @@ export const en = {
   },
   paymentInbox: {
     bannerTitle: 'Pending approval',
-    bannerSubtitleOne: '1 detected payment waiting for approval.',
-    bannerSubtitleMany: '{count} detected payments waiting for approval.',
+    bannerSubtitleOne: 'Detected on this device for your review.',
+    bannerSubtitleMany: 'Detected on this device for your review.',
     review: 'Review',
     sheetTitle: 'Pending payments',
     sheetDescription:
@@ -1132,6 +1132,7 @@ export const en = {
     dismiss: 'Dismiss',
     dismissAll: 'Dismiss all',
     dismissAllConfirm: 'Dismiss all {count} payments?',
+    dismissAllConfirmAction: 'Dismiss all',
     dismissAllHint: 'This cannot be undone.',
     cancel: 'Cancel',
     emptyState: 'No payments waiting for approval.',

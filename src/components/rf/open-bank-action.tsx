@@ -92,7 +92,7 @@ export function OpenBankButton({
         setPreferredId(bank.id);
       }
       if (result.launched) {
-        showToast(interpolate(t('bankPay.rfCopiedLaunched'), { bank: bankName(bank) }));
+        showToast(interpolate(t('bankPay.rfCopiedLaunched'), { bank: language === 'el' ? bank.nameGenitiveEl : bank.nameEn }));
       } else {
         const opened =
           typeof window !== 'undefined'

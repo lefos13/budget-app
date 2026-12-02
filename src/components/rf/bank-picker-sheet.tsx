@@ -2,12 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import { clsx } from 'clsx';
-import { Building2, Check, Copy, Globe } from 'lucide-react';
+import { Building2, Check, ChevronDown, Copy, ExternalLink, Globe } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { formatCurrency } from '@/lib/formatters';
-import { GREEK_BANKS, findGreekBank, matchInstalledBanks, type GreekBank } from '@/lib/greek-banks';
+import { GREEK_BANKS, bankMonogram, findGreekBank, matchInstalledBanks, type GreekBank } from '@/lib/greek-banks';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
 
 export type BankPickMode = 'app' | 'web' | 'copy';
@@ -98,27 +98,27 @@ export function BankPickerSheet({
                 >
                   <span
                     className={clsx(
-                      'size-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-black',
+                      'size-9 shrink-0 rounded-xl flex items-center justify-center text-[11px] font-black tracking-tight',
                       bank.accentClass
                     )}
                     aria-hidden="true"
                   >
-                    {bank.shortLabel}
+                    {bankMonogram(bank, language)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-zinc-900 dark:text-white break-words">
                       {bankName(bank)}
                     </span>
-                    {preferred?.id === bank.id && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        <Check className="w-3 h-3" aria-hidden="true" />
-                        {t('bankPay.preferredBadge')}
-                      </span>
-                    )}
                   </span>
-                  <span className="shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-900/60 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    {t('bankPay.installedBadge')}
-                  </span>
+                  {preferred?.id === bank.id && (
+                    <span
+                      data-test="bank-preferred-badge"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-900/60 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                    >
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                      {t('bankPay.preferredBadge')}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -135,10 +135,11 @@ export function BankPickerSheet({
           </div>
         )}
 
-        <details className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+        <details className="group rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
           <summary className="min-h-11 flex items-center gap-2 px-3 py-2.5 cursor-pointer text-sm font-semibold text-zinc-800 dark:text-zinc-100 select-none">
             <Globe className="w-4 h-4 shrink-0 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
             {t('bankPay.openWebsite')}
+            <ChevronDown className="w-4 h-4 shrink-0 text-zinc-400 ml-auto transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
           <div className="border-t border-zinc-100 dark:border-zinc-800 p-2 space-y-1.5">
             <p className="px-1 text-xs text-zinc-500 dark:text-zinc-400">{t('bankPay.websiteHint')}</p>
@@ -152,29 +153,29 @@ export function BankPickerSheet({
               >
                 <span
                   className={clsx(
-                    'size-8 shrink-0 rounded-lg flex items-center justify-center text-xs font-black',
+                    'size-8 shrink-0 rounded-lg flex items-center justify-center text-[11px] font-black tracking-tight',
                     bank.accentClass
                   )}
                   aria-hidden="true"
                 >
-                  {bank.shortLabel}
+                  {bankMonogram(bank, language)}
                 </span>
                 <span className="min-w-0 flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100 break-words">
                   {bankName(bank)}
                 </span>
-                <Globe className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
               </button>
             ))}
           </div>
         </details>
 
-        <label className="min-h-11 flex items-center gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-3 py-2 cursor-pointer">
+        <label className="min-h-11 w-full flex items-center gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-3 py-2 cursor-pointer">
           <input
             type="checkbox"
             data-test="bank-picker-remember"
             checked={remember}
             onChange={(event) => setRemember(event.target.checked)}
-            className="size-4 rounded border-zinc-300 dark:border-zinc-600 text-indigo-600 focus:ring-indigo-500"
+            className="size-4 shrink-0 rounded border-zinc-300 dark:border-zinc-600 accent-indigo-600 focus:ring-indigo-500"
           />
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('bankPay.remember')}</span>
         </label>
