@@ -519,6 +519,52 @@ export const en = {
       step3Title: 'Invite and track',
       step3Body: 'Bring in the people you share money with and log spending as it happens.',
     },
+    androidApp: {
+      eyebrow: 'Android app',
+      status: 'Coming to Google Play',
+      statusPill: 'Now in Play Store testing',
+      title: 'Your budget, now in your pocket',
+      intro:
+        'The Android app works alongside the web app: same account, same shared budgets, same live figures. It adds what only a phone can do, and keeps the private parts on the phone.',
+      capabilitiesLabel: 'What the Android app adds',
+      scanTitle: 'Scan the RF code from the bill',
+      scanBody:
+        'Point the camera at the bill and Google ML Kit reads its QR or printed RF code on the device. The photo never leaves your phone.',
+      bankTitle: 'Open your bank app in one tap',
+      bankBody:
+        'The RF code is copied and your Greek banking app opens. When you come back, Aura Budget asks whether to mark the payment paid.',
+      detectTitle: 'Payments detected on your phone',
+      detectBody:
+        'Pick your banking and wallet apps and their payment notifications land in Pending approval. One-time codes, ads and incoming credits are dropped on the device, and nothing is saved until you approve it.',
+      detectNote: 'Full Android build only',
+      offlineTitle: 'Works offline',
+      offlineBody:
+        'See what is left this month and copy RF codes with no connection. The latest figures stay on the phone, read-only, until you are back online.',
+      biometricTitle: 'Biometric unlock',
+      biometricBody:
+        'Unlock with your fingerprint or face. Your encrypted session is kept in the Android Keystore and stays signed in for 90 days.',
+      cta: 'Start on web — ready for Android',
+      privacyLink: 'How on-device privacy works',
+      mock: {
+        ariaLabel:
+          'Preview of the Aura Budget Android app: an electricity bill with its RF code, and a card payment detected on the phone waiting for approval.',
+        offlineReady: 'Offline ready',
+        biometricLock: 'Biometric lock',
+        leftThisMonth: 'Left this month',
+        billTitle: 'Electricity',
+        billDue: 'Due in 3 days',
+        rfLabel: 'RF code',
+        rfCode: 'RF18 5390 0754 7034',
+        scanRf: 'Scan RF',
+        openBank: 'Open bank',
+        pendingTitle: 'Pending approval',
+        merchant: 'Neighbourhood bakery',
+        cardPayment: 'Card payment · just now',
+        dismiss: 'Dismiss',
+        approve: 'Approve',
+        onDevice: 'Processed on device',
+      },
+    },
     faq: {
       eyebrow: 'FAQ',
       title: 'Questions, answered',

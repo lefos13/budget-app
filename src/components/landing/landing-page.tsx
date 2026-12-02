@@ -4,6 +4,7 @@ import React from 'react';
 import { LandingHeader } from '@/components/landing/sections/landing-header';
 import { Hero } from '@/components/landing/sections/hero';
 import { Features } from '@/components/landing/sections/features';
+import { AndroidApp } from '@/components/landing/sections/android-app';
 import { HowItWorks } from '@/components/landing/sections/how-it-works';
 import { Faq } from '@/components/landing/sections/faq';
 import { Support } from '@/components/landing/sections/support';
@@ -22,6 +23,9 @@ export function LandingPage({ today }: { today?: string }) {
         <main>
           <Hero mockup={<HeroDashboardMockup />} />
           <Features />
+          <Reveal>
+            <AndroidApp />
+          </Reveal>
           <Reveal>
             <HowItWorks />
           </Reveal>
