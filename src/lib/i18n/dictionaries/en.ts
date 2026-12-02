@@ -645,7 +645,7 @@ export const en = {
     rightsBody:
       'You can export every shared budget you belong to as JSON from Settings (Export), correct your profile at any time, and delete your account yourself. For any other request about your personal data, contact the developer.',
     contactTitle: 'Contact',
-    contactBody: 'Questions about this policy or your data? Open an issue in the project repository.',
+    contactBody: 'Questions about this policy or your data? Contact the developer at lefterisevagelinos1996@gmail.com.',
     deleteAccountCta: 'Delete your account',
   },
   deleteAccount: {
