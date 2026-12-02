@@ -26,7 +26,7 @@ import { useSettlePayment } from '@/components/payments/use-settle-payment';
  * longer unsettled and when the 30-minute return window has passed.
  */
 export function BankReturnPrompt() {
-  const { walletData, currentUser, isOffline } = useApp();
+  const { walletData, currentUser, isOffline, dismissToast } = useApp();
   const { t } = useTranslation();
   const { settle, settlingKey, element } = useSettlePayment();
   const [intent, setIntent] = useState<BankReturnIntent | null>(null);
@@ -47,9 +47,10 @@ export function BankReturnPrompt() {
       clearBankReturnIntent();
       return;
     }
+    dismissToast();
     setIntent(stored);
     setPayment(match);
-  }, [walletData, currentUser]);
+  }, [walletData, currentUser, dismissToast]);
 
   // Cold load / wallet refresh: read any intent that survived the trip to the bank. The check is
   // scheduled after the effect turn so it never cascades a render from inside the effect body.
@@ -120,7 +121,7 @@ export function BankReturnPrompt() {
               data-test="bank-return-dismiss"
               onClick={handleDismiss}
               disabled={settling}
-              className="min-h-11 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+              className="min-h-11 px-4 sm:min-w-28 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
             >
               {t('bankReturn.notYet')}
             </button>
@@ -131,7 +132,7 @@ export function BankReturnPrompt() {
               disabled={settling}
               aria-disabled={isOffline || undefined}
               title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-              className={`min-h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${DISABLED_MUTED}`}
+              className={`min-h-11 px-4 sm:min-w-28 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${DISABLED_MUTED}`}
             >
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
               {settling ? t('common.processing') : t('common.markPaid')}
@@ -148,12 +149,6 @@ export function BankReturnPrompt() {
               <dt className="text-zinc-500 dark:text-zinc-400 shrink-0">{t('bankReturn.bankLabel')}</dt>
               <dd className="font-semibold text-zinc-900 dark:text-zinc-100 text-right min-w-0 break-words">
                 {intent.bankName ?? intent.bankId ?? t('common.none')}
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-4 py-2">
-              <dt className="text-zinc-500 dark:text-zinc-400 shrink-0">{t('bankReturn.amountLabel')}</dt>
-              <dd className="font-semibold text-zinc-900 dark:text-zinc-100 text-right tabular-nums">
-                {formatCurrency(intent.amount, intent.currency)}
               </dd>
             </div>
           </dl>

@@ -12,11 +12,20 @@ export interface GreekBank {
   id: string;
   nameEn: string;
   nameEl: string;
-  shortLabel: string;
+  /** Monogram tiles: at most 3 characters. */
+  shortLabelEn: string;
+  shortLabelEl: string;
+  /** Genitive form for Greek sentences ("Άνοιγμα της {bank}"). */
+  nameGenitiveEl: string;
   /** Monogram tile colours, light + dark. */
   accentClass: string;
   packages: readonly string[];
   webUrl: string;
+}
+
+/** Monogram for the tile, in the household's language. */
+export function bankMonogram(bank: GreekBank, language: 'el' | 'en'): string {
+  return language === 'el' ? bank.shortLabelEl : bank.shortLabelEn;
 }
 
 export const GREEK_BANKS: readonly GreekBank[] = [
@@ -24,7 +33,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'nbg',
     nameEn: 'National Bank', // i18n-ignore: bank proper name
     nameEl: 'Εθνική Τράπεζα', // i18n-ignore: bank proper name
-    shortLabel: 'NBG',
+    shortLabelEn: 'NBG',
+    shortLabelEl: 'ΕΤΕ',
+    nameGenitiveEl: 'Εθνικής Τράπεζας', // i18n-ignore: bank proper name
     accentClass: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
     packages: ['com.nbg.mobile'],
     webUrl: 'https://www.nbg.gr/el/retail/digital-banking',
@@ -33,7 +44,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'eurobank',
     nameEn: 'Eurobank', // i18n-ignore: bank proper name
     nameEl: 'Eurobank', // i18n-ignore: bank proper name
-    shortLabel: 'EU',
+    shortLabelEn: 'EB',
+    shortLabelEl: 'EB',
+    nameGenitiveEl: 'Eurobank', // i18n-ignore: bank proper name
     accentClass: 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
     packages: ['com.eurobank.mobile'],
     webUrl: 'https://www.eurobank.gr/el/retail/proionta-upiresies/upiresies/ebanking',
@@ -42,7 +55,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'piraeus',
     nameEn: 'Piraeus', // i18n-ignore: bank proper name
     nameEl: 'Τράπεζα Πειραιώς', // i18n-ignore: bank proper name
-    shortLabel: 'ΠΕΙΡ',
+    shortLabelEn: 'PIR',
+    shortLabelEl: 'ΠΕΙ',
+    nameGenitiveEl: 'Τράπεζας Πειραιώς', // i18n-ignore: bank proper name
     accentClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
     packages: ['gr.winbank.mobile.redesign', 'gr.winbank.mobile'],
     webUrl: 'https://www.piraeusbank.gr/el/idiwtes/trapezikes-ypiresies/e-banking',
@@ -51,7 +66,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'alpha',
     nameEn: 'Alpha Bank', // i18n-ignore: bank proper name
     nameEl: 'Alpha Bank', // i18n-ignore: bank proper name
-    shortLabel: 'ALPHA',
+    shortLabelEn: 'ALP',
+    shortLabelEl: 'ALP',
+    nameGenitiveEl: 'Alpha Bank', // i18n-ignore: bank proper name
     accentClass: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
     packages: ['gr.alpha.retail', 'gr.alpha.mobilebanking'],
     webUrl: 'https://www.alpha.gr/el/idiotes/myalpha/myalpha-web',
@@ -60,7 +77,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'viva',
     nameEn: 'Viva Wallet / viva.com', // i18n-ignore: bank proper name
     nameEl: 'Viva Wallet / viva.com', // i18n-ignore: bank proper name
-    shortLabel: 'VIVA',
+    shortLabelEn: 'VIV',
+    shortLabelEl: 'VIV',
+    nameGenitiveEl: 'Viva Wallet', // i18n-ignore: bank proper name
     accentClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
     packages: ['gr.viva.vivagr'],
     webUrl: 'https://www.viva.com/',
@@ -69,7 +88,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'optima',
     nameEn: 'Optima bank', // i18n-ignore: bank proper name
     nameEl: 'Optima bank', // i18n-ignore: bank proper name
-    shortLabel: 'OPT',
+    shortLabelEn: 'OPT',
+    shortLabelEl: 'OPT',
+    nameGenitiveEl: 'Optima bank', // i18n-ignore: bank proper name
     accentClass: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
     packages: ['com.optimabank.mobile'],
     webUrl: 'https://www.optimabank.gr/',
@@ -78,7 +99,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'attica',
     nameEn: 'Attica Bank / CrediaBank', // i18n-ignore: bank proper name
     nameEl: 'Attica Bank / CrediaBank', // i18n-ignore: bank proper name
-    shortLabel: 'ATT',
+    shortLabelEn: 'ATT',
+    shortLabelEl: 'ATT',
+    nameGenitiveEl: 'Attica Bank', // i18n-ignore: bank proper name
     accentClass: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
     packages: ['eu.afse.omnia.attica'],
     webUrl: 'https://www.atticabank.gr/',
@@ -87,7 +110,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'revolut',
     nameEn: 'Revolut', // i18n-ignore: bank proper name
     nameEl: 'Revolut', // i18n-ignore: bank proper name
-    shortLabel: 'REV',
+    shortLabelEn: 'REV',
+    shortLabelEl: 'REV',
+    nameGenitiveEl: 'Revolut', // i18n-ignore: bank proper name
     accentClass: 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200',
     packages: ['com.revolut.revolut'],
     webUrl: 'https://app.revolut.com/',
@@ -96,7 +121,9 @@ export const GREEK_BANKS: readonly GreekBank[] = [
     id: 'payzy',
     nameEn: 'payzy', // i18n-ignore: bank proper name
     nameEl: 'payzy', // i18n-ignore: bank proper name
-    shortLabel: 'PZY',
+    shortLabelEn: 'PZY',
+    shortLabelEl: 'PZY',
+    nameGenitiveEl: 'payzy', // i18n-ignore: bank proper name
     accentClass: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300',
     packages: ['gr.cosmote.payzy'],
     webUrl: 'https://www.payzy.gr/',

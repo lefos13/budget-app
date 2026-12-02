@@ -13,6 +13,7 @@ import type { AddMoneyDestination } from '@/lib/add-money';
 import { shouldRedirectAuthedAwayFrom, isPublicPath, isLandingView, safeNextPath, authHref } from '@/lib/navigation';
 import { apiFetch, hydrateSessionToken, storeSessionToken } from '@/lib/api-client';
 import { isNativeShell } from '@/lib/native-bridge';
+import { subscribeDialogOpen } from '@/components/ui/dialog';
 import {
   clearAllOfflineSnapshots,
   isNetworkError,
@@ -248,6 +249,7 @@ interface AppContextType {
   toastMessage: string | null;
   /** A toast may carry one action (Αναίρεση); it stays longer so it can be reached. */
   showToast: (msg: string, action?: ToastAction) => void;
+  dismissToast: () => void;
 }
 
 export interface ToastAction {
@@ -411,6 +413,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setToastAction(null);
     }, action ? 8000 : 4000);
   }, []);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToastMessage(null);
+    setToastAction(null);
+  }, []);
+
+  /* While a dialog/sheet is open the toast moves to the top so it never covers sheet content. */
+  const [hasOpenDialog, setHasOpenDialog] = useState(false);
+  useEffect(() => subscribeDialogOpen(setHasOpenDialog), []);
 
   /* Every write entry point answers the same way while offline: explain, never open. */
   const guardOfflineWrite = useCallback((): boolean => {
@@ -1071,6 +1083,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setIsNewWalletOpen,
         toastMessage,
         showToast,
+        dismissToast,
       }}
     >
       {children}
@@ -1079,7 +1092,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           data-test="toast"
-          className="fixed bottom-[calc(var(--app-bottom-bar-h,4rem)+1rem)] md:bottom-6 inset-x-4 sm:inset-x-auto sm:right-6 z-[70] flex items-center gap-3 bg-zinc-900/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-700/80 text-white pl-4 pr-2 py-2 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-5 sm:max-w-md"
+          className={`fixed ${
+            hasOpenDialog
+              ? 'top-[max(1rem,env(safe-area-inset-top,0px))] md:top-6 slide-in-from-top-5'
+              : 'bottom-[calc(var(--app-bottom-bar-h,4rem)+1rem)] md:bottom-6 slide-in-from-bottom-5'
+          } inset-x-4 sm:inset-x-auto sm:right-6 z-[70] flex items-center gap-3 bg-zinc-900/95 dark:bg-zinc-800/95 backdrop-blur-md border border-zinc-700/80 text-white pl-4 pr-2 py-2 rounded-2xl shadow-2xl animate-in fade-in sm:max-w-md`}
         >
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse" aria-hidden="true" />
           <p className="min-w-0 flex-1 py-1.5 text-xs sm:text-sm font-semibold line-clamp-2 break-words">{toastMessage}</p>
