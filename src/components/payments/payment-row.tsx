@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CalendarClock, CheckCircle2, Receipt, Repeat } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ChevronRight, Receipt, Repeat } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ItemRow, RowPrimaryAction } from '@/components/ui/item-row';
 import { useApp } from '@/context/AppContext';
@@ -74,9 +74,10 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
           type="button"
           onClick={onOpen}
           data-test="payment-row-open"
-          className="text-left cursor-pointer hover:underline underline-offset-2 decoration-zinc-300 break-words max-w-full after:absolute after:inset-x-0 after:-inset-y-3 relative focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
+          className="inline-flex items-center gap-1 text-left cursor-pointer hover:underline underline-offset-2 decoration-zinc-300 break-words max-w-full after:absolute after:inset-x-0 after:-inset-y-3 relative focus-visible:outline-2 focus-visible:outline-indigo-500 rounded"
         >
           {payment.title}
+          <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" aria-hidden="true" />
         </button>
       }
       titleText={payment.title}

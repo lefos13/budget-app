@@ -980,6 +980,9 @@ export const el: Dictionary = {
   },
 
   payments: {
+    deleteConfirm: 'Να διαγραφεί αυτή η επερχόμενη πληρωμή;',
+    deletedToast: 'Διαγράφηκε το "{title}"',
+    deleteFailed: 'Δεν ήταν δυνατή η διαγραφή αυτής της πληρωμής. Παρακαλώ δοκιμάστε ξανά.',
     displayLabel: 'Προβολή πληρωμών',
     displayList: 'Λίστα',
     displayCalendar: 'Ημερολόγιο',
