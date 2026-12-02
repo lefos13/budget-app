@@ -563,6 +563,7 @@ export const en = {
         dismiss: 'Dismiss',
         approve: 'Approve',
         onDevice: 'Processed on device',
+        returnPrompt: 'Return prompt to mark paid',
       },
     },
     faq: {

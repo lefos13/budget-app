@@ -133,16 +133,16 @@ function AndroidAppMockup() {
         className="pointer-events-none absolute inset-x-0 top-10 bottom-10 -z-10 mx-auto max-w-[320px] rounded-[3rem] bg-gradient-to-br from-emerald-400/15 via-indigo-500/15 to-sky-400/15 blur-2xl"
       />
       <PhoneFrame className="max-w-[300px] sm:max-w-[320px] mx-auto">
-        <div aria-hidden="true" className="flex h-full flex-col gap-3 overflow-hidden bg-zinc-50 px-3.5 pb-4 dark:bg-zinc-950">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-black text-zinc-900 dark:text-white">{t.landing.brandName}</span>
-            <div className="flex shrink-0 items-center gap-1">
+        <div aria-hidden="true" className="flex h-full flex-col gap-3.5 overflow-hidden bg-white px-3.5 pb-4 dark:bg-zinc-950">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-black text-zinc-900 dark:text-white">{t.landing.brandName}</span>
+            <div className="flex flex-wrap items-center gap-1">
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                <CloudOff className="h-2.5 w-2.5" />
+                <CloudOff className="h-2.5 w-2.5 shrink-0" />
                 {m.offlineReady}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                <Fingerprint className="h-2.5 w-2.5" />
+                <Fingerprint className="h-2.5 w-2.5 shrink-0" />
                 {m.biometricLock}
               </span>
             </div>
@@ -211,6 +211,11 @@ function AndroidAppMockup() {
               {m.onDevice}
             </p>
           </div>
+
+          <p className="mt-auto flex items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-zinc-50/70 px-2.5 py-2 text-[10px] font-semibold leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300">
+            <Landmark className="h-3 w-3 shrink-0 text-indigo-600 dark:text-indigo-300" />
+            {m.returnPrompt}
+          </p>
         </div>
       </PhoneFrame>
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { DISABLED_MUTED } from '@/lib/disabled-styles';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { useApp, type PlannedExpenseItem } from '@/context/AppContext';
@@ -33,6 +33,15 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
   const { t, dateLocale } = useTranslation();
   const { isOffline, walletData, currentUser, openEditInvoice, openEditPlannedExpense, refreshWallet, showToast } = useApp();
   const [confirming, setConfirming] = useState(false);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const confirmingTouched = useRef(false);
+
+  /* WCAG 2.4.3: the footer swaps its buttons, so move focus into the confirmation and back to Delete on cancel. */
+  useEffect(() => {
+    if (!confirmingTouched.current) return;
+    (confirming ? cancelButtonRef : deleteButtonRef).current?.focus();
+  }, [confirming]);
   const [deleting, setDeleting] = useState(false);
   const [disposition, setDisposition] = useState<{
     bucketName: string;
@@ -176,6 +185,7 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
             <p className="text-sm font-medium text-rose-700 dark:text-rose-300">{t('payments.deleteConfirm')}</p>
             <div className="flex gap-2">
               <button
+                ref={cancelButtonRef}
                 type="button"
                 disabled={deleting}
                 onClick={() => setConfirming(false)}
@@ -211,7 +221,7 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
               stackedModal
             />
           )}
-          {canSettle && confirming ? null : canSettle ? (
+          {canSettle ? (
             <>
             <button
               type="button"
@@ -226,14 +236,15 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
             </button>
             <div className="grid grid-cols-2 gap-2">
               <button
+                ref={deleteButtonRef}
                 type="button"
-                onClick={() => { if (!blockOffline()) setConfirming(true); }}
+                onClick={() => { if (!blockOffline()) { confirmingTouched.current = true; setConfirming(true); } }}
                 aria-disabled={isOffline || undefined}
                 title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                 data-test="payment-detail-delete"
-                className={`min-h-11 px-4 rounded-2xl text-sm font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
+                className={`min-h-12 px-3 rounded-2xl text-sm font-bold text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
               >
-                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t('common.delete')}
               </button>
               <button
@@ -242,9 +253,9 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
                 aria-disabled={isOffline || undefined}
                 title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
                 data-test="payment-detail-edit"
-                className={`min-h-11 px-4 rounded-2xl text-sm font-bold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
+                className={`min-h-12 px-3 rounded-2xl text-sm font-bold border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-100 inline-flex items-center justify-center gap-2 cursor-pointer ${DISABLED_MUTED}`}
               >
-                <Pencil className="w-4 h-4" aria-hidden="true" />
+                <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t('expenseEdit.edit')}
               </button>
             </div>
