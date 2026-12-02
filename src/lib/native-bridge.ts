@@ -663,7 +663,8 @@ export async function exitOrMinimizeApp(): Promise<void> {
 /**
  * Subscribe to App Links / universal links. Also checks the launch URL once, because a cold
  * start hands the URL over through `getLaunchUrl()` rather than an event.
- */export function registerAppUrlOpenHandler(onUrl: (url: string) => void): () => void {
+ */
+export function registerAppUrlOpenHandler(onUrl: (url: string) => void): () => void {
   if (!isNativePluginAvailable()) return () => {};
 
   let removed = false;

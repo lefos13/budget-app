@@ -14,6 +14,8 @@ export type BankPickMode = 'app' | 'web' | 'copy';
 
 export interface BankPickChoice {
   bank: GreekBank | null;
+  /** The installed package that matched, so the launch targets the app actually present. */
+  matchedPackage?: string | null;
   mode: BankPickMode;
   remember: boolean;
 }
@@ -86,12 +88,12 @@ export function BankPickerSheet({
               {t('bankPay.installedTitle')}
             </h3>
             <div className="space-y-2">
-              {installed.map(({ bank }) => (
+              {installed.map(({ bank, matchedPackage }) => (
                 <button
                   key={bank.id}
                   type="button"
                   data-test={`bank-option-${bank.id}`}
-                  onClick={() => onChoose({ bank, mode: 'app', remember })}
+                  onClick={() => onChoose({ bank, matchedPackage, mode: 'app', remember })}
                   className="min-h-11 w-full flex items-center gap-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 px-3 py-2 text-left transition-colors cursor-pointer"
                 >
                   <span
