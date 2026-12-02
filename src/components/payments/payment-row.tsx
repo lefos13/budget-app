@@ -11,6 +11,7 @@ import { addDaysToCalendarDateKey, formatCalendarDate } from '@/lib/calendar-dat
 import { interpolate } from '@/lib/i18n/translator';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
 import { RfCodeCopyButton, RfQrButton } from '@/components/rf/rf-code-actions';
+import { OpenBankButton } from '@/components/rf/open-bank-action';
 
 export const paymentTypeKey = (payment: UpcomingPayment) =>
   payment.source === 'SUBSCRIPTION'
@@ -110,6 +111,17 @@ export function PaymentRow({ payment, today, currency, canSettle, settling, onSe
       status={
         payment.rfCode ? (
           <div className="inline-flex items-center gap-1.5">
+            <OpenBankButton
+              payment={{
+                key: payment.key,
+                title: payment.title,
+                amount: payment.amount,
+                rfCode: payment.rfCode,
+                currency,
+              }}
+              variant="compact"
+              className="relative z-1"
+            />
             <RfCodeCopyButton rfCode={payment.rfCode} compact className="relative z-1" />
             <RfQrButton rfCode={payment.rfCode} title={payment.title} compact className="relative z-1" />
           </div>

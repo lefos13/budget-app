@@ -66,6 +66,19 @@ function log(message) {
   console.log(message);
 }
 
+/**
+ * Turbopack refuses a staged `node_modules` symlink that points out of the build root (the setup
+ * this worktree uses, and some CI checkouts). Webpack handles the same symlink, so only fall back
+ * when the dependency directory is actually a symlink; normal checkouts keep the Turbopack build.
+ */
+function stagedNodeModulesIsSymlink() {
+  try {
+    return fs.lstatSync(path.join(ROOT, 'node_modules')).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 function cleanStage() {
   fs.rmSync(STAGE, { recursive: true, force: true });
 }
@@ -108,7 +121,9 @@ function build() {
   };
 
   log('🏗  Building static mobile export in .mobile-build/ …');
-  const result = spawnSync('npx', ['next', 'build'], {
+  const buildArgs = ['next', 'build'];
+  if (stagedNodeModulesIsSymlink()) buildArgs.push('--webpack');
+  const result = spawnSync('npx', buildArgs, {
     cwd: STAGE,
     env,
     stdio: 'inherit',

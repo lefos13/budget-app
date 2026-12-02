@@ -2,10 +2,11 @@
 
 import React, { useId, useState } from 'react';
 import { clsx } from 'clsx';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, ScanLine } from 'lucide-react';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
 import { extractRfCode, normalizeRfCode, RF_CODE_LENGTH, rfCodeInputState } from '@/lib/rf-code';
+import { scanRfCode, useIsNativeShell } from '@/lib/native-bridge';
 import { FormattedRfCode, RfCodeCopyButton, RfQrButton } from './rf-code-actions';
 
 const FIELD =
@@ -34,6 +35,10 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
   const statusId = `${inputId}-status`;
   const state = rfCodeInputState(value);
   const [pastedAmount, setPastedAmount] = useState<number | null>(null);
+  const isNative = useIsNativeShell();
+  const [scanError, setScanError] = useState<'denied' | 'permanent' | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const showScan = isNative && !disabled;
 
   const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text');
@@ -42,10 +47,38 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
     // A bare code is handled by the normal change event; only a longer payload needs extracting.
     if (!found || normalizeRfCode(text).length === RF_CODE_LENGTH) return;
     event.preventDefault();
+    setScanError(null);
     onChange(found.rfCode);
     if (found.amount !== null) {
       setPastedAmount(found.amount);
       onExtractAmount?.(found.amount);
+    }
+  };
+
+  /* The native scanner returns the same shape as a paste, so an amount can pre-fill the form. */
+  const handleScan = async () => {
+    if (scanning) return;
+    setScanError(null);
+    setScanning(true);
+    try {
+      const result = await scanRfCode({
+        title: t('rfScan.title'),
+        hint: t('rfScan.hint'),
+        cancelLabel: t('rfScan.cancel'),
+        torchLabel: t('rfScan.torch'),
+      });
+      if (result.status === 'scanned' && result.rfCode) {
+        setPastedAmount(null);
+        onChange(normalizeRfCode(result.rfCode));
+        if (typeof result.amount === 'number' && Number.isFinite(result.amount) && result.amount > 0) {
+          setPastedAmount(result.amount);
+          onExtractAmount?.(result.amount);
+        }
+      } else if (result.status === 'permission_denied') {
+        setScanError(result.permanentlyDenied ? 'permanent' : 'denied');
+      }
+    } finally {
+      setScanning(false);
     }
   };
 
@@ -61,9 +94,27 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
 
   return (
     <div className={clsx('space-y-1.5', className)} data-test="rf-code-field">
-      <label htmlFor={inputId} className={LABEL}>
-        {t('rfCode.label')}
-      </label>
+      <div className="flex items-start justify-between gap-2">
+        <label htmlFor={inputId} className={LABEL}>
+          {t('rfCode.label')}
+        </label>
+        {showScan && (
+          <button
+            type="button"
+            data-test="rf-scan-btn"
+            onClick={() => void handleScan()}
+            disabled={scanning}
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-2 -mt-1 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer hover:bg-indigo-100 dark:hover:bg-indigo-950/70 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {scanning ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ScanLine className="size-4" aria-hidden="true" />
+            )}
+            <span>{t('rfScan.button')}</span>
+          </button>
+        )}
+      </div>
       <input
         id={inputId}
         data-test="rf-code-input"
@@ -78,6 +129,7 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
         placeholder={t('rfCode.placeholder')}
         onChange={(event) => {
           setPastedAmount(null);
+          setScanError(null);
           onChange(normalizeRfCode(event.target.value).slice(0, RF_CODE_LENGTH));
         }}
         onPaste={handlePaste}
@@ -108,6 +160,19 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
           {pastedAmount !== null && ` · ${interpolate(t('rfCode.amountFound'), { amount: pastedAmount.toFixed(2) })}`}
         </span>
       </p>
+
+      {scanError && (
+        <p
+          role="alert"
+          data-test="rf-scan-error"
+          className="flex items-start gap-2 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200 [overflow-wrap:anywhere]"
+        >
+          <AlertCircle className="size-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            {scanError === 'permanent' ? t('rfScan.permissionDeniedPermanent') : t('rfScan.permissionDenied')}
+          </span>
+        </p>
+      )}
 
       {state.status === 'valid' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2">
