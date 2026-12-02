@@ -48,6 +48,7 @@ const MIGRATED_DIALOGS = [
   'src/components/savings/adjust-general-modal.tsx',
   'src/components/savings/disposition-modal.tsx',
   'src/components/calendar/ics-export-modal.tsx',
+  'src/components/inbox/payment-inbox-sheet.tsx',
 ];
 
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

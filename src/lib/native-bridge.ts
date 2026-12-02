@@ -60,6 +60,19 @@ export interface StartNativeAppUpdateResult {
   started: boolean;
 }
 
+/** One payment captured by the native shell's notification listener / iOS shortcut. */
+export interface NativeDetectedPayment {
+  id: string;
+  amount: number;
+  currency?: string;
+  merchant: string;
+  sourceApp: string;
+  sourcePackage?: string;
+  capturedAtMs: number;
+  captureSource?: 'android_notification' | 'ios_shortcut' | 'mock';
+  rawSummary?: string;
+}
+
 /** Playwright (and manual dev) hook: pretends the browser is the native shell. */
 export interface NativeMockState {
   platform?: 'android' | 'ios';
@@ -75,6 +88,10 @@ export interface NativeMockState {
   appUpdate?: {
     startUpdateMethod?: 'play_in_app' | 'store_intent';
     flexibleDownloaded?: boolean;
+  };
+  /** Pending payments the mock native shell captured (drives the inbox in Playwright). */
+  paymentInbox?: {
+    items?: NativeDetectedPayment[];
   };
 }
 
@@ -134,10 +151,22 @@ interface AuraAppUpdatePlugin {
   ): Promise<PluginListenerHandle>;
 }
 
+/**
+ * The `full`-flavor payment inbox contract. The Android notification listener ships in a later
+ * wave; registering the plugin name now means the app can talk to it as soon as it exists, and a
+ * missing implementation degrades to an empty inbox (the adapter catches the plugin's rejection).
+ */
+export interface AuraPaymentInboxPlugin {
+  listPending(): Promise<NativeDetectedPayment[] | { items: NativeDetectedPayment[] }>;
+  markResolved(options: { ids: string[] }): Promise<void>;
+  addListener(eventName: 'inboxChanged', listener: () => void): Promise<PluginListenerHandle>;
+}
+
 const AuraSecureStorage = registerPlugin<AuraSecureStoragePlugin>('AuraSecureStorage');
 const AuraShell = registerPlugin<AuraShellPlugin>('AuraShell');
 const AuraBiometric = registerPlugin<AuraBiometricPlugin>('AuraBiometric');
 const AuraAppUpdate = registerPlugin<AuraAppUpdatePlugin>('AuraAppUpdate');
+export const AuraPaymentInbox = registerPlugin<AuraPaymentInboxPlugin>('AuraPaymentInbox');
 
 function capacitorGlobal(): CapacitorGlobal | undefined {
   if (typeof globalThis === 'undefined') return undefined;

@@ -17,6 +17,9 @@ import { apiFetch } from '@/lib/api-client';
  * on its due day so it stays in its own month. Every settle toasts with Αναίρεση, which reverts the
  * created expense and the rolled-forward next occurrence (a goal-linked one-off cannot be undone, so
  * it gets no button). Render `element` once for the disposition dialog.
+ *
+ * `onSettled` runs only after the server confirmed the settlement (including after a disposition
+ * choice), so callers such as the pending-payments inbox never clear their queue on a failure.
  */
 export function useSettlePayment() {
   const { refreshWallet, showToast, currentUser, isOffline } = useApp();
@@ -32,6 +35,20 @@ export function useSettlePayment() {
     ...(json ? { 'Content-Type': 'application/json' } : {}),
     ...(currentUser?.id ? { 'x-user-id': currentUser.id } : {}),
   });
+
+  interface SettleOptions {
+    /** Runs after the server confirmed the settlement, including a later disposition retry. */
+    onSettled?: () => void | Promise<void>;
+  }
+
+  const notifySettled = async (options?: SettleOptions) => {
+    if (!options?.onSettled) return;
+    try {
+      await options.onSettled();
+    } catch (err) {
+      console.error('Post-settle action failed:', err);
+    }
+  };
 
   /* Toast with an undo that calls the matching revert endpoint, then refreshes every screen. */
   const settledToast = (payment: UpcomingPayment) => {
@@ -57,7 +74,7 @@ export function useSettlePayment() {
     });
   };
 
-  const settleInvoice = async (payment: UpcomingPayment) => {
+  const settleInvoice = async (payment: UpcomingPayment, options?: SettleOptions): Promise<boolean> => {
     const body = isPastMonth(payment) ? JSON.stringify({ paidDate: payment.dueDate }) : undefined;
     const res = await apiFetch(`/api/invoices/${payment.id}/pay`, {
       method: 'POST',
@@ -68,12 +85,18 @@ export function useSettlePayment() {
     if (res.ok) {
       settledToast(payment);
       await refreshWallet();
-    } else {
-      showToast(t(res.status === 403 ? 'payments.settleForbidden' : 'payments.settleFailed'));
+      await notifySettled(options);
+      return true;
     }
+    showToast(t(res.status === 403 ? 'payments.settleForbidden' : 'payments.settleFailed'));
+    return false;
   };
 
-  const settlePlanned = async (payment: UpcomingPayment, choice?: DispositionChoice): Promise<void> => {
+  const settlePlanned = async (
+    payment: UpcomingPayment,
+    choice?: DispositionChoice,
+    options?: SettleOptions
+  ): Promise<boolean> => {
     const body: Record<string, unknown> = {};
     if (isPastMonth(payment)) body.date = payment.dueDate;
     if (choice) body.disposition = choice;
@@ -87,35 +110,52 @@ export function useSettlePayment() {
     if (res.ok) {
       settledToast(payment);
       await refreshWallet();
-    } else if (res.status === 409 && json?.error === 'Disposition required') {
+      await notifySettled(options);
+      return true;
+    }
+    if (res.status === 409 && json?.error === 'Disposition required') {
       disposition.ask(json.bucketId, json.leftover, async (c) => {
-        await settle(payment, c);
-        return true;
+        const done = await settle(payment, c, options);
+        return done;
       });
-    } else if (res.status === 409) {
+      // The disposition dialog owns the outcome; the caller's queue clears in `onSettled`.
+      return false;
+    }
+    if (res.status === 409) {
       showToast(t('payments.alreadySettled'));
       await refreshWallet();
-    } else {
-      showToast(t(res.status === 403 ? 'payments.settleForbidden' : 'payments.settleFailed'));
+      return false;
     }
+    showToast(t(res.status === 403 ? 'payments.settleForbidden' : 'payments.settleFailed'));
+    return false;
   };
 
-  const settle = async (payment: UpcomingPayment, choice?: DispositionChoice) => {
+  const settle = async (
+    payment: UpcomingPayment,
+    choice?: DispositionChoice,
+    options?: SettleOptions
+  ): Promise<boolean> => {
     if (isOffline) {
       showToast(t('offline.readOnlyActionNotice'));
-      return;
+      return false;
     }
     setSettlingKey(payment.key);
     try {
-      if (payment.source === 'PLANNED') await settlePlanned(payment, choice);
-      else await settleInvoice(payment);
+      return payment.source === 'PLANNED'
+        ? await settlePlanned(payment, choice, options)
+        : await settleInvoice(payment, options);
     } catch (err) {
       console.error('Failed to settle payment:', err);
       showToast(t('payments.settleFailed'));
+      return false;
     } finally {
       setSettlingKey(null);
     }
   };
 
-  return { settlingKey, settle: (payment: UpcomingPayment) => settle(payment), element: disposition.element };
+  return {
+    settlingKey,
+    settle: (payment: UpcomingPayment, options?: SettleOptions) => settle(payment, undefined, options),
+    element: disposition.element,
+  };
 }

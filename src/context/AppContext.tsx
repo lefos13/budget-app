@@ -23,6 +23,7 @@ import {
   shouldBootOfflineSnapshot,
 } from '@/lib/offline-snapshot';
 import { clearBiometricPreferences } from '@/lib/biometric';
+import { clearMerchantMemory } from '@/lib/payment-inbox';
 
 export interface User {
   id: string;
@@ -698,6 +699,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAllOfflineSnapshots();
       // A biometric entry lock belongs to the account that enabled it, not the next one.
       clearBiometricPreferences();
+      // Merchant memory is per-user and on-device only: never leak it to the next account.
+      clearMerchantMemory();
       setCurrentUserState(null);
       setWalletData(null);
       setWallets([]);

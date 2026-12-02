@@ -13,6 +13,7 @@ import { displayMemberName } from '@/lib/account-deletion';
 import { ItemRow } from '@/components/ui/item-row';
 import { Dialog } from '@/components/ui/dialog';
 import { ExpenseDetailSheet } from '@/components/expenses/expense-detail-sheet';
+import { PendingPaymentsBanner } from '@/components/inbox/pending-payments-banner';
 import { apiFetch } from '@/lib/api-client';
 import { isNetworkError } from '@/lib/offline-snapshot';
 
@@ -186,6 +187,8 @@ export default function ExpensesPage() {
           <span>{t('expenses.addNew')}</span>
         </button>
       </div>
+
+      <PendingPaymentsBanner />
 
       {/* Search; below sm the other filters live in a sheet, from sm they are a dropdown row. */}
       <div className="flex flex-col md:flex-row md:items-center gap-2 p-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 shadow-sm">
