@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Bell, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Bell, Check, Loader2, ShieldCheck } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
@@ -16,6 +16,7 @@ import {
 } from '@/lib/native-bridge';
 import {
   CAPTURE_APP_CATALOG,
+  countSelectedCaptureApps,
   isCaptureAppSelected,
   selectAllCapturePackages,
   shouldShowPaymentCaptureSettings,
@@ -167,6 +168,8 @@ export function PaymentCaptureSettingsCard() {
   if (!canShow || !status?.supported) return null;
 
   const permissionMissing = (status.disclosureAccepted || status.enabled) && !status.permissionGranted;
+  const allSelected = countSelectedCaptureApps(status.allowedPackages) === CAPTURE_APP_CATALOG.length;
+  const noneSelected = status.allowedPackages.length === 0;
   const statusTone = permissionMissing ? 'permission' : status.enabled ? 'active' : 'off';
 
   return (
@@ -183,13 +186,13 @@ export function PaymentCaptureSettingsCard() {
           </div>
           <h2
             id="profile-payment-capture-title"
-            className="min-w-0 text-base font-bold text-zinc-900 dark:text-white flex flex-wrap items-center gap-2"
+            className="min-w-0 text-base font-bold text-zinc-900 dark:text-white flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
           >
             <span>{t('paymentCapture.title')}</span>
             <span
               data-test="payment-capture-status"
               className={clsx(
-                'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-chip font-semibold border whitespace-nowrap',
+                'inline-flex w-fit items-center gap-1 px-2 py-0.5 rounded-full text-chip font-semibold border whitespace-nowrap',
                 statusTone === 'active' &&
                   'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60',
                 statusTone === 'permission' &&
@@ -256,7 +259,7 @@ export function PaymentCaptureSettingsCard() {
               type="button"
               data-test="payment-capture-open-settings"
               onClick={() => void handleOpenSettings()}
-              className="inline-flex min-h-11 items-center rounded-xl bg-amber-600 px-3.5 text-xs font-semibold text-white hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 cursor-pointer"
+              className="inline-flex min-h-11 items-center rounded-xl bg-amber-700 px-3.5 text-xs font-semibold text-white hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 cursor-pointer"
             >
               {t('paymentCapture.openSettings')}
             </button>
@@ -288,8 +291,8 @@ export function PaymentCaptureSettingsCard() {
                 type="button"
                 data-test="capture-allowlist-all"
                 onClick={() => void handleSelectAll()}
-                disabled={isBusy}
-                className="inline-flex min-h-11 items-center px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-60 cursor-pointer"
+                disabled={isBusy || allSelected}
+                className="inline-flex min-h-11 items-center px-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-zinc-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed cursor-pointer"
               >
                 {t('paymentCapture.selectAll')}
               </button>
@@ -297,8 +300,8 @@ export function PaymentCaptureSettingsCard() {
                 type="button"
                 data-test="capture-allowlist-clear"
                 onClick={() => void handleClearAll()}
-                disabled={isBusy}
-                className="inline-flex min-h-11 items-center px-2.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-800 dark:hover:text-zinc-100 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-60 cursor-pointer"
+                disabled={isBusy || noneSelected}
+                className="inline-flex min-h-11 items-center px-2.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-800 dark:hover:text-zinc-100 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:text-zinc-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed cursor-pointer"
               >
                 {t('paymentCapture.clear')}
               </button>
@@ -317,16 +320,21 @@ export function PaymentCaptureSettingsCard() {
                 <label
                   key={app.id}
                   data-test={`capture-app-label-${app.id}`}
-                  className="min-h-11 flex items-start gap-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-3 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/40 focus-within:ring-2 focus-within:ring-indigo-500"
+                  className="min-h-[60px] flex items-center gap-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 p-3 cursor-pointer [@media(hover:hover)]:hover:bg-zinc-50 dark:[@media(hover:hover)]:hover:bg-zinc-800/40 [&:has(:focus-visible)]:ring-2 [&:has(:focus-visible)]:ring-indigo-500"
                 >
-                  <input
-                    type="checkbox"
-                    data-test={`capture-app-${app.id}`}
-                    checked={checked}
-                    disabled={isBusy}
-                    onChange={(event) => void handleToggleApp(app, event.target.checked)}
-                    className="size-4 shrink-0 rounded accent-indigo-600 dark:accent-indigo-400 mt-1"
-                  />
+                  <span className="relative inline-flex shrink-0 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      data-test={`capture-app-${app.id}`}
+                      checked={checked}
+                      disabled={isBusy}
+                      onChange={(event) => void handleToggleApp(app, event.target.checked)}
+                      className="appearance-none size-[18px] shrink-0 rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 checked:bg-indigo-600 checked:border-indigo-600 dark:checked:bg-indigo-600 dark:checked:border-indigo-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                    {checked && (
+                      <Check className="pointer-events-none absolute size-3 text-white stroke-[3]" aria-hidden="true" />
+                    )}
+                  </span>
                   <span
                     className={clsx(
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[10px] font-bold',
