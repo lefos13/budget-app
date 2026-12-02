@@ -24,7 +24,7 @@ const INFLOW_TYPES: ReadonlySet<string> = new Set(['DEPOSIT', 'TRANSFER_IN', 'AD
  * JSON stays valid and the reader's language renders "(by X)" / "(από X)"); a legacy plain string
  * keeps the old ` (by X)` suffix.
  */
-export function withOutsideAuthor(details: string, authorName: string): string {
+function withOutsideAuthor(details: string, authorName: string): string {
   const base = details ?? '';
   if (base.startsWith('{')) {
     try {

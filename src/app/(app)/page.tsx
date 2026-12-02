@@ -13,6 +13,7 @@ import { MonthCategoriesCard } from '@/components/month/month-categories-card';
 import { RecentExpenseRows } from '@/components/month/recent-expense-rows';
 import { MonthFirstStep } from '@/components/month/month-first-step';
 import { PendingInvitesBanner } from '@/components/pending-invites-banner';
+import { PendingPaymentsBanner } from '@/components/inbox/pending-payments-banner';
 import { PasskeySetupPrompt } from '@/components/passkey-setup-prompt';
 import { MonthlySavingsCard } from '@/components/savings/monthly-savings-card';
 import { SupportStrip } from '@/components/support-strip';
@@ -73,6 +74,7 @@ function Dashboard() {
   return (
     <div className={`space-y-4 sm:space-y-5 transition-opacity ${isSwitching ? 'opacity-60' : ''}`} aria-busy={isSwitching}>
       <BudgetOverviewCard />
+      <PendingPaymentsBanner />
 
       {isEmpty ? (
         <MonthFirstStep />

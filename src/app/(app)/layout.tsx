@@ -13,6 +13,7 @@ import { NativeShellController } from '@/components/native/native-shell-controll
 import { BiometricLockGate } from '@/components/native/biometric-lock-gate';
 import { AppUpdateGate } from '@/components/native/app-update-gate';
 import { BankReturnPrompt } from '@/components/rf/bank-return-prompt';
+import { PaymentInboxProvider } from '@/context/PaymentInboxContext';
 
 // i18n-ignore: static fallback metadata; document.title is localised client-side
 export const metadata: Metadata = {
@@ -41,8 +42,11 @@ export default function RootLayout({
           <NativeShellController />
           <AppUpdateGate>
             <BiometricLockGate>
-              <AppShell>{children}</AppShell>
-              <BankReturnPrompt />
+              <PaymentInboxProvider>
+                <AppShell>{children}</AppShell>
+                <BankReturnPrompt />
+              </PaymentInboxProvider>
+            </BiometricLockGate>
             </BiometricLockGate>
           </AppUpdateGate>
           {/* Global Modals */}
