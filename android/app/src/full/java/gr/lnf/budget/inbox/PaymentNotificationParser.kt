@@ -72,6 +72,19 @@ object PaymentNotificationParser {
         "αγορα με καρτα", "συναλλαγη καρτασ", "πληρωμη", "χρεωση καρτασ"
     )
 
+    /*
+     * Bank/wallet display names and generic alert headers. Real notifications often put these in
+     * EXTRA_TITLE while the merchant lives in the body, so they rank above boilerplate (0) but
+     * below a real merchant (2).
+     */
+    private val SENDER_OR_ALERT_TITLES = setOf(
+        "nbg", "εθνικη τραπεζα", "national bank", "eurobank", "piraeus", "τραπεζα πειραιωσ",
+        "winbank", "alpha bank", "revolut", "viva", "viva wallet", "payzy", "optima",
+        "optima bank", "attica bank", "crediabank", "ειδοποιηση συναλλαγησ", "νεα συναλλαγη",
+        "ενημερωση καρτασ", "transaction alert", "card transaction", "new transaction",
+        "account alert"
+    )
+
     fun parse(
         packageName: String,
         title: String?,
@@ -109,6 +122,7 @@ object PaymentNotificationParser {
         val merchant = when {
             specificityOf(primaryMerchant) == 2 -> primaryMerchant
             specificityOf(fallbackMerchant) == 2 -> fallbackMerchant
+            specificityOf(primaryMerchant) <= 1 && specificityOf(fallbackMerchant) > specificityOf(primaryMerchant) -> fallbackMerchant
             else -> primaryMerchant.ifBlank { fallbackMerchant }
         }
 
@@ -228,6 +242,7 @@ object PaymentNotificationParser {
     private fun specificityOf(merchant: String): Int {
         val normalized = normalizeText(merchant)
         if (normalized.isEmpty()) return 0
+        if (normalized in SENDER_OR_ALERT_TITLES) return 1
         if (GENERIC_MERCHANTS.any { containsPhrase(normalized, it) }) return 0
         return 2
     }

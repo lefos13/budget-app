@@ -32,7 +32,7 @@ class PaymentNotificationListenerService : NotificationListenerService() {
 
         val packageName = sbn.packageName
         val postedAtMs = sbn.postTime
-        val extras = notification.extras
+        val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()

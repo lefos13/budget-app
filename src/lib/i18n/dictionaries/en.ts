@@ -1617,7 +1617,7 @@ export const en = {
       'Parsing and queue matching run strictly on your phone. Raw notification text never leaves your device or reaches our servers.',
     disclosureControlTitle: 'You stay in control',
     disclosureControlBody:
-      'Nothing is logged automatically. You approve every item in Pending approval, and you can turn Notification Access off at any time from Profile or Android Settings.',
+      'Nothing is logged automatically. You approve every item in Pending payments, and you can turn Notification Access off at any time from Profile or Android Settings.',
     disclosureDecline: 'Not now',
     disclosureAccept: 'Continue to Settings',
   },

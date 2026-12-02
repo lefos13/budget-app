@@ -177,4 +177,16 @@ class PaymentNotificationParserTest {
             )
         )
     }
+
+    @Test
+    fun splitFieldBankTitleDoesNotOverrideMerchantInBody() {
+        assertDebit(
+            "com.nbg.mobile", "Eurobank", 24.80, "EUR", "ΑΒ Βασιλόπουλος",
+            text = "Αγορά €24,80 στο ΑΒ Βασιλόπουλος"
+        )
+        assertDebit(
+            "com.revolut.revolut", "Revolut", 13.99, "EUR", "Netflix.com",
+            text = "Paid €13.99 to Netflix.com"
+        )
+    }
 }

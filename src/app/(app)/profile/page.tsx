@@ -449,7 +449,7 @@ export default function ProfilePage() {
       {authMode === 'normal' && !isNative && <ProfilePasskeysCard />}
 
       {authMode === 'normal' && <BiometricUnlockCard />}
-      <PaymentCaptureSettingsCard />
+      {authMode === 'normal' && <PaymentCaptureSettingsCard />}
 
       <AccountDeletionCard id="profile-account-deletion" />
 

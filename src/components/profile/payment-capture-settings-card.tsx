@@ -132,8 +132,9 @@ export function PaymentCaptureSettingsCard() {
     setDisclosureOpen(false);
     const next = await applyConfig({ enabled: true, disclosureAccepted: true });
     if (!next) return;
-    showToast(t('paymentCapture.enabledToast'));
-    await openNotificationAccessSettings();
+    if (next.permissionGranted) showToast(t('paymentCapture.enabledToast'));
+    const result = await openNotificationAccessSettings();
+    if (!result.opened) setError(t('paymentCapture.updateFailedToast'));
     void refresh();
   };
 
@@ -165,8 +166,8 @@ export function PaymentCaptureSettingsCard() {
 
   if (!canShow || !status?.supported) return null;
 
-  const permissionMissing = status.disclosureAccepted && !status.permissionGranted;
-  const statusTone = status.enabled ? 'active' : permissionMissing ? 'permission' : 'off';
+  const permissionMissing = (status.disclosureAccepted || status.enabled) && !status.permissionGranted;
+  const statusTone = permissionMissing ? 'permission' : status.enabled ? 'active' : 'off';
 
   return (
     <>
@@ -351,7 +352,10 @@ export function PaymentCaptureSettingsCard() {
           </div>
 
           {status.enabled && status.allowedPackages.length === 0 && (
-            <p className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/50 p-3 text-xs font-medium text-amber-800 dark:text-amber-200 text-pretty">
+            <p
+              data-test="payment-capture-no-apps"
+              className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/50 p-3 text-xs font-medium text-amber-800 dark:text-amber-200 text-pretty"
+            >
               {t('paymentCapture.noAppsHint')}
             </p>
           )}

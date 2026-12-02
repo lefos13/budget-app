@@ -56,7 +56,7 @@ export function NotificationDisclosureDialog({
         </div>
       }
     >
-      <ul className="space-y-4">
+      <ul data-test="notification-disclosure-dialog" className="space-y-4">
         <li className="flex gap-3">
           <span className="mt-0.5 flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
             <BellRing className="w-4 h-4" aria-hidden="true" />
