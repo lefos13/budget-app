@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AuraAppUpdatePlugin.class);
         registerPlugin(RfScannerPlugin.class);
         registerPlugin(BankLauncherPlugin.class);
+        // Flavor seam: `play` is a no-op, `full` adds the payment inbox plugin.
+        FlavorPluginRegistrar.register(this);
 
         super.onCreate(savedInstanceState);
 

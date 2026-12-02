@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--
-      full flavor: local/APK builds and Phase 2 on-device payment capture (#27). The notification
-      listener service is added by that phase; the Play flavor stays clean.
-    -->
+    <!-- Shown by Android in the Notification Access settings list. -->
+    <string name="payment_capture_service_label">Aura Budget Payment Capture</string>
 </resources>

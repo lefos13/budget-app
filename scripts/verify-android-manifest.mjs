@@ -33,6 +33,20 @@ const mergedManifests = walk(BUILD_DIR).filter((file) => {
   );
 });
 
+/*
+ * The `full` flavor is where on-device capture lives. When a full build exists, its merged
+ * manifest must actually declare the listener permission and service — otherwise the feature is
+ * silently missing and #27 regresses without any visible failure.
+ */
+const mergedFullManifests = walk(BUILD_DIR).filter((file) => {
+  const normalized = file.replaceAll(path.sep, '/');
+  return (
+    normalized.endsWith('AndroidManifest.xml') &&
+    normalized.includes('merged_manifest') &&
+    /\/full[^/]*\//.test(normalized)
+  );
+});
+
 if (mergedManifests.length === 0) {
   console.error(
     '❌ No merged play-flavor manifest found under android/app/build. Run a Gradle build (e.g. pnpm android:apk:play) first.'
@@ -71,6 +85,18 @@ for (const manifest of mergedManifests) {
   }
 }
 
+for (const manifest of mergedFullManifests) {
+  const text = fs.readFileSync(manifest, 'utf8');
+  const relative = path.relative(ROOT, manifest);
+
+  if (!text.includes('android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')) {
+    failures.push(`${relative}: missing BIND_NOTIFICATION_LISTENER_SERVICE (full flavor)`);
+  }
+  if (!text.includes('PaymentNotificationListenerService')) {
+    failures.push(`${relative}: missing PaymentNotificationListenerService declaration`);
+  }
+}
+
 if (fs.existsSync(SOURCE_MANIFEST)) {
   const source = fs.readFileSync(SOURCE_MANIFEST, 'utf8');
   if (source.includes('BIND_NOTIFICATION_LISTENER_SERVICE') || source.includes('NotificationListenerService')) {
@@ -84,4 +110,10 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`✅ Verified ${mergedManifests.length} play-flavor manifest(s): no notification listener, App Links present.`);
+const fullSuffix =
+  mergedFullManifests.length > 0
+    ? ` and ${mergedFullManifests.length} full-flavor manifest(s) with the notification listener`
+    : ' (no full-flavor manifest built, skipped the full check)';
+console.log(
+  `✅ Verified ${mergedManifests.length} play-flavor manifest(s): no notification listener, App Links present${fullSuffix}.`
+);
