@@ -1614,10 +1614,10 @@ export const en = {
       'Only notifications from the banking and wallet apps you select are read. One-time codes, incoming credits, balances and marketing offers are ignored.',
     disclosurePrivacyTitle: 'On-device privacy',
     disclosurePrivacyBody:
-      'Parsing and queue matching run strictly on your phone. Raw notification text never leaves your device or reaches our servers.',
+      'Reading and matching your payments happens strictly on your phone. Raw notification text never leaves your device or reaches our servers.',
     disclosureControlTitle: 'You stay in control',
     disclosureControlBody:
-      'Nothing is logged automatically. You approve every item in Pending payments, and you can turn Notification Access off at any time from Profile or Android Settings.',
+      'Nothing is logged automatically. You approve every item in "Pending payments", and you can turn Notification Access off at any time from this screen or Android Settings.',
     disclosureDecline: 'Not now',
     disclosureAccept: 'Continue to Settings',
   },
