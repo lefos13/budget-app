@@ -977,6 +977,9 @@ export const en = {
   },
 
   payments: {
+    deleteConfirm: 'Delete this upcoming payment?',
+    deletedToast: 'Deleted "{title}"',
+    deleteFailed: 'Could not delete this payment. Please try again.',
     displayLabel: 'Payments view',
     displayList: 'List',
     displayCalendar: 'Calendar',
