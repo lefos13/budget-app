@@ -28,8 +28,13 @@ interface RfCodeFieldProps {
  * Pasting a whole DIAS QR payload or copied bill text pulls the code (and amount, when offered)
  * out of it instead of filling the field with noise.
  */
+/* Locale-aware euro amount so the detected figure matches the field's own decimal style. */
+function formatDetectedAmount(amount: number, language: string): string {
+  return new Intl.NumberFormat(language === 'el' ? 'el-GR' : 'en-US', { style: 'currency', currency: 'EUR' }).format(amount);
+}
+
 export function RfCodeField({ value, onChange, disabled = false, onExtractAmount, id, className }: RfCodeFieldProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const statusId = `${inputId}-status`;
@@ -179,7 +184,7 @@ export function RfCodeField({ value, onChange, disabled = false, onExtractAmount
           {state.status === 'invalid' && <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />}
           <span className="break-words">
             {status.text}
-            {pastedAmount !== null && ` · ${interpolate(t('rfCode.amountFound'), { amount: pastedAmount.toFixed(2) })}`}
+            {pastedAmount !== null && ` · ${interpolate(t('rfCode.amountFound'), { amount: formatDetectedAmount(pastedAmount, language) })}`}
           </span>
         </p>
 

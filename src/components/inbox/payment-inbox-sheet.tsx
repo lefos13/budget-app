@@ -210,7 +210,7 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
 
       <div className="mt-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/30 p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <p className="min-w-0 text-[11px] leading-tight font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             {t('paymentInbox.approveTitle')}
           </p>
           <button
@@ -346,7 +346,11 @@ function InboxItemCard({ item, match }: { item: QueuedDetectedPayment; match: Up
             onClick={handleApprove}
             disabled={isApproving || !canApprove}
             aria-disabled={isOffline || undefined}
-            className={`min-h-11 w-full sm:w-auto rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-md shadow-indigo-600/20 transition-colors hover:bg-indigo-700 cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:cursor-not-allowed ${DISABLED_MUTED}`}
+            className={`min-h-11 w-full sm:w-auto rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer inline-flex ${
+              match
+                ? 'border border-indigo-200 dark:border-indigo-700/80 bg-white dark:bg-zinc-900 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
+                : 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700'
+            } items-center justify-center gap-1.5 disabled:cursor-not-allowed ${DISABLED_MUTED}`}
           >
             <Check className="h-4 w-4" aria-hidden="true" />
             <span>{t('paymentInbox.approveExpense')}</span>
@@ -415,7 +419,7 @@ export function PaymentInboxSheet() {
         </div>
       }
       title={t('paymentInbox.sheetTitle')}
-      description={t('paymentInbox.sheetDescription')}
+      description={<span className="block max-[360px]:line-clamp-2">{t('paymentInbox.sheetDescription')}</span>}
       footer={
         items.length > 1 ? (
           isConfirmingDismissAll ? (

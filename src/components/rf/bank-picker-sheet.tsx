@@ -169,13 +169,13 @@ export function BankPickerSheet({
           </div>
         </details>
 
-        <label className="min-h-11 w-full flex items-center gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-3 py-2 cursor-pointer">
+        <label data-test="bank-picker-remember-label" className="min-h-11 w-full flex items-center gap-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40 px-3 py-2 cursor-pointer">
           <input
             type="checkbox"
             data-test="bank-picker-remember"
             checked={remember}
             onChange={(event) => setRemember(event.target.checked)}
-            className="size-4 shrink-0 rounded border-zinc-300 dark:border-zinc-600 accent-indigo-600 focus:ring-indigo-500"
+            className="size-4 shrink-0 rounded border-zinc-300 dark:border-zinc-600 accent-indigo-600 dark:accent-indigo-400 focus:ring-indigo-500"
           />
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('bankPay.remember')}</span>
         </label>

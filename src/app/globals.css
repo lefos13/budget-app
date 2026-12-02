@@ -29,6 +29,14 @@
 
 html {
   scrollbar-gutter: stable;
+  /* Sticky top bars and the fixed bottom nav never cover focused or scrollIntoView targets. */
+  scroll-padding-block: 7rem;
+}
+
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-block: 2rem;
+  }
 }
 
 body {
