@@ -20,7 +20,7 @@ export function PendingPaymentsBanner() {
   return (
     <div
       data-test="pending-payments-banner"
-      className="flex flex-col gap-3 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-r from-indigo-50 via-sky-50 to-indigo-50 dark:from-indigo-950/40 dark:via-sky-950/30 dark:to-indigo-950/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      className="scroll-my-28 md:scroll-my-8 flex flex-col gap-3 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 bg-gradient-to-r from-indigo-50 via-sky-50 to-indigo-50 dark:from-indigo-950/40 dark:via-sky-950/30 dark:to-indigo-950/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex min-w-0 items-start gap-3">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-white/80 text-indigo-600 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-400">

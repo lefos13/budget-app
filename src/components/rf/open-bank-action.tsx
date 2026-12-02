@@ -44,7 +44,7 @@ export function OpenBankButton({
   className,
 }: OpenBankButtonProps) {
   const { t, language } = useTranslation();
-  const { showToast } = useApp();
+  const { showToast, dismissToast } = useApp();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [installedPackages, setInstalledPackages] = useState<string[]>([]);
   const [preferredId, setPreferredId] = useState<string | null>(null);
@@ -149,6 +149,7 @@ export function OpenBankButton({
       const installed = await listInstalledBanks(ALL_BANK_PACKAGES);
       setInstalledPackages(installed);
       setPreferredId(readPreferredBankId());
+      dismissToast();
       setPickerOpen(true);
     } finally {
       setBusy(false);
@@ -175,7 +176,10 @@ export function OpenBankButton({
       }
     } finally {
       setBusy(false);
-      if (openPicker) setPickerOpen(true);
+      if (openPicker) {
+        dismissToast();
+        setPickerOpen(true);
+      }
     }
   };
 
