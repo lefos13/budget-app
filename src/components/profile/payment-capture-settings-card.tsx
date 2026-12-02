@@ -329,7 +329,7 @@ export function PaymentCaptureSettingsCard() {
                       checked={checked}
                       disabled={isBusy}
                       onChange={(event) => void handleToggleApp(app, event.target.checked)}
-                      className="appearance-none size-[18px] shrink-0 rounded-md border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 checked:bg-indigo-600 checked:border-indigo-600 dark:checked:bg-indigo-600 dark:checked:border-indigo-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="appearance-none size-[18px] shrink-0 rounded-md border border-zinc-500 dark:border-zinc-400 bg-white dark:bg-zinc-800 checked:bg-indigo-600 checked:border-indigo-600 dark:checked:bg-indigo-600 dark:checked:border-indigo-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                     {checked && (
                       <Check className="pointer-events-none absolute size-3 text-white stroke-[3]" aria-hidden="true" />

@@ -56,7 +56,7 @@ export function NotificationDisclosureDialog({
         </div>
       }
     >
-      <ul data-test="notification-disclosure-dialog" className="space-y-3 pb-1">
+      <ul data-test="notification-disclosure-dialog" className="space-y-2.5 pb-2">
         <li className="flex gap-3">
           <span className="mt-0.5 flex w-8 h-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
             <Smartphone className="w-4 h-4" aria-hidden="true" />
@@ -65,7 +65,7 @@ export function NotificationDisclosureDialog({
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               {t('paymentCapture.disclosureMonitoredTitle')}
             </p>
-            <p className="mt-1 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
+            <p className="mt-0.5 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
               {t('paymentCapture.disclosureMonitoredBody')}
             </p>
           </div>
@@ -78,7 +78,7 @@ export function NotificationDisclosureDialog({
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               {t('paymentCapture.disclosurePrivacyTitle')}
             </p>
-            <p className="mt-1 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
+            <p className="mt-0.5 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
               {t('paymentCapture.disclosurePrivacyBody')}
             </p>
           </div>
@@ -91,7 +91,7 @@ export function NotificationDisclosureDialog({
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               {t('paymentCapture.disclosureControlTitle')}
             </p>
-            <p className="mt-1 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
+            <p className="mt-0.5 text-xs leading-snug text-zinc-600 dark:text-zinc-300 text-pretty">
               {t('paymentCapture.disclosureControlBody')}
             </p>
           </div>

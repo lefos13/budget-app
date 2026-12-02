@@ -14,7 +14,11 @@ Collaborative monthly budget app (Next.js 16, Prisma + SQLite, English/Greek).
 - **Carry-over and recurrence** (`src/lib/month-projection.ts`, `src/lib/recurrence.ts`): an unpaid bill/subscription from an earlier month is carried into every later month until settled; a series is collapsed to one occurrence per period with month-end clamping.
 - **Month bonuses** (`MonthBonus`): outside money (gift, bonus) added to one month's budget without changing the steady `Wallet.monthlyBudget`; a bonus is not an expense and does not carry over.
 - **Roles** (`src/lib/roles.ts`): only the `OWNER` edits the budget, categories, members and goal targets; a `MEMBER` adds expenses, payments, savings and bonuses; a `VIEWER` is read-only.
-- **Export / import** (`/api/wallets/[id]/{export,import}`, current format **2.4**, additive over 2.3 → 2.2 → 2.1 → 2.0 → 1.0) — expenses (with `savingsFundedAmount` and `invoiceRef`), bills/subscriptions with `seriesRef`, planned expenses, goals with their target amount/month, the savings ledger, month bonuses and activity history. Links are rebuilt from file-local `ref`s; import is additive, atomic and re-runs the savings invariants and the subscription-expense backfill for older files. A fresh 2.4 export restores goals, repeating payments and expenses exactly (tested per format in `scripts/test-wallet-roundtrip.ts` and `scripts/fixtures/wallet-formats/`).
+- **Export / import** (`/api/wallets/[id]/{export,import}`, current format **2.5** (adds `rfCode` on upcoming bills/planned expenses; backward compatible through `1.0`), additive over 2.4 → 2.3 → 2.2 → 2.1 → 2.0 → 1.0) — expenses (with `savingsFundedAmount` and `invoiceRef`), bills/subscriptions with `seriesRef`, planned expenses, goals with their target amount/month, the savings ledger, month bonuses and activity history. Links are rebuilt from file-local `ref`s; import is additive, atomic and re-runs the savings invariants and the subscription-expense backfill for older files. A fresh 2.5 export restores goals, repeating payments and expenses exactly (tested per format in `scripts/test-wallet-roundtrip.ts` and `scripts/fixtures/wallet-formats/`).
+- **RF code bill payments & bank launcher** (`src/lib/rf-code.ts`, `src/lib/greek-banks.ts`, `src/components/rf/`): a validated ISO 11649 **RF code** (`rfCode`) on upcoming payments and the add form, QR rendering, copy and DIAS payload extraction, a native ML Kit QR/OCR scanner, and **Open bank to pay** (`Πληρωμή σε τράπεζα`) with a return-from-bank **Mark paid** (`Εξόφληση`) confirmation.
+- **Bundled Android mobile shell & flavors** (see [docs/android-release.md](docs/android-release.md)): a locally exported Capacitor 8 shell (`gr.lnf.budget`) with `play` (Play Store clean build) and `full` (local/Phase-2 build) Gradle flavors, 90-day sliding `Authorization: Bearer` sessions in Android Keystore, optional Biometric Unlock, a read-only offline snapshot, App Links (`/invite/*`, `/reset-password/*`), and Soft/Force updates via `GET /api/mobile/version`.
+- **Privacy Policy & Account Deletion**: public localized `/privacy` (`src/app/privacy`) and `/delete-account`, plus in-app Profile account deletion (`409` sole-`OWNER` guard on multi-member shared budgets; `SetNull` attribution preserves shared totals under `Former member` / `Πρώην μέλος`).
+- **On-device Pending payments queue** (**Προς έγκριση**, `src/lib/payment-inbox.ts`, `src/lib/payment-capture.ts`): 2-minute cross-app deduplication, smart matching (`±1%` + Greek/English aliases), per-user merchant memory, and Android `full`-flavor `NotificationListenerService` + Room capture behind a Prominent Disclosure and bank/wallet allowlist settings.
 - **Public landing and invites** – logged-out visitors (Normal mode) get the prerendered landing page on `/` (English `/en`); auth pages and `/invite/*` stay public. Every post-auth redirect goes through `safeNextPath`.
 
 
@@ -92,6 +96,17 @@ Production environment variables come from two files. Both `deploy/deploy-releas
 | `SMTP_PASS` | Optional | SMTP password |
 | `WEBAUTHN_ORIGIN` | Optional (default: `PUBLIC_BASE_URL`) | Public origin (e.g. `https://budget.lnf.gr`); only set if it differs from `PUBLIC_BASE_URL` |
 | `WEBAUTHN_RP_ID` | Optional (default: derived from origin) | Relying party ID (e.g. `budget.lnf.gr`); defaults to hostname of `WEBAUTHN_ORIGIN` / `PUBLIC_BASE_URL` |
+| `ANDROID_APP_LINK_SHA256_FINGERPRINTS` | Optional | Comma/space-separated SHA-256 signing-cert fingerprints served in `/.well-known/assetlinks.json` |
+| `MOBILE_ANDROID_MIN_VERSION_CODE` | Optional | Android `versionCode` below this gets a `FORCE` update from `GET /api/mobile/version` |
+| `MOBILE_ANDROID_LATEST_VERSION_CODE` | Optional | Android `versionCode` below this gets a `SOFT` update |
+| `MOBILE_ANDROID_STORE_URL` | Optional | Play Store URL used by the update prompt (sideloaded `full` builds) |
+| `MOBILE_IOS_MIN_VERSION_CODE` | Optional | iOS build number below this gets a `FORCE` update |
+| `MOBILE_IOS_LATEST_VERSION_CODE` | Optional | iOS build number below this gets a `SOFT` update |
+| `MOBILE_IOS_STORE_URL` | Optional | App Store URL used by the update prompt |
+| `MOBILE_UPDATE_MESSAGE_EN` | Optional | English message for a `SOFT` update |
+| `MOBILE_UPDATE_MESSAGE_EL` | Optional | Greek message for a `SOFT` update |
+| `MOBILE_FORCE_UPDATE_MESSAGE_EN` | Optional | English message for a `FORCE` update |
+| `MOBILE_FORCE_UPDATE_MESSAGE_EL` | Optional | Greek message for a `FORCE` update |
 
 > **Gmail app passwords**: A Google Account with 2-Step Verification (2FA) enabled is required to generate an App Password (Google Account → Security → 2-Step Verification → App passwords). A `535 BadCredentials` error means the app password was revoked, expired, or entered incorrectly.
 
