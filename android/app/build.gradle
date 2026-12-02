@@ -1,4 +1,6 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'com.google.devtools.ksp'
 
 /*
  * Release signing is optional: local debug builds and CI without secrets still produce
@@ -45,6 +47,16 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
+    }
+
+    kotlinOptions {
+        jvmTarget = '21'
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
     }
 
     buildFeatures {
@@ -113,6 +125,17 @@ dependencies {
     implementation "com.google.mlkit:text-recognition:16.0.1"
     implementation "com.google.guava:guava:33.3.1-android"
     implementation project(':capacitor-android')
+
+    /*
+     * On-device payment capture ships only in the `full` flavor. Room, the notification listener
+     * and Robolectric must never leak into the `play` build (no restricted Play permissions).
+     */
+    fullImplementation "androidx.room:room-runtime:2.6.1"
+    fullImplementation "androidx.room:room-ktx:2.6.1"
+    kspFull "androidx.room:room-compiler:2.6.1"
+    testFullImplementation "org.robolectric:robolectric:4.14.1"
+    testFullImplementation "androidx.test:core:1.6.1"
+
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

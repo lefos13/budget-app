@@ -6,6 +6,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { copyToClipboard } from './clipboard';
+import { defaultAllowedPackages, type PaymentCaptureStatus } from './payment-capture';
 import { normalizeRfCode } from './rf-code';
 
 /**
@@ -130,6 +131,15 @@ export interface NativeMockState {
   paymentInbox?: {
     items?: NativeDetectedPayment[];
   };
+  /** On-device notification capture settings (only meaningful with `flavor: 'full'`). */
+  paymentCapture?: {
+    supported?: boolean;
+    permissionGranted?: boolean;
+    enabled?: boolean;
+    disclosureAccepted?: boolean;
+    allowedPackages?: string[];
+    installedPackages?: string[];
+  };
 }
 
 interface CapacitorGlobal {
@@ -148,6 +158,8 @@ declare global {
       copiedToClipboard: boolean;
       bankId?: string | null;
     };
+    /** Timestamp of the last mock Notification Access settings launch (Playwright hook). */
+    __AURA_LAST_NOTIFICATION_SETTINGS_OPENED__?: number;
     Capacitor?: CapacitorGlobal;
   }
 }
@@ -215,6 +227,13 @@ interface AuraBankLauncherPlugin {
 export interface AuraPaymentInboxPlugin {
   listPending(): Promise<NativeDetectedPayment[] | { items: NativeDetectedPayment[] }>;
   markResolved(options: { ids: string[] }): Promise<void>;
+  getCaptureStatus(): Promise<PaymentCaptureStatus>;
+  setCaptureConfig(options: {
+    enabled?: boolean;
+    disclosureAccepted?: boolean;
+    allowedPackages?: string[];
+  }): Promise<PaymentCaptureStatus>;
+  openNotificationAccessSettings(): Promise<{ opened: boolean }>;
   addListener(eventName: 'inboxChanged', listener: () => void): Promise<PluginListenerHandle>;
 }
 
@@ -886,5 +905,144 @@ export async function launchBankApp(options: {
 
   const copiedToClipboard = rfCode ? await copyToClipboard(rfCode) : false;
   return record({ launched: false, copiedToClipboard });
+}
+
+/** Event the mock shell dispatches after capture settings change (Playwright hook). */
+export const PAYMENT_CAPTURE_CHANGED_EVENT = 'aura:payment-capture-changed';
+
+function unsupportedPaymentCaptureStatus(): PaymentCaptureStatus {
+  return {
+    supported: false,
+    permissionGranted: false,
+    enabled: false,
+    disclosureAccepted: false,
+    allowedPackages: [],
+    installedPackages: [],
+  };
+}
+
+function normalizePaymentCaptureStatus(raw: PaymentCaptureStatus | null | undefined): PaymentCaptureStatus {
+  return {
+    supported: raw?.supported === true,
+    permissionGranted: raw?.permissionGranted === true,
+    enabled: raw?.enabled === true,
+    disclosureAccepted: raw?.disclosureAccepted === true,
+    allowedPackages: Array.isArray(raw?.allowedPackages) ? [...raw.allowedPackages] : [],
+    installedPackages: Array.isArray(raw?.installedPackages) ? [...raw.installedPackages] : [],
+  };
+}
+
+function mockPaymentCaptureStatus(mock: NativeMockState): PaymentCaptureStatus {
+  // Web and the Play Store flavor must be unsupported even when the mock is present.
+  if ((mock.flavor ?? 'web') !== 'full' || mock.paymentCapture?.supported === false) {
+    return unsupportedPaymentCaptureStatus();
+  }
+  const state = mock.paymentCapture ?? {};
+  return {
+    supported: state.supported ?? true,
+    permissionGranted: state.permissionGranted ?? false,
+    enabled: state.enabled ?? false,
+    disclosureAccepted: state.disclosureAccepted ?? false,
+    allowedPackages: state.allowedPackages ? [...state.allowedPackages] : defaultAllowedPackages(),
+    installedPackages: state.installedPackages ? [...state.installedPackages] : [],
+  };
+}
+
+function dispatchPaymentCaptureChanged(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(PAYMENT_CAPTURE_CHANGED_EVENT));
+  } catch {
+    // The DOM event is a test hook; the setting must not depend on it.
+  }
+}
+
+/**
+ * Notification-capture settings for the profile card. Resolves an unsupported default on web,
+ * the Play Store flavor and whenever the native bridge is missing — never throws.
+ */
+export async function getPaymentCaptureStatus(): Promise<PaymentCaptureStatus> {
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    return mockPaymentCaptureStatus(window.__AURA_NATIVE_MOCK__);
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const info = await getAppBuildInfo();
+      if (info.flavor !== 'full') return unsupportedPaymentCaptureStatus();
+      return normalizePaymentCaptureStatus(await AuraPaymentInbox.getCaptureStatus());
+    } catch {
+      return unsupportedPaymentCaptureStatus();
+    }
+  }
+
+  return unsupportedPaymentCaptureStatus();
+}
+
+/** Update the master switch, disclosure acknowledgement and/or allowlist. */
+export async function setPaymentCaptureConfig(options: {
+  enabled?: boolean;
+  disclosureAccepted?: boolean;
+  allowedPackages?: string[];
+}): Promise<PaymentCaptureStatus> {
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    const mock = window.__AURA_NATIVE_MOCK__;
+    if ((mock.flavor ?? 'web') !== 'full' || mock.paymentCapture?.supported === false) {
+      return unsupportedPaymentCaptureStatus();
+    }
+    const state = mock.paymentCapture ?? {};
+    mock.paymentCapture = {
+      supported: state.supported ?? true,
+      permissionGranted: state.permissionGranted ?? false,
+      enabled: options.enabled ?? state.enabled ?? false,
+      disclosureAccepted: options.disclosureAccepted ?? state.disclosureAccepted ?? false,
+      ...(options.allowedPackages
+        ? { allowedPackages: [...options.allowedPackages] }
+        : state.allowedPackages
+          ? { allowedPackages: [...state.allowedPackages] }
+          : {}),
+      ...(state.installedPackages ? { installedPackages: [...state.installedPackages] } : {}),
+    };
+    dispatchPaymentCaptureChanged();
+    return mockPaymentCaptureStatus(mock);
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const info = await getAppBuildInfo();
+      if (info.flavor !== 'full') return unsupportedPaymentCaptureStatus();
+      return normalizePaymentCaptureStatus(await AuraPaymentInbox.setCaptureConfig(options));
+    } catch {
+      return unsupportedPaymentCaptureStatus();
+    }
+  }
+
+  return unsupportedPaymentCaptureStatus();
+}
+
+/** Open Android's Notification Access screen (prominent disclosure → settings flow). */
+export async function openNotificationAccessSettings(): Promise<{ opened: boolean }> {
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    const mock = window.__AURA_NATIVE_MOCK__;
+    if ((mock.flavor ?? 'web') !== 'full' || mock.paymentCapture?.supported === false) {
+      return { opened: false };
+    }
+    window.__AURA_LAST_NOTIFICATION_SETTINGS_OPENED__ = Date.now();
+    dispatchPaymentCaptureChanged();
+    return { opened: true };
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const info = await getAppBuildInfo();
+      if (info.flavor !== 'full') return { opened: false };
+      const result = await AuraPaymentInbox.openNotificationAccessSettings();
+      return { opened: result?.opened === true };
+    } catch {
+      return { opened: false };
+    }
+  }
+
+  return { opened: false };
 }
 

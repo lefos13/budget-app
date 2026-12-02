@@ -1586,6 +1586,41 @@ export const en = {
     emptyRetry: 'Try again',
     backOnlineToast: 'Back online',
   },
+  paymentCapture: {
+    title: 'Automatic payment detection',
+    subtitle:
+      'Reads only notifications from the banking and wallet apps you choose, entirely on your device.',
+    toggleLabel: 'Automatic payment detection',
+    statusActive: 'Active',
+    statusPermissionNeeded: 'Permission needed',
+    statusOff: 'Off',
+    enabledToast: 'Automatic payment detection is on.',
+    disabledToast: 'Automatic payment detection is off.',
+    updateFailedToast: 'Could not update the setting. Please try again.',
+    permissionBanner:
+      'Notification Access is not granted yet. Open Android Settings and allow Aura Budget to read notifications.',
+    openSettings: 'Open settings',
+    allowlistTitle: 'Monitored apps',
+    allowlistSubtitle: 'Choose which apps may report outgoing payments.',
+    selectAll: 'Select all',
+    clear: 'Clear',
+    installed: 'Installed',
+    noAppsHint:
+      'No app is monitored right now. Select at least one app so payments can be detected.',
+    disclosureTitle: 'Automatic payment detection',
+    disclosureSubtitle: 'Before you continue, here is exactly how it works.',
+    disclosureMonitoredTitle: 'Which apps are read',
+    disclosureMonitoredBody:
+      'Only notifications from the banking and wallet apps you select are read. One-time codes, incoming credits, balances and marketing offers are ignored.',
+    disclosurePrivacyTitle: 'On-device privacy',
+    disclosurePrivacyBody:
+      'Parsing and queue matching run strictly on your phone. Raw notification text never leaves your device or reaches our servers.',
+    disclosureControlTitle: 'You stay in control',
+    disclosureControlBody:
+      'Nothing is logged automatically. You approve every item in Pending approval, and you can turn Notification Access off at any time from Profile or Android Settings.',
+    disclosureDecline: 'Not now',
+    disclosureAccept: 'Continue to Settings',
+  },
   biometric: {
     title: 'Biometric unlock',
     subtitle:

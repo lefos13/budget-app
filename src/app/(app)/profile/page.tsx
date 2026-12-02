@@ -17,6 +17,7 @@ import { useTranslation } from '@/context/LanguageContext';
 import { ProfileSupportCard } from '@/components/support/profile-support-card';
 import { ProfilePasskeysCard } from '@/components/profile/profile-passkeys-card';
 import { BiometricUnlockCard } from '@/components/profile/biometric-unlock-card';
+import { PaymentCaptureSettingsCard } from '@/components/profile/payment-capture-settings-card';
 import { AccountDeletionCard } from '@/components/account/account-deletion-card';
 import { LegalFooterLinks } from '@/components/legal/legal-footer-links';
 import { useIsNativeShell } from '@/lib/native-bridge';
@@ -448,6 +449,7 @@ export default function ProfilePage() {
       {authMode === 'normal' && !isNative && <ProfilePasskeysCard />}
 
       {authMode === 'normal' && <BiometricUnlockCard />}
+      <PaymentCaptureSettingsCard />
 
       <AccountDeletionCard id="profile-account-deletion" />
 

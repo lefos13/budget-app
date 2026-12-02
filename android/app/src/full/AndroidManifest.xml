@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Google Wallet is not a banking app in the launcher catalog, but it reports tap payments. -->
+    <queries>
+        <package android:name="com.google.android.apps.walletnfcrel" />
+    </queries>
+
+    <application>
+        <!--
+          On-device payment capture (#27). The service is exported only because Android requires
+          it for a NotificationListenerService; access is gated by the system bind permission and
+          the user's explicit Notification Access grant.
+        -->
+        <service
+            android:name=".inbox.PaymentNotificationListenerService"
+            android:label="@string/payment_capture_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
