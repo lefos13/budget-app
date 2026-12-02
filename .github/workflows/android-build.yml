@@ -74,6 +74,9 @@ jobs:
       - name: Build static mobile export and sync Capacitor
         run: pnpm cap:sync
 
+      - name: Run Android unit tests
+        run: node scripts/run-gradle.mjs testFullDebugUnitTest testPlayDebugUnitTest
+
       - name: Assemble play debug APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
@@ -94,7 +97,17 @@ jobs:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
         run: pnpm android:aab:play
 
-      - name: Verify play manifest
+      - name: Assemble full release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: node scripts/run-gradle.mjs assembleFullRelease
+
+      - name: Bundle full release AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: node scripts/run-gradle.mjs bundleFullRelease
+
+      - name: Verify play and full manifests
         run: pnpm android:verify-manifest
 
       - name: Upload Android artifacts
@@ -106,7 +119,9 @@ jobs:
             android/app/build/outputs/apk/play/debug/*.apk
             android/app/build/outputs/apk/full/debug/*.apk
             android/app/build/outputs/apk/play/release/*.apk
+            android/app/build/outputs/apk/full/release/*.apk
             android/app/build/outputs/bundle/playRelease/*.aab
+            android/app/build/outputs/bundle/fullRelease/*.aab
 
       - name: Delete release keystore
         if: always()

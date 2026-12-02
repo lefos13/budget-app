@@ -19,22 +19,39 @@ you exported `JAVA_HOME` and `ANDROID_HOME` yourself.
 ```bash
 pnpm install
 pnpm cap:sync                 # static export → out/ → cap sync android
+node scripts/run-gradle.mjs testFullDebugUnitTest testPlayDebugUnitTest   # JVM unit tests
 pnpm android:apk:play         # android/app/build/outputs/apk/play/debug/app-play-debug.apk
 pnpm android:apk:full         # android/app/build/outputs/apk/full/debug/app-full-debug.apk
-node scripts/run-gradle.mjs assemblePlayRelease   # unsigned release APK
+node scripts/run-gradle.mjs assemblePlayRelease   # apk/play/release/*.apk
+node scripts/run-gradle.mjs assembleFullRelease   # apk/full/release/*.apk
 pnpm android:aab:play         # android/app/build/outputs/bundle/playRelease/app-play-release.aab
-pnpm android:verify-manifest  # play flavor must have no notification-listener permission
+node scripts/run-gradle.mjs bundleFullRelease     # android/app/build/outputs/bundle/fullRelease/*.aab
+pnpm android:verify-manifest  # play: 0 listener declarations + App Links; full: listener present
 ```
 
 `pnpm cap:sync` re-exports the web UI into `out/`. Never edit
 `android/app/src/main/assets/public/` by hand: it is generated and git-ignored.
 
+Outputs live under `android/app/build/outputs/`:
+
+| Path | Artifact |
+| --- | --- |
+| `apk/play/{debug,release}/` | `play` APKs |
+| `apk/full/{debug,release}/` | `full` APKs |
+| `bundle/playRelease/*.aab` | `play` bundle for Google Play |
+| `bundle/fullRelease/*.aab` | `full` bundle (Phase 2 only) |
+
+Release artifacts are signed only when the signing values below are present; otherwise they are
+unsigned. `pnpm android:verify-manifest` checks both merged manifests: `play` must declare **no**
+notification listener (no `BIND_NOTIFICATION_LISTENER_SERVICE`, no `NotificationListenerService`)
+and must carry the App Links intent filters; `full` must include the listener.
+
 ### Flavors
 
 | Flavor | Purpose | Notification listener |
 | --- | --- | --- |
-| `play` | Google Play release | **Never** — verified by `android:verify-manifest` |
-| `full` | Local APK / Phase 2 on-device capture (#27) | Allowed in later phases |
+| `play` | Google Play release, zero restricted permissions | **Never**: verified by `android:verify-manifest` |
+| `full` | Local APK / Phase 2 on-device capture (#27) | Includes `BIND_NOTIFICATION_LISTENER_SERVICE`, the `NotificationListenerService`, the Room on-device queue, the Greek/English parser, and the Prominent Disclosure and allowlist UI. All of it is always excluded from `play`. |
 
 Both flavors keep `applicationId "gr.lnf.budget"` so an in-place Play update is possible.
 
@@ -117,3 +134,68 @@ The web UI keeps the Bearer token in memory and persists it through the `AuraSec
 plugin, which encrypts it with AES-256-GCM under an Android Keystore key
 (`gr.lnf.budget.session_key`). Any stale plaintext value in WebView `localStorage` is removed on
 first native read, and Keystore invalidation clears the entry instead of crashing startup.
+
+## Mobile version policy (`GET /api/mobile/version`)
+
+The server publishes a per-platform window and the shell compares its installed `versionCode`
+(`src/lib/mobile-version.ts`):
+
+| Status | Condition | Behaviour |
+| --- | --- | --- |
+| `OK` | `versionCode >= latest` | Nothing shown |
+| `SOFT` | `min <= versionCode < latest` | Dismissible banner |
+| `FORCE` | `versionCode < min` | App is blocked until updated |
+
+Configure it with `MOBILE_ANDROID_MIN_VERSION_CODE`, `MOBILE_ANDROID_LATEST_VERSION_CODE`,
+`MOBILE_ANDROID_STORE_URL` (and the `MOBILE_IOS_*` equivalents), plus the messages
+`MOBILE_UPDATE_MESSAGE_EN|EL` (soft) and `MOBILE_FORCE_UPDATE_MESSAGE_EN|EL` (force). Unset or
+malformed values degrade to `OK`; an update check never locks a working client out.
+
+- **`play` flavor**: uses Google Play In-App Updates: `FLEXIBLE` for `SOFT`, `IMMEDIATE` for `FORCE`.
+- **`full` / sideloaded APKs**: no In-App Updates; the prompt opens the Play Store URL
+  (`MOBILE_ANDROID_STORE_URL`) as a fallback.
+
+## Google Play Console submission runbook (Personal account)
+
+1. **Initial release flavor**: upload `app-play-release.aab` (`play` flavor) first, so Closed
+   Testing and Production review succeed with zero restricted permissions. Never upload the
+   `full` bundle at this stage.
+2. **Closed testing (Personal developer account)**: recruit 12+ opted-in testers and keep them
+   opted in for 14 consecutive days before applying for Production access.
+3. **Required URLs**:
+   - Privacy Policy: `https://budget.lnf.gr/privacy`
+   - Account Deletion: `https://budget.lnf.gr/delete-account`
+   - App Links: `https://budget.lnf.gr/.well-known/assetlinks.json`
+4. **Data Safety declaration**: data is encrypted in transit (HTTPS); no ads or analytics SDKs;
+   on-device camera (ML Kit RF scan) and notification capture never upload raw text off-device;
+   in-app and web account deletion permanently delete the user account and solo budgets while
+   anonymizing shared-budget contributions.
+5. **Financial Features declaration**: household expense/bill tracking and reminders only. The
+   app provides no banking, credit, loans, money movement or crypto, and no Open Banking/AISP
+   aggregation.
+6. **App Access instructions**: provide demo reviewer credentials (or the standard
+   email/password registration steps). Note that Biometric Unlock is optional and offered after
+   login, and that the RF Scanner degrades gracefully to manual entry if the camera permission is
+   declined.
+7. **Phase 2 (`full` flavor) rollout**: only after `play` reaches Production, declare
+   `NotificationListenerService` and submit a Prominent Disclosure video showing the
+   monitored-app allowlist and on-device processing.
+
+## Physical Android device smoke checklist
+
+Run before every release, on a real device with a Greek banking app installed.
+
+- [ ] Install `app-play-debug.apk` (`adb install -r …`): `PaymentCaptureSettingsCard` is hidden.
+- [ ] Install `app-full-debug.apk` (`adb install -r …`).
+- [ ] Sign in; force-stop and relaunch: the 90-day Android Keystore session persists.
+- [ ] Enable Biometric Unlock; background and resume the app: it re-locks and unlocks.
+- [ ] Airplane Mode: the read-only offline snapshot shows, RF code copy works, writes are
+      blocked, and going back online recovers.
+- [ ] Live ML Kit camera QR and OCR scan on a real Greek bill fills the RF code.
+- [ ] **Open bank to pay** launches the installed Greek banking app; on return the **Εξόφληση**
+      confirmation dialog appears.
+- [ ] Set `/api/mobile/version` to `SOFT`, then `FORCE`: `play` shows the In-App Update, `full`
+      opens the store link.
+- [ ] `full` APK only: Prominent Disclosure → grant Notification Access → a real banking/wallet
+      debit notification enters **Προς έγκριση**; OTP, credit and marketing notifications are
+      ignored; approve and mark-paid both work.
