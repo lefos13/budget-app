@@ -11,6 +11,7 @@ import { formatCalendarDate } from '@/lib/calendar-date';
 import type { UpcomingPayment } from '@/lib/upcoming-payments';
 import { PaymentIcon, paymentTypeKey } from './payment-row';
 import { RfCodeActions } from '@/components/rf/rf-code-actions';
+import { OpenBankButton } from '@/components/rf/open-bank-action';
 
 interface PaymentDetailSheetProps {
   payment: UpcomingPayment;
@@ -70,21 +71,37 @@ export function PaymentDetailSheet({ payment, currency, canSettle, settling, onS
       icon={<PaymentIcon payment={payment} />}
       title={<span className="break-words">{payment.title}</span>}
       footer={
-        canSettle ? (
-          <button
-            type="button"
-            onClick={onSettle}
-            disabled={settling} aria-disabled={isOffline || undefined}
-            title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
-            data-test="payment-detail-settle"
-            className={`min-h-12 py-2.5 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${DISABLED_MUTED}`}
-          >
-            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-            {settling ? t('common.processing') : t('common.markPaid')}
-          </button>
-        ) : (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 w-full text-center">{t('payments.viewerReason')}</p>
-        )
+        <div className="w-full flex flex-col gap-2">
+          {payment.rfCode && (
+            <OpenBankButton
+              payment={{
+                key: payment.key,
+                title: payment.title,
+                amount: payment.amount,
+                rfCode: payment.rfCode,
+                currency,
+              }}
+              variant="secondary"
+              showChangeBank
+              stackedModal
+            />
+          )}
+          {canSettle ? (
+            <button
+              type="button"
+              onClick={onSettle}
+              disabled={settling} aria-disabled={isOffline || undefined}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+              data-test="payment-detail-settle"
+              className={`min-h-12 py-2.5 w-full px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${DISABLED_MUTED}`}
+            >
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              {settling ? t('common.processing') : t('common.markPaid')}
+            </button>
+          ) : (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 w-full text-center">{t('payments.viewerReason')}</p>
+          )}
+        </div>
       }
     >
       <p className="text-3xl font-black tracking-tight text-zinc-900 dark:text-white tabular-nums">

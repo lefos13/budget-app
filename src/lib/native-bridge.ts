@@ -5,6 +5,8 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { copyToClipboard } from './clipboard';
+import { normalizeRfCode } from './rf-code';
 
 /**
  * The one typed seam between the bundled Capacitor shell and the web app.
@@ -60,6 +62,34 @@ export interface StartNativeAppUpdateResult {
   started: boolean;
 }
 
+/** Optional localized chrome for the native RF scanner (title, hint, close and torch labels). */
+export interface RfScanUiCopy {
+  title?: string;
+  hint?: string;
+  cancelLabel?: string;
+  torchLabel?: string;
+}
+
+export type RfScanStatus = 'scanned' | 'cancelled' | 'permission_denied';
+
+export interface RfScanResult {
+  status: RfScanStatus;
+  /** Normalized 25-character ISO 11649 code, when a scan succeeded. */
+  rfCode?: string;
+  /** The barcode payload or OCR text the code was read from. */
+  rawText?: string;
+  source?: 'barcode' | 'ocr';
+  /** The billed amount stated by the same payload, when present. */
+  amount?: number;
+  /** True when Android will not show the camera prompt again without a Settings change. */
+  permanentlyDenied?: boolean;
+}
+
+export interface BankLaunchResult {
+  launched: boolean;
+  copiedToClipboard: boolean;
+}
+
 /** Playwright (and manual dev) hook: pretends the browser is the native shell. */
 export interface NativeMockState {
   platform?: 'android' | 'ios';
@@ -76,6 +106,13 @@ export interface NativeMockState {
     startUpdateMethod?: 'play_in_app' | 'store_intent';
     flexibleDownloaded?: boolean;
   };
+  rfScanner?: {
+    nextResult?: RfScanResult | RfScanResult[];
+  };
+  bankLauncher?: {
+    installedPackages?: string[];
+    launchSucceeds?: boolean;
+  };
 }
 
 interface CapacitorGlobal {
@@ -87,6 +124,13 @@ declare global {
   interface Window {
     __AURA_NATIVE_MOCK__?: NativeMockState;
     __AURA_LAST_UPDATE_CALL__?: { mode: AppUpdateMode; storeUrl: string };
+    __AURA_LAST_BANK_LAUNCH__?: {
+      packageName: string | null;
+      rfCode: string;
+      launched: boolean;
+      copiedToClipboard: boolean;
+      bankId?: string | null;
+    };
     Capacitor?: CapacitorGlobal;
   }
 }
@@ -134,10 +178,24 @@ interface AuraAppUpdatePlugin {
   ): Promise<PluginListenerHandle>;
 }
 
+interface AuraRfScannerPlugin {
+  scan(options: RfScanUiCopy): Promise<RfScanResult>;
+}
+
+interface AuraBankLauncherPlugin {
+  listInstalledBanks(options: { packages: string[] }): Promise<{ installedPackages?: string[] }>;
+  launchBank(options: {
+    packageName?: string | null;
+    rfCode?: string;
+  }): Promise<BankLaunchResult>;
+}
+
 const AuraSecureStorage = registerPlugin<AuraSecureStoragePlugin>('AuraSecureStorage');
 const AuraShell = registerPlugin<AuraShellPlugin>('AuraShell');
 const AuraBiometric = registerPlugin<AuraBiometricPlugin>('AuraBiometric');
 const AuraAppUpdate = registerPlugin<AuraAppUpdatePlugin>('AuraAppUpdate');
+const AuraRfScanner = registerPlugin<AuraRfScannerPlugin>('RfScanner');
+const AuraBankLauncher = registerPlugin<AuraBankLauncherPlugin>('BankLauncher');
 
 function capacitorGlobal(): CapacitorGlobal | undefined {
   if (typeof globalThis === 'undefined') return undefined;
@@ -576,8 +634,7 @@ export async function exitOrMinimizeApp(): Promise<void> {
 /**
  * Subscribe to App Links / universal links. Also checks the launch URL once, because a cold
  * start hands the URL over through `getLaunchUrl()` rather than an event.
- */
-export function registerAppUrlOpenHandler(onUrl: (url: string) => void): () => void {
+ */export function registerAppUrlOpenHandler(onUrl: (url: string) => void): () => void {
   if (!isNativePluginAvailable()) return () => {};
 
   let removed = false;
@@ -702,3 +759,102 @@ export function mapDeepLinkToAppPath(rawUrl: string): string | null {
 
   return null;
 }
+
+function mockRfScanResult(): RfScanResult {
+  if (typeof window === 'undefined') return { status: 'cancelled' };
+  const scanner = window.__AURA_NATIVE_MOCK__?.rfScanner;
+  const next = scanner?.nextResult;
+  if (Array.isArray(next)) {
+    return next.length > 1 ? { ...(next.shift() ?? { status: 'cancelled' }) } : { ...(next[0] ?? { status: 'cancelled' }) };
+  }
+  return next ? { ...next } : { status: 'cancelled' };
+}
+
+/**
+ * Open the on-device RF scanner (barcode + OCR). Mock mode answers from
+ * `__AURA_NATIVE_MOCK__.rfScanner`; a web browser (or a broken bridge) resolves `cancelled`
+ * instead of throwing. The optional copy is so the native chrome matches the active language.
+ */
+export async function scanRfCode(uiCopy: RfScanUiCopy = {}): Promise<RfScanResult> {
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    return mockRfScanResult();
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraRfScanner.scan(uiCopy);
+      if (result && typeof result.status === 'string') return result;
+    } catch {
+      // A scanner failure is never a crash: the field stays editable.
+    }
+  }
+
+  return { status: 'cancelled' };
+}
+
+/** Installed packages among the catalog's banking apps; empty on the web and in a bare mock. */
+export async function listInstalledBanks(packages: string[]): Promise<string[]> {
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    return [...(window.__AURA_NATIVE_MOCK__.bankLauncher?.installedPackages ?? [])];
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraBankLauncher.listInstalledBanks({ packages });
+      return [...(result?.installedPackages ?? [])];
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Copy the normalized RF code and open a banking app (or record the copy-only fallback).
+ *
+ * Mock and web modes still write the clipboard, so the UI's "copied" feedback is honest
+ * everywhere. The last attempt is stored on `window.__AURA_LAST_BANK_LAUNCH__` for Playwright.
+ */
+export async function launchBankApp(options: {
+  packageName?: string | null;
+  rfCode: string;
+  bankId?: string | null;
+}): Promise<BankLaunchResult> {
+  const rfCode = normalizeRfCode(options.rfCode ?? '');
+  const packageName = options.packageName ?? null;
+  const record = (result: BankLaunchResult): BankLaunchResult => {
+    if (typeof window !== 'undefined') {
+      window.__AURA_LAST_BANK_LAUNCH__ = {
+        packageName,
+        rfCode,
+        launched: result.launched,
+        copiedToClipboard: result.copiedToClipboard,
+        bankId: options.bankId ?? null,
+      };
+    }
+    return result;
+  };
+
+  if (typeof window !== 'undefined' && window.__AURA_NATIVE_MOCK__) {
+    const copiedToClipboard = rfCode ? await copyToClipboard(rfCode) : false;
+    const launched = Boolean(packageName) && (window.__AURA_NATIVE_MOCK__.bankLauncher?.launchSucceeds ?? true);
+    return record({ launched, copiedToClipboard });
+  }
+
+  if (isNativePluginAvailable()) {
+    try {
+      const result = await AuraBankLauncher.launchBank({ packageName, rfCode });
+      return record({
+        launched: result?.launched === true,
+        copiedToClipboard: result?.copiedToClipboard === true,
+      });
+    } catch {
+      // Fall through to the browser-safe copy so the user can still pay.
+    }
+  }
+
+  const copiedToClipboard = rfCode ? await copyToClipboard(rfCode) : false;
+  return record({ launched: false, copiedToClipboard });
+}
+

@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The RF scanner reads the bill's QR/text on the device; nothing is uploaded. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Opening a Greek banking app is opt-in per installed package (Android 11+ visibility). -->
+    <queries>
+        <package android:name="com.nbg.mobile" />
+        <package android:name="com.eurobank.mobile" />
+        <package android:name="gr.winbank.mobile.redesign" />
+        <package android:name="gr.winbank.mobile" />
+        <package android:name="gr.alpha.retail" />
+        <package android:name="gr.alpha.mobilebanking" />
+        <package android:name="gr.viva.vivagr" />
+        <package android:name="com.optimabank.mobile" />
+        <package android:name="eu.afse.omnia.attica" />
+        <package android:name="com.revolut.revolut" />
+        <package android:name="gr.cosmote.payzy" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -38,6 +57,13 @@
             </intent-filter>
 
         </activity>
+
+        <!-- On-device CameraX + ML Kit scanner; foreground only, never exported. -->
+        <activity
+            android:name=".RfScannerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.AppCompat.NoActionBar" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

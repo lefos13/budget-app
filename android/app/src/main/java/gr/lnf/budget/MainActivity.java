@@ -15,6 +15,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AuraShellPlugin.class);
         registerPlugin(AuraBiometricPlugin.class);
         registerPlugin(AuraAppUpdatePlugin.class);
+        registerPlugin(RfScannerPlugin.class);
+        registerPlugin(BankLauncherPlugin.class);
 
         super.onCreate(savedInstanceState);
 
