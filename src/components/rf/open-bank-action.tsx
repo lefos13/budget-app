@@ -76,13 +76,13 @@ export function OpenBankButton({
   };
 
   /* Launch a selected installed app; if Android refuses, fall back to the bank's web banking. */
-  const launchInApp = async (bank: GreekBank, remember: boolean) => {
+  const launchInApp = async (bank: GreekBank, remember: boolean, matchedPackage?: string | null) => {
     if (!payment.rfCode) return;
     setBusy(true);
     try {
       const rfCode = normalizeRfCode(payment.rfCode);
       const result = await launchBankApp({
-        packageName: bank.packages[0] ?? null,
+        packageName: matchedPackage ?? bank.packages[0] ?? null,
         rfCode,
         bankId: bank.id,
       });
@@ -109,10 +109,10 @@ export function OpenBankButton({
   const handleChoice = (choice: BankPickChoice) => {
     if (!payment.rfCode) return;
     setPickerOpen(false);
-    const { bank, mode, remember } = choice;
+    const { bank, mode, remember, matchedPackage } = choice;
 
     if (mode === 'app' && bank) {
-      void launchInApp(bank, remember);
+      void launchInApp(bank, remember, matchedPackage);
       return;
     }
 
@@ -165,13 +165,13 @@ export function OpenBankButton({
       setInstalledPackages(installed);
       setPreferredId(saved);
       const savedBank = saved ? findGreekBank(saved) : null;
-      const savedIsInstalled = savedBank
-        ? matchInstalledBanks(installed).some((match) => match.bank.id === savedBank.id)
-        : false;
-      if (savedBank && savedIsInstalled) {
+      const savedMatch = savedBank
+        ? matchInstalledBanks(installed).find((match) => match.bank.id === savedBank.id)
+        : undefined;
+      if (savedBank && savedMatch) {
         // A remembered bank that is still installed goes straight to its app.
         openPicker = false;
-        await launchInApp(savedBank, false);
+        await launchInApp(savedBank, false, savedMatch.matchedPackage);
       }
     } finally {
       setBusy(false);

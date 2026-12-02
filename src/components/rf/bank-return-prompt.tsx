@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Landmark } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { DISABLED_MUTED } from '@/lib/disabled-styles';
 import { useApp } from '@/context/AppContext';
 import { useTranslation } from '@/context/LanguageContext';
 import { interpolate } from '@/lib/i18n/translator';
@@ -25,7 +26,7 @@ import { useSettlePayment } from '@/components/payments/use-settle-payment';
  * longer unsettled and when the 30-minute return window has passed.
  */
 export function BankReturnPrompt() {
-  const { walletData, currentUser } = useApp();
+  const { walletData, currentUser, isOffline } = useApp();
   const { t } = useTranslation();
   const { settle, settlingKey, element } = useSettlePayment();
   const [intent, setIntent] = useState<BankReturnIntent | null>(null);
@@ -83,9 +84,14 @@ export function BankReturnPrompt() {
   const handleSettle = async () => {
     if (!payment) return;
     const target = payment;
-    clearBankReturnIntent();
-    close();
-    await settle(target);
+    /* The intent is cleared only once the server confirmed: offline, a failure or a pending
+       savings-disposition choice must not silently lose the return prompt. */
+    await settle(target, {
+      onSettled: () => {
+        clearBankReturnIntent();
+        close();
+      },
+    });
   };
 
   const settling = Boolean(payment) && settlingKey === payment?.key;
@@ -98,6 +104,7 @@ export function BankReturnPrompt() {
       <Dialog
         onClose={handleDismiss}
         dismissible={!settling}
+        stacked
         size="sm"
         title={t('bankReturn.title')}
         description={interpolate(t('bankReturn.prompt'), { title: payment.title })}
@@ -122,7 +129,9 @@ export function BankReturnPrompt() {
               data-test="bank-return-mark-paid"
               onClick={() => void handleSettle()}
               disabled={settling}
-              className="min-h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              aria-disabled={isOffline || undefined}
+              title={isOffline ? t('offline.readOnlyActionNotice') : undefined}
+              className={`min-h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${DISABLED_MUTED}`}
             >
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
               {settling ? t('common.processing') : t('common.markPaid')}

@@ -47,7 +47,6 @@ export default function RootLayout({
                 <BankReturnPrompt />
               </PaymentInboxProvider>
             </BiometricLockGate>
-            </BiometricLockGate>
           </AppUpdateGate>
           {/* Global Modals */}
           <AddExpenseModal />
